@@ -9,7 +9,14 @@ describe("bot games", () => {
     for (const hostRate of [0, 0.05])
       it(`keeps invariants: ${players} players, hostRate ${hostRate}`, () => {
         for (let seed = 1; seed <= 15; seed++) {
-          const opts = { seed, players, hostRate, rules: defaultRules, maxActions: 150 };
+          const opts = {
+            seed,
+            boardId: "testbrett",
+            players,
+            hostRate,
+            rules: defaultRules,
+            maxActions: 150,
+          };
           const { final, steps } = playRandomGame(opts);
           expect(steps.length).toBeGreaterThan(0);
           for (const { before, after, action, host } of steps) {

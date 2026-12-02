@@ -6,6 +6,16 @@ export const groupColors: Record<string, Record<string, string>> = {
     "gruppe-3": "var(--group-3)",
     "gruppe-4": "var(--group-4)",
   },
+  lindenhafen: {
+    altstadt: "var(--group-1)",
+    hafenviertel: "var(--group-2)",
+    gartenstadt: "var(--group-3)",
+    universitaetsviertel: "var(--group-4)",
+    messeviertel: "var(--group-5)",
+    bergviertel: "var(--group-6)",
+    bankenviertel: "var(--group-7)",
+    villenviertel: "var(--group-8)",
+  },
 };
 
 export function groupColor(boardId: string, groupId: string): string | undefined {

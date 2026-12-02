@@ -7,7 +7,7 @@ import {
   defaultRules,
   viewFor,
 } from "./index.js";
-import { getBoard, DEFAULT_BOARD_ID } from "./board-data.js";
+import { getBoard } from "./board-data.js";
 import type { Action, GameEvent, GameState, HostAction, Rng, RuleConfig } from "./index.js";
 
 export interface Step {
@@ -22,6 +22,7 @@ export interface Step {
 
 export interface PlayOptions {
   seed: number;
+  boardId: string;
   players: number;
   rules?: RuleConfig;
   maxActions?: number;
@@ -42,7 +43,7 @@ export function playRandomGame(opts: PlayOptions): { final: GameState; steps: St
   const rules = opts.rules ?? defaultRules;
   const rng = createSeededRng(opts.seed);
   const bot: Rng = createSeededRng(opts.seed ^ 0x9e3779b9);
-  const board = getBoard(DEFAULT_BOARD_ID)!;
+  const board = getBoard(opts.boardId)!;
   const created = createGame({ board, rules, playerIds: ids.slice(0, opts.players), rng });
   if (!created.ok) throw new Error(`createGame failed: ${created.code}`);
   let state = created.state;

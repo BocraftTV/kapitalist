@@ -63,6 +63,7 @@ export function buildSection() {
     "STATE_VERSION",
     // The board names its deck id, so the id alone is fine; the deck definition is not.
     "testbrettDecks",
+    "lindenhafenDecks",
     "Testkarten",
   ].filter((n) => bundle.includes(n));
   check(

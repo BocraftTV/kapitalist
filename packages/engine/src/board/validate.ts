@@ -21,6 +21,10 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
     errors.push("board needs exactly one start square");
   }
 
+  if (board.squares.filter((s) => s.kind === "jail").length !== 1) {
+    errors.push("board needs exactly one jail square");
+  }
+
   const groupIds = new Set<string>();
   for (const g of board.groups) {
     if (groupIds.has(g.id)) errors.push(`duplicate group id: ${g.id}`);
@@ -39,6 +43,12 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
         errors.push(`square ${s.id} references unknown group ${s.groupId}`);
       }
       usedGroups.add(s.groupId);
+      if (!Number.isInteger(s.price) || s.price <= 0) {
+        errors.push(`square ${s.id} has an invalid price`);
+      }
+      if (!Number.isInteger(s.rent) || s.rent <= 0) {
+        errors.push(`square ${s.id} has an invalid rent`);
+      }
     } else if (s.kind === "card" && !deckIds.has(s.deckId)) {
       errors.push(`square ${s.id} references unknown deck ${s.deckId}`);
     }

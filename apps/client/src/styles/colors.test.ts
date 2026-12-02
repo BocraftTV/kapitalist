@@ -68,8 +68,26 @@ describe("player colors on the board square", () => {
   });
 
   it("keeps the token outline at least 3:1 against every board square colour", () => {
-    for (const bg of ["board-square", "board-start", "board-card"]) {
+    for (const bg of [
+      "board-square",
+      "board-start",
+      "board-card",
+      "board-jail",
+      "board-go-to-jail",
+    ]) {
       expect(contrast(cssColor("token-outline"), cssColor(bg)), bg).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
+describe("property group colors", () => {
+  it("keeps --group-1..8 at least ΔE 10 apart", () => {
+    const groups = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `group-${i}`);
+    for (let i = 0; i < groups.length; i++) {
+      for (let j = i + 1; j < groups.length; j++) {
+        const d = deltaE(rgb(cssColor(groups[i]!)), rgb(cssColor(groups[j]!)));
+        expect(d, `${groups[i]} / ${groups[j]}`).toBeGreaterThanOrEqual(10);
+      }
     }
   });
 });
