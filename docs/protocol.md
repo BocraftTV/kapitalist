@@ -1,0 +1,161 @@
+# Protokoll
+
+Schemas (zod) liegen in `packages/shared/src` (`http.ts`, `ws.ts`, `view.ts`) und sind die maßgebliche Quelle.
+Alle Antworten tragen den Header `X-Robots-Tag: noindex`. Der Server sendet nie den rohen Spielzustand,
+nur `RoomView`-Snapshots, gebaut mit `viewFor`.
+
+## Raum-ID
+
+6 Zeichen aus `ABCDEFGHJKMNPQRSTUVWXYZ23456789`. Eingaben werden normalisiert (trimmen, Großbuchstaben,
+`-` und Leerzeichen entfernen). Anzeige als `K7M-2XQ`, URL `/r/K7M2XQ`.
+
+## HTTP
+
+Fehlerformat: `{ "error": { "code": "BAD_CREATE_CODE", "message": "Wrong create code." } }`.
+Codes: `VALIDATION` 400, `BAD_CREATE_CODE` 403, `ROOM_NOT_FOUND` 404, `NOT_FOUND` 404,
+`ROOM_NOT_JOINABLE` 409, `ROOM_FULL` 409, `NAME_TAKEN` 409, `RATE_LIMITED` 429, `INTERNAL` 500.
+
+### `GET /healthz`
+
+```json
+{ "ok": true }
+```
+
+### `POST /api/rooms`
+
+```json
+{ "createCode": "<KAPITALIST_CREATE_CODE>", "hostName": "Anna" }
+```
+
+`201`:
+
+```json
+{ "roomId": "K7M2XQ", "playerId": "6f1c…", "playerToken": "q3b…(43 Zeichen base64url)" }
+```
+
+Der Erstell-Code wird per SHA-256 + `timingSafeEqual` geprüft. Nur falsche Codes zählen für das Rate-Limit
+(5 in 10 Minuten pro IP).
+
+### `POST /api/rooms/:id/join`
+
+```json
+{ "name": "Ben" }
+```
+
+`200`: `{ "playerId": "…", "playerToken": "…" }`. Nur im Status `lobby`, höchstens 6 Spieler, Name 1–16
+Zeichen (nach Trimmen), im Raum eindeutig (Groß-/Kleinschreibung egal). Nur unbekannte Räume zählen für das
+Rate-Limit (30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`).
+
+### Sonstige GET-Anfragen
+
+Nicht-API-Pfade ohne Dateiendung liefern `index.html` (SPA-Fallback), z. B. `/r/K7M2XQ`.
+
+## WebSocket `/ws`
+
+JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
+
+### Client → Server
+
+```json
+{ "type": "hello", "roomId": "K7M2XQ", "token": "<playerToken>" }
+{ "type": "start" }
+{ "type": "host", "reqId": "h1", "action": { "type": "skipTurn", "turn": 12 } }
+{ "type": "host", "reqId": "h2", "action": { "type": "removePlayer", "playerId": "9a2e…" } }
+{ "type": "host", "reqId": "h3", "action": { "type": "transferHost", "playerId": "9a2e…" } }
+{ "type": "backToLobby" }
+{ "type": "action", "reqId": "c1", "action": { "type": "rollDice" } }
+{ "type": "action", "reqId": "c2", "action": { "type": "endTurn" } }
+```
+
+- `hello` muss die erste Nachricht sein und binnen 5 s eintreffen, sonst (oder bei falschem Token/Raum)
+  schließt der Server mit Code 4001.
+- `start`: nur Host, nur in der Lobby, ab 2 Spielern (`NOT_HOST`, `NOT_IN_LOBBY`, `NOT_ENOUGH_PLAYERS`,
+  `START_FAILED`).
+- `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Solange es keine Spielvariante gibt,
+  hat `lobbySettingsSchema` keine Felder, und jede `settings`-Nachricht ist `BAD_MESSAGE`. Das erste Feld kommt
+  mit der ersten Variante.
+- `action`: `rollDice` (würfeln und ziehen) und `endTurn` (Zug beenden, nur nach dem Wurf). `reqId` ist optional
+  und wird in Fehlern zurückgegeben. Die Spieler-Identität kommt aus der Verbindung, nie aus der Nachricht. Der
+  Server würfelt; das Ergebnis steht im Snapshot (`game.lastRoll`).
+- `host`: nur Host. `skipTurn` (`turn` ganzzahlig ≥ 1, muss die aktuelle `game.turn` sein, sonst `STALE_TURN`; der
+  Zug des aktiven Spielers endet) oder `removePlayer` (`playerId`, 1–64 Zeichen; in der Lobby wird der Sitz
+  freigegeben, im Spiel scheidet der Spieler dauerhaft aus). Der Host kann sich nicht selbst entfernen
+  (`CANNOT_REMOVE_SELF`). `transferHost` (`playerId`) gilt in Lobby, laufender und beendeter Partie und wird vom
+  Server ohne Engine ausgeführt: nur an einen anderen, nicht entfernten, gerade verbundenen Spieler
+  (`UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `ALREADY_HOST`, `NOT_PRESENT`).
+- `backToLobby`: nur Host, nur im Status `finished` (sonst `NOT_FINISHED`). Alle Spieler bleiben, entfernte
+  Spieler verlieren ihren Platz; der Raum ist wieder `lobby`, `game` ist `null`, `endReason` ist `null`, `gameNo`
+  steigt um 1, `version` zählt weiter.
+- Prüfreihenfolge der Host-Nachrichten: gültige Nachricht (`BAD_MESSAGE`), Host (`NOT_HOST`), Raumstatus
+  (`settings`: `NOT_IN_LOBBY`; `host`: `NOT_IN_GAME`, beim Entfernen auch in der Lobby erlaubt; `backToLobby`:
+  `NOT_FINISHED`), dann Ziel und Engine.
+
+### Server → Client
+
+```json
+{
+  "type": "snapshot",
+  "view": {
+    "roomId": "K7M2XQ",
+    "status": "playing",
+    "version": 3,
+    "you": { "playerId": "6f1c…", "isHost": true },
+    "players": [
+      { "id": "6f1c…", "name": "Anna", "seat": 0, "isHost": true, "connected": true, "removed": false },
+      { "id": "9a2e…", "name": "Ben", "seat": 1, "isHost": false, "connected": false, "removed": false }
+    ],
+    "settings": {},
+    "gameNo": 1,
+    "publicUrl": null,
+    "endReason": null,
+    "game": {
+      "boardId": "testbrett",
+      "playerOrder": ["6f1c…", "9a2e…"],
+      "activePlayerId": "6f1c…",
+      "turnPhase": "end",
+      "turn": 1,
+      "positions": { "6f1c…": 7, "9a2e…": 0 },
+      "lastRoll": { "seq": 1, "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 },
+      "winnerIds": [],
+      "removedPlayerIds": [],
+      "deckCounts": { "testkarten": 0 },
+      "allowed": { "rollDice": false, "endTurn": true }
+    }
+  }
+}
+{ "type": "error", "code": "NOT_YOUR_TURN", "reqId": "c1" }
+{ "type": "error", "code": "STATE_UNSUPPORTED" }
+```
+
+- Nach jeder angenommenen Action und jeder Raumänderung bekommt jeder verbundene Spieler einen vollständigen
+  Snapshot; `version` zählt nur gespeicherte Änderungen (Präsenzwechsel behalten sie). Keine Diffs.
+- `game.allowed` gilt nur für den Empfänger: `rollDice` und `endTurn` sind `true`, wenn der Empfänger am Zug und
+  nicht entfernt ist, die Partie läuft und die Phase passt. Der Client rechnet keine Regeln nach.
+- `game.turnPhase`: `roll` (der aktive Spieler muss würfeln) oder `end` (gewürfelt, der Zug kann enden).
+  `game.lastRoll` bleibt über den Zugwechsel erhalten; `seq` zählt ohne Reset.
+- `game.deckCounts`: nur die Größe der Kartenstapel. Die Reihenfolge (`secret.decks`) verlässt den Server nie.
+- `endReason`: `null` im Normalfall. `"stateUnsupported"`: Der gespeicherte Spielstand hat eine andere
+  `stateVersion` und wurde nicht geladen. Der Raum ist dann `finished`, `game` ist `null`; der Host kann mit
+  `backToLobby` zurück in die Lobby. Es gibt keine Migration.
+- `publicUrl` ist nur in der Lobby gesetzt (Ursprung für den QR-Code, aus `KAPITALIST_PUBLIC_URL`), sonst `null`.
+- Fehlercodes: Protokoll `BAD_MESSAGE`, `NOT_AUTHENTICATED`, `RATE_LIMITED`, `NOT_HOST`, `NOT_IN_LOBBY`,
+  `NOT_IN_GAME`, `NOT_ENOUGH_PLAYERS`, `START_FAILED`, `INTERNAL`, `STATE_UNSUPPORTED` (Raum beendet),
+  `NOT_FINISHED`, `CANNOT_REMOVE_SELF`, `ALREADY_HOST`, `NOT_PRESENT`; Engine `NOT_YOUR_TURN`, `WRONG_PHASE`,
+  `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`
+  (Bedeutung: `docs/rules.md`; `GAME_OVER` ist die Engine-Absicherung, der Server meldet nach Spielende vorher
+  `NOT_IN_GAME`).
+
+### Close-Codes
+
+| Code  | Bedeutung                                                | Client                                       |
+| ----- | -------------------------------------------------------- | -------------------------------------------- |
+| 4001  | `hello` fehlt, ungültig oder Timeout                     | Token verwerfen, kein Reconnect              |
+| 4002  | Von einer neueren Verbindung derselben Identität ersetzt | kein Reconnect, Button „Hier fortsetzen“     |
+| 4003  | Rate-Limit                                               | weiter mit Backoff                           |
+| 4004  | Vom Host entfernt                                        | Token verwerfen, kein Reconnect, Hinweis     |
+| sonst | Verbindung verloren                                      | Reconnect, Backoff 0,5 s bis 5 s, unbegrenzt |
+
+### Heartbeat
+
+Der Server schickt alle 25 s ein Ping. Bleiben zwei Pongs aus, wird die Verbindung beendet und der Spieler
+gilt als getrennt.
