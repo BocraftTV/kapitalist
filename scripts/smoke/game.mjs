@@ -132,6 +132,10 @@ export async function gameSection({ port, post }) {
   const wire = clients.flatMap((c) => c.raw).join("\n");
   check(!wire.includes('"secret"'), 'no raw message contains "secret"');
   check(
+    !wire.includes('"stateVersion"') && !wire.includes('"decks"') && !wire.includes("tokenHash"),
+    "no raw message contains stateVersion, decks or a token hash",
+  );
+  check(
     clients.every((c) => c.errors.every((e) => e.code !== "INTERNAL")),
     "no INTERNAL errors in the game section",
   );

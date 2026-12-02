@@ -27,6 +27,11 @@ describe("skipTurn", () => {
     expect(r.ok && r.state.jail).toEqual({ p1: 1 });
     expect(r.ok && r.state.activePlayerId).toBe("p2");
   });
+  it("keeps jail attempts when skipping before the roll", () => {
+    const r = host({ turnPhase: "roll", jail: { p1: 2 } }, { type: "skipTurn", turn: 1 });
+    expect(r.ok && r.state.jail).toEqual({ p1: 2 });
+    expect(r.ok && r.state.activePlayerId).toBe("p2");
+  });
   it("lapses an open offer and keeps the square free", () => {
     const r = host({ turnPhase: "buy", positions: { p1: 7 } }, { type: "skipTurn", turn: 1 });
     expect(r.ok && r.events.map((e) => e.type)).toEqual([

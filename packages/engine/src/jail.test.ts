@@ -54,12 +54,15 @@ describe("rolling in jail", () => {
     expect(r.events.map((e) => e.type)).toEqual(["diceRolled", "jailEscaped"]);
   });
   it("a double onto a property offers it, never an extra roll", () => {
-    const r = ok(roll(jailed(1), [2, 2]));
-    expect(r.state.positions.p1).toBe(8);
-    const s = ok(roll(jailed(0), [3, 3]));
-    expect(s.state.turnPhase).toBe("end");
-    const b = ok(roll(makeState({ jail: { p1: 0 }, positions: { p1: 4 } }), [1, 1]));
-    expect(b.state.turnPhase).not.toBe("roll");
+    const s = makeState({ jail: { p1: 0 }, positions: { p1: 5 } });
+    const r = ok(roll(s, [1, 1]));
+    expect(r.state.positions.p1).toBe(7);
+    expect(r.state.jail).toEqual({});
+    expect(r.state.turnPhase).toBe("buy");
+    expect(r.state.doublesInTurn).toBe(0);
+    const b = ok(act(r.state, { type: "buyProperty" }));
+    expect(b.state.turnPhase).toBe("end");
+    expect(b.state.doublesInTurn).toBe(0);
   });
   it("the first and second failure count, stay put and end the turn", () => {
     const a = ok(roll(jailed(0), [1, 2]));

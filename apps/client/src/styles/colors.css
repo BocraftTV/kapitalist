@@ -8,7 +8,7 @@
   --player-5: #56b4e9;
 }
 
-/* Board colors: squares, lines, the start square, card squares and four muted property group tones. */
+/* Board colors: squares, lines, the start square, card squares jail squares and eight muted property group tones. */
 :root {
   --board-square: #f1ebdc;
   --board-line: #4a4136;

@@ -136,13 +136,16 @@ describe("bot games on testbrett", () => {
 describe("bot games on lindenhafen", () => {
   for (const players of [2, 3, 4, 5, 6])
     it(`keeps invariants: ${players} players`, () => {
-      for (let seed = 1; seed <= 10; seed++)
-        run({
+      for (let seed = 1; seed <= 10; seed++) {
+        const opts = {
           seed,
           boardId: "lindenhafen",
           players,
           rules: defaultRules,
           maxActions: 600,
-        });
+        };
+        const { final } = run(opts);
+        expect(playRandomGame(opts).final).toEqual(final);
+      }
     });
 });

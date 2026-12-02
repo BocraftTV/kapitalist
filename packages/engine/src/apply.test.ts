@@ -87,6 +87,13 @@ describe("doubles", () => {
     expect(ok(act(o.state, "p1", { type: "buyProperty" })).state.turnPhase).toBe("roll");
     expect(ok(act(o.state, "p1", { type: "declineProperty" })).state.turnPhase).toBe("roll");
   });
+  it("a double onto the go-to-jail square jails without an extra roll", () => {
+    const r = ok(roll(makeState({ positions: { p1: 10 } }), "p1", [1, 1]));
+    expect(r.state.jail).toEqual({ p1: 0 });
+    expect(r.state.positions.p1).toBe(4);
+    expect(r.state.turnPhase).toBe("end");
+    expect(r.state.doublesInTurn).toBe(0);
+  });
   it("resets the counter on a non-double", () => {
     const r = ok(roll(makeState({ doublesInTurn: 1 }), "p1", [1, 5]));
     expect(r.state.doublesInTurn).toBe(0);

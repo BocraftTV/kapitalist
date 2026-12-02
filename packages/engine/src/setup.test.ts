@@ -81,6 +81,7 @@ describe("createGame", () => {
       return r.ok ? r.state.playerOrder.join("") : "";
     };
     expect(order(7)).toBe(order(7));
+    expect(order(7)).toBe("cbda");
     const distinct = new Set(Array.from({ length: 50 }, (_, i) => order(i + 1)));
     expect(distinct.size).toBeGreaterThanOrEqual(2);
   });
