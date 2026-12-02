@@ -5,14 +5,15 @@ import type { ClientMessage, GameViewMessage, LobbySettings, RoomView } from "@k
 
 type Game = NonNullable<RoomView["game"]>;
 
-export type PlayerStatus = "removed" | "active";
+export type PlayerStatus = "removed" | "bankrupt" | "active";
 
-/** Display only: removed by the host, or still in. */
+/** Display only: removed by the host, bankrupt, or still in. */
 export function playerStatus(
-  game: Pick<GameViewMessage, "removedPlayerIds">,
+  game: Pick<GameViewMessage, "removedPlayerIds" | "bankruptPlayerIds">,
   playerId: string,
 ): PlayerStatus {
-  return game.removedPlayerIds.includes(playerId) ? "removed" : "active";
+  if (game.removedPlayerIds.includes(playerId)) return "removed";
+  return game.bankruptPlayerIds.includes(playerId) ? "bankrupt" : "active";
 }
 
 export interface PlayerControls {
@@ -35,12 +36,14 @@ export function hostControls(view: RoomView): Record<string, PlayerControls> {
       continue;
     }
     const mine = p.id === view.you.playerId;
-    const removed = p.removed;
     const game = view.game;
+    const bankrupt = game?.bankruptPlayerIds.includes(p.id) ?? false;
+    const removed = p.removed;
     const running = view.status === "playing" && game !== null && game.winnerIds.length === 0;
     out[p.id] = {
-      skip: running && !removed && game.activePlayerId === p.id,
-      remove: !mine && !removed && (view.status === "lobby" || view.status === "playing"),
+      skip: running && !removed && !bankrupt && game.activePlayerId === p.id,
+      remove:
+        !mine && !removed && !bankrupt && (view.status === "lobby" || view.status === "playing"),
       transfer: !mine && !removed && p.connected,
     };
   }

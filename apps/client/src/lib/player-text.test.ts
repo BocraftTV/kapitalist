@@ -1,0 +1,32 @@
+import { describe, expect, it } from "vitest";
+import { testbrett } from "@kapitalist/engine/board-data";
+import { jailText, ownedSquares, propertyCountText } from "./player-text.js";
+
+describe("ownedSquares", () => {
+  it("lists a player's properties in board order", () => {
+    const props = testbrett.squares.flatMap((s, i) => (s.kind === "property" ? [{ s, i }] : []));
+    const [p0, p1, p2] = props;
+    const owners = { [p2!.s.id]: "a", [p0!.s.id]: "a", [p1!.s.id]: "b" };
+    const got = ownedSquares(testbrett, owners, "a");
+    expect(got.map((x) => x.index)).toEqual([p0!.i, p2!.i]);
+    expect(got[0]!.name).toBe(p0!.s.name);
+    expect(ownedSquares(testbrett, owners, "c")).toEqual([]);
+  });
+});
+
+describe("jailText", () => {
+  it("covers the states", () => {
+    expect(jailText(undefined)).toBeNull();
+    expect(jailText(0)).toBe("im Gefängnis");
+    expect(jailText(1)).toBe("im Gefängnis (1 Fehlversuch)");
+    expect(jailText(2)).toBe("im Gefängnis (2 Fehlversuche)");
+  });
+});
+
+describe("propertyCountText", () => {
+  it("pluralizes", () => {
+    expect(propertyCountText(0)).toBe("keine Grundstücke");
+    expect(propertyCountText(1)).toBe("1 Grundstück");
+    expect(propertyCountText(4)).toBe("4 Grundstücke");
+  });
+});

@@ -3,13 +3,13 @@
   import { getBoard } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
   import BoardView from "../components/BoardView.svelte";
+  import BuyDialog from "../components/BuyDialog.svelte";
   import GameOver from "../components/GameOver.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import PlayerLegend from "../components/PlayerLegend.svelte";
   import StatusBar from "../components/StatusBar.svelte";
   import { seatColor } from "../lib/colors.js";
   import type { GameConnection } from "../lib/connection.svelte.js";
-  import { squareName } from "../lib/game-text.js";
   import { backToLobbyMessage, canBackToLobby } from "../lib/host.js";
 
   type Game = NonNullable<RoomView["game"]>;
@@ -21,18 +21,18 @@
   const myTurn = $derived(game.activePlayerId === view.you.playerId);
   const finished = $derived(view.status === "finished");
   const winners = $derived(game.winnerIds.map(playerName));
-  const squareOf = (id: string) =>
-    board ? squareName(board, game.positions[id] ?? 0) : `Feld ${game.positions[id] ?? 0}`;
 </script>
 
 <main class="game">
   <StatusBar
     {game}
+    me={view.you.playerId}
     {myTurn}
     {playerName}
     {colorOf}
     onroll={() => conn.sendAction({ type: "rollDice" })}
     onendturn={() => conn.sendAction({ type: "endTurn" })}
+    onpayjail={() => conn.sendAction({ type: "payJailFee" })}
   />
   {#if finished}
     <GameOver
@@ -41,26 +41,33 @@
       onback={() => conn.sendHost(backToLobbyMessage())}
     />
   {/if}
+  {#if board}
+    <BuyDialog
+      {board}
+      {game}
+      me={view.you.playerId}
+      playerName={playerName(game.activePlayerId)}
+      onbuy={() => conn.sendAction({ type: "buyProperty" })}
+      ondecline={() => conn.sendAction({ type: "declineProperty" })}
+    />
+  {/if}
   {#if conn.notice}<p class="error" role="alert">{conn.notice}</p>{/if}
   <div class="layout">
     {#if board}
       <BoardView
         {board}
-        positions={game.positions}
+        {game}
         players={view.players}
-        activePlayerId={game.activePlayerId}
-        lastRoll={game.lastRoll}
         {colorOf}
       />
     {:else}
       <p class="error" role="alert">Unbekanntes Brett.</p>
     {/if}
     <PlayerLegend
-      playerOrder={game.playerOrder}
+      {game}
+      {board}
       players={view.players}
       me={view.you.playerId}
-      activePlayerId={game.activePlayerId}
-      {squareOf}
       {colorOf}
     >
       {#snippet menu(id: string)}

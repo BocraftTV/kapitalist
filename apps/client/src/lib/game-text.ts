@@ -14,7 +14,9 @@ export function rollText(
 ): string {
   const name = (i: number) => (board ? squareName(board, i) : `Feld ${i}`);
   const [a, b] = lastRoll.dice;
-  return `${playerName} würfelt ${a} + ${b} = ${lastRoll.total}: ${name(lastRoll.from)} → ${name(lastRoll.to)}`;
+  const head = `${playerName} würfelt ${a} + ${b} = ${lastRoll.total}`;
+  if (lastRoll.from === lastRoll.to) return `${head}: zieht nicht`;
+  return `${head}: ${name(lastRoll.from)} → ${name(lastRoll.to)}`;
 }
 
 export function turnText(playerName: string, mine: boolean): string {
@@ -26,4 +28,22 @@ export function winnersText(names: string[]): string {
   if (names.length === 0) return "Die Partie ist beendet.";
   if (names.length === 1) return `${names[0]} gewinnt die Partie.`;
   return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]} gewinnen die Partie.`;
+}
+
+/** Shown to everyone but the player who holds the purchase offer. */
+export function offerText(playerName: string, squareName: string, mine: boolean): string {
+  return mine
+    ? `Du entscheidest: ${squareName} kaufen?`
+    : `${playerName} entscheidet: ${squareName} kaufen?`;
+}
+
+/** Shown to a bankrupt viewer. */
+export function spectatorText(): string {
+  return "Du bist bankrott und schaust zu.";
+}
+
+/** Jail hint for the viewer, with the failed attempts from the view. */
+export function jailNotice(attempts: number): string {
+  if (attempts === 0) return "Du bist im Gefängnis.";
+  return `Du bist im Gefängnis (${attempts} ${attempts === 1 ? "Fehlversuch" : "Fehlversuche"}).`;
 }
