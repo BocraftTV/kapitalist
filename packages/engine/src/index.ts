@@ -23,6 +23,13 @@ export type {
 export { createSeededRng, createDiceRng } from "./rng.js";
 export { shuffle } from "./shuffle.js";
 export { STATE_VERSION } from "./state-version.js";
+export {
+  START_MONEY,
+  START_BONUS,
+  JAIL_FEE,
+  MAX_JAIL_ATTEMPTS,
+  MAX_DOUBLES,
+} from "./rules/constants.js";
 export { defaultRules } from "./rules/defaults.js";
 export { acceptStoredState } from "./state-check.js";
 export type { StoredStateResult } from "./state-check.js";

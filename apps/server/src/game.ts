@@ -63,6 +63,7 @@ export const kapitalistGame: GameHook = {
   apply: (state, playerId, action, rng) => applyAction(state, playerId, action, rng),
   host: (state, action, rng) => applyHostAction(state, action, rng),
   view: (state, playerId) => viewFor(state, playerId),
+  // Only host removal counts. Bankrupt players keep their connection as spectators.
   isRemoved: (state, playerId) => state.removedPlayerIds.includes(playerId),
   statusOf: (state) => (state.winnerIds.length > 0 ? "finished" : "playing"),
   settings(room, state) {

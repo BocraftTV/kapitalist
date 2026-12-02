@@ -8,7 +8,7 @@
   --player-5: #56b4e9;
 }
 
-/* Board colors: squares, lines, the start square, card squares and four muted property group tones. */
+/* Board colors: squares, lines, the start square, card squares jail squares and eight muted property group tones. */
 :root {
   --board-square: #f1ebdc;
   --board-line: #4a4136;
@@ -21,6 +21,14 @@
   --group-2: #7f9bb0;
   --group-3: #a39ac2;
   --group-4: #b59f6a;
+  --group-5: #7fa88f;
+  --group-6: #c48f9f;
+  --group-7: #d19a6a;
+  --group-8: #7d7f4e;
+  --board-jail: #c9ced6;
+  --board-go-to-jail: #e2b9ae;
+  /* Dark neutral ring for owner markers. */
+  --owner-ring: #2b2a26;
 }
 
 /* App icon colors (read by scripts/make-icons.mjs). */

@@ -34,6 +34,7 @@ function view(o: {
   active?: string;
   winners?: string[];
   removed?: string[];
+  bankrupt?: string[];
   turn?: number;
 }): RoomView {
   const players = o.players ?? [row("a", { isHost: true }), row("b"), row("c")];
@@ -51,8 +52,21 @@ function view(o: {
           lastRoll: null,
           winnerIds: o.winners ?? [],
           removedPlayerIds: o.removed ?? [],
+          bankruptPlayerIds: o.bankrupt ?? [],
+          money: {},
+          owners: {},
+          jail: {},
+          doublesInTurn: 0,
+          offerSquare: null,
+          jailFee: 50,
           deckCounts: {},
-          allowed: { rollDice: false, endTurn: false },
+          allowed: {
+            rollDice: false,
+            endTurn: false,
+            buyProperty: false,
+            declineProperty: false,
+            payJailFee: false,
+          },
         };
   return {
     roomId: "ABCD",
@@ -106,6 +120,11 @@ describe("hostControls", () => {
     expect(c["c"]).toEqual({ skip: true, remove: true, transfer: false });
   });
 
+  it("bankrupt players get no skip and no remove; the handover stays possible", () => {
+    const c = hostControls(view({ me: "a", bankrupt: ["b"], active: "b" }));
+    expect(c["b"]).toEqual({ skip: false, remove: false, transfer: true });
+  });
+
   it("back to the lobby: only the host, only when finished", () => {
     expect(canBackToLobby(view({ me: "a", status: "finished", winners: ["b"] }))).toBe(true);
     expect(canBackToLobby(view({ me: "b", status: "finished", winners: ["b"] }))).toBe(false);
@@ -136,6 +155,9 @@ describe("playerStatus", () => {
     const g = view({ me: "a", removed: ["c"] }).game!;
     expect(playerStatus(g, "a")).toBe("active");
     expect(playerStatus(g, "c")).toBe("removed");
+    const b = view({ me: "a", bankrupt: ["b"] }).game!;
+    expect(playerStatus(b, "b")).toBe("bankrupt");
+    expect(playerStatus(b, "a")).toBe("active");
   });
 });
 

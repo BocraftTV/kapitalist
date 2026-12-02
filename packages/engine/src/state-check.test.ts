@@ -12,8 +12,9 @@ describe("acceptStoredState", () => {
 
   it.each([
     ["version 0", { stateVersion: 0 }, 0],
-    ["version 2", { stateVersion: 2 }, 2],
-    ["string version", { stateVersion: "1" }, null],
+    ["version 1", { stateVersion: 1 }, 1],
+    ["version 3", { stateVersion: 3 }, 3],
+    ["string version", { stateVersion: "2" }, null],
     ["missing version", { turn: 1 }, null],
     ["null", null, null],
     ["array", [], null],

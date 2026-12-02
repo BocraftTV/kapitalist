@@ -2,6 +2,7 @@ import type { BoardDefinition } from "./board/types.js";
 import { validateBoard } from "./board/validate.js";
 import { getDecks } from "./boards/index.js";
 import { validateDecks } from "./cards/validate.js";
+import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
 import { shuffle } from "./shuffle.js";
 import { STATE_VERSION } from "./state-version.js";
@@ -21,8 +22,9 @@ export interface CreateGameInput {
 }
 
 /**
- * Creates a new game. Placeholders (see docs/rules.md): turn order is the given seat order, the first
- * player starts, all tokens start on square 0. Decks come from `getDecks(board.id)`. The only use of `rng` is shuffling the decks.
+ * Creates a new game (docs/rules.md section 3). `rng` is used only for shuffling: first the turn
+ * order, then the decks. The first player of the shuffled order starts; everyone has the start
+ * money and stands on square 0.
  */
 export function createGame(input: CreateGameInput): SetupResult {
   const { board, rules, playerIds, rng } = input;
@@ -39,6 +41,7 @@ export function createGame(input: CreateGameInput): SetupResult {
   )
     return { ok: false, code: "INVALID_PLAYERS" };
 
+  const playerOrder = shuffle(playerIds, rng);
   const secretDecks: Record<DeckId, string[]> = {};
   for (const deck of decks)
     secretDecks[deck.id] = shuffle(
@@ -46,12 +49,16 @@ export function createGame(input: CreateGameInput): SetupResult {
       rng,
     );
   const positions: Record<PlayerId, number> = {};
-  for (const id of playerIds) positions[id] = 0;
-  const first = playerIds[0]!;
+  const money: Record<PlayerId, number> = {};
+  for (const id of playerOrder) {
+    positions[id] = 0;
+    money[id] = START_MONEY;
+  }
+  const first = playerOrder[0]!;
   const state: GameState = {
     boardId: board.id,
     rules: { ...rules },
-    playerOrder: [...playerIds],
+    playerOrder,
     activePlayerId: first,
     turnPhase: "roll",
     turn: 1,
@@ -60,6 +67,11 @@ export function createGame(input: CreateGameInput): SetupResult {
     rollSeq: 0,
     winnerIds: [],
     removedPlayerIds: [],
+    bankruptPlayerIds: [],
+    money,
+    owners: {},
+    jail: {},
+    doublesInTurn: 0,
     secret: { decks: secretDecks },
     stateVersion: STATE_VERSION,
   };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDefinition } from "./board/types.js";
 import { validateBoard } from "./board/validate.js";
-import { getBoard, boardIds, DEFAULT_BOARD_ID, testbrett } from "./board-data.js";
+import { getBoard, boardIds, DEFAULT_BOARD_ID, testbrett, lindenhafen } from "./board-data.js";
 
 const clone = (): BoardDefinition => JSON.parse(JSON.stringify(testbrett));
 
@@ -16,9 +16,10 @@ describe("validateBoard", () => {
     expect(testbrett.squares).toHaveLength(16);
   });
   it("registry", () => {
-    expect(getBoard(DEFAULT_BOARD_ID)).toBe(testbrett);
+    expect(getBoard(DEFAULT_BOARD_ID)).toBe(lindenhafen);
+    expect(getBoard("testbrett")).toBe(testbrett);
     expect(getBoard("toString")).toBeUndefined();
-    expect(boardIds).toEqual(["testbrett"]);
+    expect(boardIds).toEqual(["testbrett", "lindenhafen"]);
   });
   it("rejects too few squares", () => {
     const b = clone();
@@ -59,7 +60,14 @@ describe("validateBoard", () => {
     c.groups.push({ id: "gruppe-9", name: "unused" });
     expect(errorsOf(c).join()).toContain("has no squares");
     const d = clone();
-    d.squares[1] = { kind: "property", id: "feld-1", name: "Feld 1", groupId: "nope" };
+    d.squares[1] = {
+      kind: "property",
+      id: "feld-1",
+      name: "Feld 1",
+      groupId: "nope",
+      price: 100,
+      rent: 10,
+    };
     expect(errorsOf(d).join()).toContain("unknown group");
   });
   it("rejects deck problems", () => {
@@ -69,5 +77,30 @@ describe("validateBoard", () => {
     const c = clone();
     c.squares[2] = { kind: "card", id: "feld-2", name: "Feld 2", deckId: "nope" };
     expect(errorsOf(c).join()).toContain("unknown deck");
+  });
+  it("requires exactly one jail", () => {
+    const none = clone();
+    none.squares[4] = { kind: "blank", id: "feld-4", name: "Feld 4" };
+    expect(errorsOf(none).join()).toContain("exactly one jail");
+    const two = clone();
+    two.squares[6] = { kind: "jail", id: "feld-6", name: "Zweites Gefängnis" };
+    expect(errorsOf(two).join()).toContain("exactly one jail");
+  });
+  it("rejects invalid prices and rents", () => {
+    for (const bad of [0, -5, 10.5]) {
+      const b = clone();
+      const sq = b.squares[1]!;
+      if (sq.kind === "property") sq.price = bad;
+      expect(errorsOf(b).join()).toContain("invalid price");
+      const c = clone();
+      const sc = c.squares[1]!;
+      if (sc.kind === "property") sc.rent = bad;
+      expect(errorsOf(c).join()).toContain("invalid rent");
+    }
+  });
+  it("allows several goToJail squares", () => {
+    const b = clone();
+    b.squares[6] = { kind: "goToJail", id: "feld-6", name: "Noch einmal" };
+    expect(validateBoard(b)).toEqual({ ok: true });
   });
 });

@@ -1,23 +1,31 @@
 <script lang="ts">
   // Whose turn it is, the turn number and the two buttons. Enabled only by `game.allowed`.
   import type { GameViewMessage } from "@kapitalist/shared";
-  import { turnText } from "../lib/game-text.js";
+  import { jailNotice, spectatorText, turnText } from "../lib/game-text.js";
+  import { formatMoney } from "../lib/money.js";
 
   let {
     game,
+    me,
     myTurn,
     playerName,
     colorOf,
     onroll,
     onendturn,
+    onpayjail,
   }: {
     game: GameViewMessage;
+    me: string;
     myTurn: boolean;
     playerName: (id: string) => string;
     colorOf: (id: string) => string;
     onroll: () => void;
     onendturn: () => void;
+    onpayjail: () => void;
   } = $props();
+
+  const bankrupt = $derived(game.bankruptPlayerIds.includes(me));
+  const jailed = $derived(game.jail[me] !== undefined);
 </script>
 
 <header class="status">
@@ -26,13 +34,27 @@
     <strong>{turnText(playerName(game.activePlayerId), myTurn)}</strong>
   </div>
   <div>Zug {game.turn}</div>
+  <div>Dein Geld: <strong>{formatMoney(game.money[me] ?? 0)}</strong></div>
+  {#if jailed}<div class="jail">{jailNotice(game.jail[me] ?? 0)}</div>{/if}
+  {#if bankrupt}
+    <div class="actions"><span>{spectatorText()}</span></div>
+  {:else}
   <div class="actions">
     <button disabled={!game.allowed.rollDice} onclick={onroll}>Würfeln</button>
+    {#if jailed && myTurn}
+      <button class="secondary" disabled={!game.allowed.payJailFee} onclick={onpayjail}>
+        {formatMoney(game.jailFee)} zahlen
+      </button>
+    {/if}
     <button class="secondary" disabled={!game.allowed.endTurn} onclick={onendturn}>Zug beenden</button>
   </div>
+  {/if}
 </header>
 
 <style>
+  .jail {
+    color: var(--danger);
+  }
   .status {
     display: flex;
     flex-wrap: wrap;

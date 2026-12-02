@@ -1,10 +1,19 @@
 import { getBoard } from "./board-data.js";
+import { declareBankruptcy, omit } from "./economy.js";
+import { moveAndResolve, sendToJail } from "./movement.js";
+import { JAIL_FEE, MAX_DOUBLES, MAX_JAIL_ATTEMPTS } from "./rules/constants.js";
 import { nextTurn } from "./turn.js";
 import type { Action, ActionResult, GameEvent, GameState, PlayerId, Rng } from "./types.js";
 
 const fail = (code: Extract<ActionResult, { ok: false }>["code"]): ActionResult => ({
   ok: false,
   code,
+});
+
+/** Phase after a purchase decision: an extra roll after a double, else the end of the turn. */
+const afterDecision = (state: GameState): GameState => ({
+  ...state,
+  turnPhase: state.doublesInTurn > 0 ? "roll" : "end",
 });
 
 /** Applies one player's action. Rule violations are returned, never thrown. The input state is not changed. */
@@ -24,20 +33,93 @@ export function applyAction(
       const d1 = rng.int(6) + 1;
       const d2 = rng.int(6) + 1;
       const total = d1 + d2;
+      const isDouble = d1 === d2;
       const from = state.positions[playerId] ?? 0;
-      const to = (from + total) % board.squares.length;
+      const target = (from + total) % board.squares.length;
+      const money = state.money[playerId] ?? 0;
+      const attempts = state.jail[playerId];
+      const inJail = attempts !== undefined;
+      const lastAttempt = inJail && !isDouble && attempts + 1 >= MAX_JAIL_ATTEMPTS;
+      const tripleDouble = !inJail && isDouble && state.doublesInTurn + 1 === MAX_DOUBLES;
+      // Whether the token moves: not on a failed jail roll, not on the third double.
+      const moves = inJail ? isDouble || (lastAttempt && money >= JAIL_FEE) : !tripleDouble;
+      const to = moves ? target : from;
       const seq = state.rollSeq + 1;
-      const next: GameState = {
-        ...state,
-        positions: { ...state.positions, [playerId]: to },
-        lastRoll: { seq, playerId, dice: [d1, d2], total, from, to },
-        rollSeq: seq,
-        turnPhase: "end",
-      };
       const events: GameEvent[] = [
         { type: "diceRolled", playerId, dice: [d1, d2], total, from, to },
       ];
-      return { ok: true, state: next, events };
+      let s: GameState = {
+        ...state,
+        lastRoll: { seq, playerId, dice: [d1, d2], total, from, to },
+        rollSeq: seq,
+      };
+      if (inJail) {
+        if (isDouble) {
+          events.push({ type: "jailEscaped", playerId });
+          s = { ...s, jail: omit(s.jail, playerId), doublesInTurn: 0 };
+        } else if (!lastAttempt) {
+          events.push({ type: "jailRollFailed", playerId, attempts: attempts + 1 });
+          return {
+            ok: true,
+            state: { ...s, jail: { ...s.jail, [playerId]: attempts + 1 }, turnPhase: "end" },
+            events,
+          };
+        } else {
+          events.push({ type: "jailRollFailed", playerId, attempts: MAX_JAIL_ATTEMPTS });
+          if (money < JAIL_FEE)
+            return { ok: true, state: declareBankruptcy(s, playerId, null, events), events };
+          events.push({ type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: true });
+          s = {
+            ...s,
+            money: { ...s.money, [playerId]: money - JAIL_FEE },
+            jail: omit(s.jail, playerId),
+            doublesInTurn: 0,
+          };
+        }
+      } else if (tripleDouble) {
+        return { ok: true, state: sendToJail(s, board, playerId, "doubles", events), events };
+      } else {
+        s = { ...s, doublesInTurn: isDouble ? state.doublesInTurn + 1 : 0 };
+      }
+      return { ok: true, state: moveAndResolve(s, board, playerId, total, events), events };
+    }
+    case "buyProperty": {
+      if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
+      const board = getBoard(state.boardId);
+      if (!board) return fail("UNKNOWN_BOARD");
+      const square = state.positions[playerId] ?? 0;
+      const sq = board.squares[square];
+      if (!sq || sq.kind !== "property") return fail("WRONG_PHASE");
+      const money = state.money[playerId] ?? 0;
+      if (money < sq.price) return fail("NOT_ENOUGH_MONEY");
+      const events: GameEvent[] = [{ type: "propertyBought", playerId, square, price: sq.price }];
+      const s: GameState = {
+        ...state,
+        money: { ...state.money, [playerId]: money - sq.price },
+        owners: { ...state.owners, [sq.id]: playerId },
+      };
+      return { ok: true, state: afterDecision(s), events };
+    }
+    case "declineProperty": {
+      if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
+      const square = state.positions[playerId] ?? 0;
+      const events: GameEvent[] = [{ type: "propertyDeclined", playerId, square }];
+      return { ok: true, state: afterDecision(state), events };
+    }
+    case "payJailFee": {
+      if (state.turnPhase !== "roll" || state.jail[playerId] === undefined)
+        return fail("WRONG_PHASE");
+      const money = state.money[playerId] ?? 0;
+      if (money < JAIL_FEE) return fail("NOT_ENOUGH_MONEY");
+      const events: GameEvent[] = [
+        { type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: false },
+      ];
+      const s: GameState = {
+        ...state,
+        money: { ...state.money, [playerId]: money - JAIL_FEE },
+        jail: omit(state.jail, playerId),
+      };
+      return { ok: true, state: s, events };
     }
     case "endTurn": {
       if (state.turnPhase !== "end") return fail("WRONG_PHASE");

@@ -114,6 +114,10 @@ export async function hostSection({ port, post }) {
   const wire = all.flatMap((c) => c.raw).join("\n");
   check(!wire.includes('"secret"'), 'no raw message contains "secret"');
   check(
+    !wire.includes('"stateVersion"') && !wire.includes('"decks"') && !wire.includes("tokenHash"),
+    "no raw message contains stateVersion, decks or a token hash",
+  );
+  check(
     [hanna, ida, jan, kai, kaiAgain].every((c) => c.errors.every((e) => e.code !== "INTERNAL")),
     "no INTERNAL errors in the host section",
   );

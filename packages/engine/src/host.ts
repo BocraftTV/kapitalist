@@ -1,3 +1,4 @@
+import { alivePlayers, omit } from "./economy.js";
 import { nextTurn } from "./turn.js";
 import type { ActionResult, GameEvent, GameState, HostAction, Rng } from "./types.js";
 
@@ -15,26 +16,37 @@ export function applyHostAction(state: GameState, action: HostAction, _rng: Rng)
   switch (action.type) {
     case "skipTurn": {
       if (action.turn !== state.turn) return fail("STALE_TURN");
-      const events: GameEvent[] = [
-        { type: "turnSkipped", playerId: state.activePlayerId, turn: state.turn },
-      ];
+      const events: GameEvent[] = [];
+      if (state.turnPhase === "buy") {
+        const square = state.positions[state.activePlayerId] ?? 0;
+        events.push({ type: "offerLapsed", playerId: state.activePlayerId, square });
+      }
+      events.push({ type: "turnSkipped", playerId: state.activePlayerId, turn: state.turn });
       return { ok: true, state: nextTurn(state, events), events };
     }
     case "removePlayer": {
-      if (!state.playerOrder.includes(action.playerId)) return fail("UNKNOWN_PLAYER");
-      if (state.removedPlayerIds.includes(action.playerId)) return fail("PLAYER_REMOVED");
-      const events: GameEvent[] = [{ type: "playerRemoved", playerId: action.playerId }];
+      const id = action.playerId;
+      if (!state.playerOrder.includes(id)) return fail("UNKNOWN_PLAYER");
+      if (state.removedPlayerIds.includes(id) || state.bankruptPlayerIds.includes(id))
+        return fail("PLAYER_REMOVED");
+      const events: GameEvent[] = [{ type: "playerRemoved", playerId: id }];
+      // The money goes to the bank and the properties become free.
+      const owners: Record<string, string> = {};
+      for (const [squareId, owner] of Object.entries(state.owners))
+        if (owner !== id) owners[squareId] = owner;
       const removed: GameState = {
         ...state,
-        removedPlayerIds: [...state.removedPlayerIds, action.playerId],
+        money: { ...state.money, [id]: 0 },
+        owners,
+        jail: omit(state.jail, id),
+        removedPlayerIds: [...state.removedPlayerIds, id],
       };
-      const remaining = removed.playerOrder.filter((id) => !removed.removedPlayerIds.includes(id));
-      // Placeholder (docs/rules.md): fewer than 2 players left ends the game.
-      if (remaining.length < 2) {
-        events.push({ type: "gameEnded", winnerIds: remaining });
-        return { ok: true, state: { ...removed, winnerIds: remaining }, events };
+      const alive = alivePlayers(removed);
+      if (alive.length < 2) {
+        events.push({ type: "gameEnded", winnerIds: alive });
+        return { ok: true, state: { ...removed, winnerIds: alive }, events };
       }
-      if (action.playerId === state.activePlayerId)
+      if (id === state.activePlayerId)
         return { ok: true, state: nextTurn(removed, events), events };
       return { ok: true, state: removed, events };
     }

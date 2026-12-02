@@ -65,6 +65,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 { "type": "backToLobby" }
 { "type": "action", "reqId": "c1", "action": { "type": "rollDice" } }
 { "type": "action", "reqId": "c2", "action": { "type": "endTurn" } }
+{ "type": "action", "reqId": "c3", "action": { "type": "buyProperty" } }
+{ "type": "action", "reqId": "c4", "action": { "type": "declineProperty" } }
+{ "type": "action", "reqId": "c5", "action": { "type": "payJailFee" } }
 ```
 
 - `hello` muss die erste Nachricht sein und binnen 5 s eintreffen, sonst (oder bei falschem Token/Raum)
@@ -74,7 +77,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 - `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Solange es keine Spielvariante gibt,
   hat `lobbySettingsSchema` keine Felder, und jede `settings`-Nachricht ist `BAD_MESSAGE`. Das erste Feld kommt
   mit der ersten Variante.
-- `action`: `rollDice` (würfeln und ziehen) und `endTurn` (Zug beenden, nur nach dem Wurf). `reqId` ist optional
+- `action`: `rollDice` (würfeln und ziehen), `buyProperty` und `declineProperty` (Angebot für das Feld, auf dem
+  man steht, annehmen oder ablehnen; nur in Phase `buy`), `payJailFee` (Gefängnisgebühr vor dem Wurf zahlen; nur
+  im Gefängnis in Phase `roll`) und `endTurn` (Zug beenden, nur in Phase `end`). `reqId` ist optional
   und wird in Fehlern zurückgegeben. Die Spieler-Identität kommt aus der Verbindung, nie aus der Nachricht. Der
   Server würfelt; das Ergebnis steht im Snapshot (`game.lastRoll`).
 - `host`: nur Host. `skipTurn` (`turn` ganzzahlig ≥ 1, muss die aktuelle `game.turn` sein, sonst `STALE_TURN`; der
@@ -109,17 +114,30 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
     "publicUrl": null,
     "endReason": null,
     "game": {
-      "boardId": "testbrett",
+      "boardId": "lindenhafen",
       "playerOrder": ["6f1c…", "9a2e…"],
       "activePlayerId": "6f1c…",
-      "turnPhase": "end",
-      "turn": 1,
-      "positions": { "6f1c…": 7, "9a2e…": 0 },
-      "lastRoll": { "seq": 1, "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 },
+      "turnPhase": "buy",
+      "turn": 3,
+      "positions": { "6f1c…": 7, "9a2e…": 9 },
+      "lastRoll": { "seq": 5, "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 },
       "winnerIds": [],
       "removedPlayerIds": [],
-      "deckCounts": { "testkarten": 0 },
-      "allowed": { "rollDice": false, "endTurn": true }
+      "bankruptPlayerIds": [],
+      "money": { "6f1c…": 1700, "9a2e…": 1440 },
+      "owners": { "kranufer": "9a2e…" },
+      "jail": { "9a2e…": 1 },
+      "doublesInTurn": 0,
+      "offerSquare": 7,
+      "jailFee": 50,
+      "deckCounts": { "stadtanzeiger": 0, "fundbuero": 0 },
+      "allowed": {
+        "rollDice": false,
+        "endTurn": false,
+        "buyProperty": true,
+        "declineProperty": true,
+        "payJailFee": false
+      }
     }
   }
 }
@@ -129,10 +147,18 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 
 - Nach jeder angenommenen Action und jeder Raumänderung bekommt jeder verbundene Spieler einen vollständigen
   Snapshot; `version` zählt nur gespeicherte Änderungen (Präsenzwechsel behalten sie). Keine Diffs.
-- `game.allowed` gilt nur für den Empfänger: `rollDice` und `endTurn` sind `true`, wenn der Empfänger am Zug und
-  nicht entfernt ist, die Partie läuft und die Phase passt. Der Client rechnet keine Regeln nach.
-- `game.turnPhase`: `roll` (der aktive Spieler muss würfeln) oder `end` (gewürfelt, der Zug kann enden).
-  `game.lastRoll` bleibt über den Zugwechsel erhalten; `seq` zählt ohne Reset.
+- `game.allowed` gilt nur für den Empfänger. Alle fünf Werte sind nur `true`, wenn der Empfänger am Zug und nicht
+  entfernt oder bankrott ist und die Partie läuft. Dazu: `rollDice` in Phase `roll`; `endTurn` in Phase `end`;
+  `declineProperty` in Phase `buy`; `buyProperty` in Phase `buy` und genug Geld für den Preis; `payJailFee` in
+  Phase `roll`, im Gefängnis und mit genug Geld. Der Client rechnet keine Regeln nach.
+- `game.turnPhase`: `roll` (der aktive Spieler muss würfeln), `buy` (er steht auf einem freien Grundstück und
+  muss kaufen oder ablehnen; `game.offerSquare` ist der Feldindex) oder `end` (der Zug kann enden). Nach einem
+  Pasch folgt statt `end` wieder `roll`.
+- `game.money`, `game.owners` (Grundstücks-ID → Besitzer; freie Felder fehlen), `game.jail` (Schlüssel vorhanden =
+  im Gefängnis, Wert = Fehlversuche 0–2), `game.bankruptPlayerIds`, `game.doublesInTurn` und `game.jailFee`
+  (Betrag in K$) sind öffentlich. Bankrotte Spieler bleiben verbunden und schauen zu; sie sind nicht
+  `removed` (das bleibt dem Host-Entfernen vorbehalten).
+- `game.lastRoll` bleibt über den Zugwechsel erhalten; `seq` zählt ohne Reset.
 - `game.deckCounts`: nur die Größe der Kartenstapel. Die Reihenfolge (`secret.decks`) verlässt den Server nie.
 - `endReason`: `null` im Normalfall. `"stateUnsupported"`: Der gespeicherte Spielstand hat eine andere
   `stateVersion` und wurde nicht geladen. Der Raum ist dann `finished`, `game` ist `null`; der Host kann mit
@@ -141,7 +167,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 - Fehlercodes: Protokoll `BAD_MESSAGE`, `NOT_AUTHENTICATED`, `RATE_LIMITED`, `NOT_HOST`, `NOT_IN_LOBBY`,
   `NOT_IN_GAME`, `NOT_ENOUGH_PLAYERS`, `START_FAILED`, `INTERNAL`, `STATE_UNSUPPORTED` (Raum beendet),
   `NOT_FINISHED`, `CANNOT_REMOVE_SELF`, `ALREADY_HOST`, `NOT_PRESENT`; Engine `NOT_YOUR_TURN`, `WRONG_PHASE`,
-  `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`
+  `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `NOT_ENOUGH_MONEY` (Kauf oder
+  Gefängnisgebühr ohne genug Geld)
   (Bedeutung: `docs/rules.md`; `GAME_OVER` ist die Engine-Absicherung, der Server meldet nach Spielende vorher
   `NOT_IN_GAME`).
 

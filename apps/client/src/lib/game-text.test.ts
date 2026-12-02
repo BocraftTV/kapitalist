@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { getBoard } from "@kapitalist/engine/board-data";
-import { rollText, squareName, turnText, winnersText } from "./game-text.js";
+import {
+  jailNotice,
+  offerText,
+  rollText,
+  spectatorText,
+  squareName,
+  turnText,
+  winnersText,
+} from "./game-text.js";
 
 const board = getBoard("testbrett")!;
 
@@ -46,5 +54,26 @@ describe("game text", () => {
     expect(winnersText([])).toBe("Die Partie ist beendet.");
     expect(winnersText(["Anna"])).toBe("Anna gewinnt die Partie.");
     expect(winnersText(["Anna", "Bo", "Cy"])).toBe("Anna, Bo und Cy gewinnen die Partie.");
+  });
+
+  it("formats a roll without a move", () => {
+    const roll = {
+      seq: 3,
+      playerId: "a",
+      dice: [3, 4] as [number, number],
+      total: 7,
+      from: 5,
+      to: 5,
+    };
+    expect(rollText(roll, "Anna", board)).toBe("Anna würfelt 3 + 4 = 7: zieht nicht");
+  });
+
+  it("formats offer, spectator and jail texts", () => {
+    expect(offerText("Anna", "Kranufer", false)).toBe("Anna entscheidet: Kranufer kaufen?");
+    expect(offerText("Anna", "Kranufer", true)).toBe("Du entscheidest: Kranufer kaufen?");
+    expect(spectatorText()).toBe("Du bist bankrott und schaust zu.");
+    expect(jailNotice(0)).toBe("Du bist im Gefängnis.");
+    expect(jailNotice(1)).toBe("Du bist im Gefängnis (1 Fehlversuch).");
+    expect(jailNotice(2)).toBe("Du bist im Gefängnis (2 Fehlversuche).");
   });
 });

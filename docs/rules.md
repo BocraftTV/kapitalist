@@ -1,108 +1,191 @@
 # Regelwerk
 
-Stand: Phase 1. Es gibt noch keine echten Spielregeln. Dieses Dokument beschreibt das Datenmodell, das
-Platzhalterspiel und alles, was bereits umgesetzt ist. Jede Regelentscheidung steht als nummerierte Frage in
-Abschnitt 15. Es wird nichts erfunden: Beträge, Zahlenwerte und Sonderregeln fehlen absichtlich.
+Stand: Phase 2 (Kernspiel). Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
-Kennzeichnung: **[umgesetzt]** ist gebaut. **[Platzhalter Phase 1]** ist eine vorläufige Annahme, die nur das
-Grundgerüst trägt und durch die Antwort auf die genannte Frage ersetzt wird.
+Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
+Entscheidung wartet (Verweis auf die Frage). **[Phase N]** ist entschieden oder geplant, aber noch nicht gebaut.
 
-## 1. Überblick
+## 1. Überblick [umgesetzt]
 
-Rundenbasiertes Wirtschaftsspiel für 2–6 Spieler auf einem Rundbrett. Man würfelt, zieht eine Spielfigur über
-das Brett und führt reihum Züge aus.
+Rundenbasiertes Wirtschaftsspiel für 2–6 Spieler auf einem Rundbrett. Wer am Zug ist, würfelt mit zwei Würfeln,
+zieht seine Figur, kauft freie Grundstücke oder zahlt Miete an deren Besitzer.
 
-- Ziel: offen, siehe Frage 10.
-- Ende: offen, siehe Frage 10.
+- **Ziel:** als Letzter zahlungsfähig bleiben.
+- **Ende:** Sobald weniger als 2 Spieler übrig sind (weder bankrott noch vom Host entfernt), endet die Partie. Der
+  verbleibende Spieler gewinnt. Ein Rundenlimit kommt erst als Variante in Phase 5.
 
-## 2. Spielbrett
+## 2. Spielbrett [umgesetzt]
 
-Das Brett ist Daten (eine Datei pro Brett, mit Validierung). Feldarten:
+Ein Brett ist Daten (eine Datei pro Brett, mit Validierung). Feldarten:
 
-| Art        | Bedeutung                                          |
-| ---------- | -------------------------------------------------- |
-| `start`    | Startfeld, immer Index 0, genau eines pro Brett    |
-| `property` | Grundstück, gehört zu genau einer Gruppe           |
-| `card`     | Kartenfeld, verweist auf einen Kartenstapel (Deck) |
-| `blank`    | Leeres Feld ohne Wirkung (Ruhefeld)                |
+| Art        | Bedeutung                                                             |
+| ---------- | --------------------------------------------------------------------- |
+| `start`    | Startfeld, immer Index 0, genau eines pro Brett                       |
+| `property` | Grundstück mit Gruppe, Kaufpreis und Grundmiete                       |
+| `card`     | Kartenfeld, verweist auf einen Kartenstapel; in Phase 2 ohne Wirkung  |
+| `blank`    | Ruhefeld ohne Wirkung                                                 |
+| `jail`     | Gefängnis; wer nur darauf zieht, ist zu Besuch; genau eines pro Brett |
+| `goToJail` | Wer hier landet, kommt sofort ins Gefängnis                           |
 
-Ein Brett hat mindestens 4 Felder, eindeutige Feld-IDs, nicht leere Namen, Gruppen (jede wird benutzt) und
-Kartenstapel (jedes Kartenfeld verweist auf einen bekannten Stapel). Preise und Mieten sind nicht Teil des
-Modells, weil die Regeln offen sind.
+Datenprüfung (Format): mindestens 4 Felder, eindeutige Feld-IDs, nicht leere Namen, Feld 0 ist der Start, genau
+ein Start und genau ein Gefängnis, jede Gruppe wird benutzt, jedes Kartenfeld verweist auf einen bekannten Stapel.
+Kaufpreis und Grundmiete sind positive ganze Zahlen.
 
-Das Platzhalterbrett `testbrett` hat 16 Felder mit den Namen „Start“ und „Feld N“, vier Gruppen und einen
-leeren Kartenstapel. Es dient nur Tests und dem Grundgerüst. Thema, Feldnamen und Feldanzahl: Frage 5.
+### 2.1 Standardbrett „Lindenhafen“
 
-## 3. Spielablauf [Platzhalter Phase 1]
+Eigenes Thema: die fiktive Hafenstadt Lindenhafen. 36 Felder, vier Seiten zu je 9 Feldern. Jede Seite beginnt mit
+einer Ecke, dann folgen eine Dreiergruppe, ein Kartenfeld und eine Vierergruppe.
 
-Gilt nur, bis die Fragen 1–4 und 11 entschieden sind.
+| Ecke | Index | Name           | Art        |
+| ---- | ----- | -------------- | ---------- |
+| 1    | 0     | Start          | `start`    |
+| 2    | 9     | Stadtgefängnis | `jail`     |
+| 3    | 18    | Stadtpark      | `blank`    |
+| 4    | 27    | Festgenommen!  | `goToJail` |
 
-- Reihenfolge: Sitzreihenfolge der Lobby. Der Platz 0 (der Host) beginnt. Keine Auslosung (Frage 2).
-- Alle Figuren stehen am Anfang auf Feld 0, „Start“ (Frage 3).
-- `rollDice`: zwei Würfel mit je 1–6, Summe `sum`. Neue Position `to = (from + sum) mod Feldanzahl`.
-  Der Wurf wird gespeichert (`lastRoll`, fortlaufende `seq`).
-- `endTurn` ist nur nach dem Wurf erlaubt, pro Zug gibt es genau einen Wurf (Frage 4).
-- Danach ist der nächste nicht entfernte Spieler in der Reihenfolge dran; die Zugnummer steigt um 1.
-- Keine Pasch-Regel (Frage 11), kein Geld (Frage 8), keine Wirkung der Felder.
+Kartenfelder: 4 und 22 „Stadtanzeiger“, 13 und 31 „Fundbüro“ (beide Stapel in Phase 2 leer).
 
-Fehlercodes: `NOT_YOUR_TURN`, `WRONG_PHASE`, `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`.
+| Gruppe (Viertel)    | Felder | Namen                                                    |
+| ------------------- | ------ | -------------------------------------------------------- |
+| Altstadt            | 1–3    | Gerbergasse, Kantorweg, Brunnenhof                       |
+| Hafenviertel        | 5–8    | Kranufer, Speicherzeile, Lotsenplatz, Fischmarkt         |
+| Gartenstadt         | 10–12  | Fliederweg, Rosenbogen, Am Gewächshaus                   |
+| Universitätsviertel | 14–17  | Hörsaalgasse, Bibliotheksplatz, Mensaweg, Laborstraße    |
+| Messeviertel        | 19–21  | Hallenring, Ausstellerweg, Messeturm                     |
+| Bergviertel         | 23–26  | Seilbahnweg, Aussichtsplatz, Gipfelstraße, Sternwarte    |
+| Bankenviertel       | 28–30  | Börsenplatz, Tresorgasse, Kontorhaus                     |
+| Villenviertel       | 32–35  | Ahornhöhe, Zedernhang, Weinbergterrasse, Palais am Teich |
 
-## 4. Geld
+**Preisformel:** Die Grundstücke werden in Brettreihenfolge von 0 bis 27 durchgezählt (`k`).
+Kaufpreis = 60 + 20 · k (60 bis 600 K$), Grundmiete = Kaufpreis / 10 + 4 (10 bis 64 K$). Die Formel steht
+dokumentiert in der Brettdatei; die Zahlen werden daraus erzeugt.
 
-Offen, siehe Fragen 8 und 14.
+### 2.2 Testbrett
 
-## 5. Grundstücke und Miete
+`testbrett` (16 Felder, „Start“, „Feld N“, Gefängnis, „Geh ins Gefängnis“, Ruhefelder, vier Gruppen, ein leerer
+Stapel) bleibt für Tests. Seine Preise und Mieten sind absichtlich hoch, damit Bot-Partien schnell enden.
 
-Offen, siehe Fragen 5, 12 und 9.
+## 3. Spielablauf [umgesetzt]
 
-## 6. Gefängnis
+- **Startgeld:** Jeder Spieler beginnt mit 1500 K$.
+- **Reihenfolge:** Beim Spielstart lost der Server die Zugreihenfolge zufällig aus (über das injizierte `Rng`).
+  Der Erste der ausgelosten Reihenfolge beginnt.
+- **Startfeld:** Alle Figuren beginnen auf Feld 0.
+- **Würfeln ist Pflicht:** Ein Zug beginnt mit `rollDice`. `endTurn` ist erst erlaubt, wenn alle Würfe des Zuges
+  gemacht und alle Entscheidungen (Kauf) getroffen sind.
+- **Ziehen:** zwei Würfel mit je 1–6, neue Position `(alt + Summe) mod Feldanzahl`. Danach wirkt das Zielfeld
+  (Abschnitt 5, 6).
+- **Pasch** (beide Würfel gleich): Nach dem Ziehen und der Feldwirkung würfelt derselbe Spieler noch einmal. Beim
+  dritten Pasch in Folge im selben Zug zieht die Figur nicht, sondern kommt direkt ins Gefängnis, und der Zug
+  endet (nur noch `endTurn`). Wer durch einen Pasch aus dem Gefängnis kommt, würfelt nicht noch einmal.
+- **Zugende:** `endTurn` gibt an den nächsten Spieler in der Reihenfolge weiter, der weder bankrott noch entfernt
+  ist. Die Zugnummer steigt um 1.
 
-Offen, siehe Frage 13.
+Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `buy` (Kaufangebot offen), `end`
+(nur noch Zug beenden).
 
-## 7. Karten
+## 4. Geld [umgesetzt]
 
-Das Datenmodell existiert (Stapel mit Karten, Karteneffekte `moveTo` und `moveBy`). Die Effekte werden nicht
-ausgeführt. Offen, siehe Fragen 5 und 13.
+- Währung „Kapital$“, abgekürzt „K$“. Nur ganze Beträge, keine Nachkommastellen. Die Anzeige stellt den Betrag
+  vor das Kürzel und trennt Tausender mit Punkt: „1.500 K$“.
+- **Start passieren oder betreten:** 200 K$ von der Bank. Kein Bonus fürs genaue Betreten. Wer ins Gefängnis
+  geschickt wird, bekommt kein Geld, auch wenn er dabei am Start vorbeikäme.
+- Geld, Besitz und Gefängnisstatus aller Spieler sind für alle sichtbar.
+- Kontostände werden nie negativ: wer nicht zahlen kann, ist bankrott (Abschnitt 10).
 
-Datenprüfung (Format, keine Spielregel): Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind
-eindeutig. `moveTo` braucht ein vorhandenes Zielfeld; bei `moveBy` ist `steps` eine ganze Zahl ungleich 0 mit
-|steps| kleiner als die Feldanzahl.
+## 5. Grundstücke und Miete [umgesetzt]
 
-## 8. Häuser, Hypotheken, Auktionen
+- **Kauf:** Landet ein Spieler auf einem freien Grundstück, bekommt er ein Kaufangebot zum Kaufpreis. Er nimmt an
+  (`buyProperty`, nur wenn sein Geld reicht) oder lehnt ab (`declineProperty`). Abgelehnt bleibt das Grundstück
+  frei; eine Auktion gibt es erst in Phase 3.
+- **Miete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Grundmiete. Gehören
+  dem Besitzer alle Grundstücke der Gruppe, verdoppelt sich die Miete. Auf eigenen Grundstücken passiert nichts.
+- Wer im Gefängnis sitzt, kassiert weiter Miete.
+- Kann der Spieler die Miete nicht zahlen, ist er sofort bankrott gegenüber dem Besitzer (Abschnitt 10).
+- **Ruhefeld** (Stadtpark): keine Wirkung. Eine Topf-Variante kommt frühestens in Phase 5.
+- **Kartenfelder:** in Phase 2 ohne Wirkung; Karteneffekte kommen in Phase 3.
 
-Offen, siehe Frage 9.
+## 6. Gefängnis [umgesetzt]
 
-## 9. Handel
+- **Hinein:** Landen auf „Festgenommen!“ (`goToJail`) oder dritter Pasch in Folge. Die Figur steht dann auf dem
+  Gefängnisfeld, der Zug endet. Karten, die ins Gefängnis schicken, kommen in Phase 3.
+- **Nur zu Besuch:** Wer mit einem normalen Wurf auf dem Gefängnisfeld landet, sitzt nicht ein.
+- **Heraus:** Wer zu Beginn seines Zuges einsitzt, hat zwei Wege:
+  - **Zahlen** (`payJailFee`, nur vor dem Wurf und nur, wenn das Geld reicht): 50 K$ an die Bank, er ist frei und
+    würfelt danach ganz normal (mit Pasch-Regel).
+  - **Würfeln** (`rollDice`): Bei einem Pasch ist er frei und zieht mit diesem Wurf, ohne Extrawurf. Ohne Pasch
+    bleibt er sitzen (ein Fehlversuch), der Zug endet. Nach dem dritten Fehlversuch muss er 50 K$ zahlen und zieht
+    mit diesem Wurf. Kann er nicht zahlen, ist er bankrott gegenüber der Bank.
+- Die Zahl der Fehlversuche ist sichtbar und wird beim Verlassen des Gefängnisses zurückgesetzt.
 
-Offen, siehe Frage 7.
+## 7. Karten [Phase 3]
 
-## 10. Bankrott und Spielende
+Das Datenmodell existiert (Stapel mit Karten, Karteneffekte `moveTo` und `moveBy`). Die Effekte werden noch nicht
+ausgeführt; die Stapel der Bretter sind leer.
 
-Offen, siehe Fragen 7 und 10.
+Datenprüfung (Format): Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind eindeutig. `moveTo`
+braucht ein vorhandenes Zielfeld; bei `moveBy` ist `steps` eine ganze Zahl ungleich 0 mit |steps| kleiner als
+die Feldanzahl.
 
-## 11. Host im Spiel [umgesetzt: Phase 1]
+## 8. Häuser, Hypotheken, Auktionen [Phase 3]
+
+- Häuser und Hotels haben einen begrenzten Vorrat; die Zahl wird in Phase 3 festgelegt.
+- Hypotheken und der Verkauf von Besitz zur Schuldentilgung kommen in Phase 3. Bis dahin ist ein Spieler, der eine
+  Zahlung nicht leisten kann, sofort bankrott.
+
+## 9. Handel [Phase 4]
+
+Noch nicht gebaut.
+
+## 10. Bankrott und Spielende [umgesetzt]
+
+- Ein Spieler ist bankrott, sobald er eine Pflichtzahlung (Miete, Gefängnisgebühr nach dem dritten Fehlversuch)
+  nicht voll leisten kann.
+- **Schulden bei einem Spieler (Miete):** Sein gesamtes Restgeld und alle seine Grundstücke gehen an diesen
+  Spieler.
+- **Schulden bei der Bank:** Sein Restgeld geht an die Bank, seine Grundstücke werden wieder frei (eine Auktion
+  gibt es erst in Phase 3).
+- Der bankrotte Spieler scheidet aus, sein Kontostand ist 0, seine Figur verschwindet vom Brett. War er am Zug,
+  ist der nächste Spieler dran.
+- Bleibt danach nur noch ein Spieler übrig, endet die Partie und er gewinnt (`winnerIds`).
+
+## 11. Host im Spiel [umgesetzt]
 
 Der Host hat im laufenden Spiel Zusatzfunktionen:
 
-- **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`.
-  Der Zug endet, egal ob schon gewürfelt wurde; der nächste Spieler folgt.
-- **Spieler entfernen:** `removePlayer`, dauerhaft. War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben
-  weniger als 2 nicht entfernte Spieler, endet das Spiel: der verbleibende Spieler steht in `winnerIds`
-  **[Platzhalter Phase 1, Frage 1]**. Fehler: `UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `GAME_OVER`.
+- **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`. Der
+  Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei), der nächste Spieler
+  folgt. Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch **[vorläufig, Frage 17]**.
+- **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei
+  **[vorläufig, Frage 15]**. War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
+  übrig (weder bankrott noch entfernt), endet das Spiel und der Rest gewinnt. Fehler: `UNKNOWN_PLAYER`,
+  `PLAYER_REMOVED` (auch für bankrotte Spieler), `GAME_OVER`.
 - **Host übergeben:** der Host-Status geht an einen anwesenden anderen Spieler.
 - **Zurück zur Lobby:** nur nach Spielende; eine neue Partie kann gestartet werden.
 
-### Testspezifikation §3 und §11
+### Fehlercodes der Engine
 
-- Würfe `[3,4]` von Feld 0 ergeben Feld 7; von Feld 14 mit `[1,2]` ergibt sich Feld 1 (Umlauf).
-- `seq` des Wurfs steigt je Wurf um 1; `lastRoll` bleibt über den Zugwechsel erhalten.
-- Falscher Spieler: `NOT_YOUR_TURN`. Zweiter Wurf: `WRONG_PHASE`. `endTurn` vor dem Wurf: `WRONG_PHASE`.
-- `endTurn` gibt an den nächsten nicht entfernten Spieler weiter und überspringt entfernte.
-- Nach Spielende: `GAME_OVER`. Unbekannte Action: `UNKNOWN_ACTION`. Der Eingabezustand wird nie verändert.
-- Überspringen mit veralteter Zugnummer: `STALE_TURN`; vor und nach dem Wurf möglich.
-- Entfernen eines inaktiven und des aktiven Spielers; Entfernen bis auf einen: `winnerIds` gesetzt.
-- Bot-Spiele (Seed-RNG, 2–6 Spieler): jede Action angenommen, Positionen im Bereich, aktiver Spieler nie
-  entfernt, gleiche Seeds ergeben gleiche Endzustände.
+`NOT_YOUR_TURN`, `WRONG_PHASE` (Action passt nicht zur Zugphase oder zum Gefängnisstatus), `NOT_ENOUGH_MONEY`
+(Kauf oder Gefängnisgebühr ohne genug Geld), `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`,
+`UNKNOWN_PLAYER`, `PLAYER_REMOVED`.
+
+### Testspezifikation
+
+- Start: jeder hat 1500 K$, alle auf Feld 0, Reihenfolge ist eine Permutation der Spieler und hängt nur vom Seed
+  ab.
+- Start passieren: +200 K$; über „Festgenommen!“ ins Gefängnis: keine 200 K$.
+- Kauf: Angebot auf freiem Grundstück, Annehmen zieht den Preis ab und setzt den Besitzer, Ablehnen lässt es frei;
+  ohne genug Geld `NOT_ENOUGH_MONEY`.
+- Miete: Grundmiete; volle Gruppe doppelt; eigenes Feld nichts; Besitzer im Gefängnis kassiert.
+- Pasch: Extrawurf; dritter Pasch in Folge ins Gefängnis ohne Ziehen.
+- Gefängnis: Zahlen vor dem Wurf; Pasch befreit ohne Extrawurf; dritter Fehlversuch zahlt und zieht; ohne Geld
+  bankrott.
+- Bankrott an Spieler (Geld und Besitz wandern), an die Bank (Besitz frei); Spielende mit genau einem Gewinner.
+- Bot-Spiele (Seed-RNG, 2–6 Spieler, Testbrett): laufen bis zum Spielende mit genau einem Gewinner, kein
+  Kontostand wird negativ, gleiche Seeds ergeben gleiche Endzustände. Auf Lindenhafen laufen Bot-Spiele mit
+  Aktionsgrenze und prüfen dieselben Invarianten.
+- Der Eingabezustand wird nie verändert.
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
@@ -113,8 +196,9 @@ Migration; die Datenbank darf zurückgesetzt werden.
 ## 13. Sichtbarkeit [umgesetzt]
 
 Der Server sendet nie den rohen Zustand, nur `viewFor(state, playerId)`. Die Reihenfolge der Kartenstapel
-(`secret.decks`) verlässt den Server nie; Clients sehen nur die Anzahl (`deckCounts`). `allowed` im View sagt
-dem Betrachter, welche Actions er gerade ausführen darf.
+(`secret.decks`) verlässt den Server nie; Clients sehen nur die Anzahl (`deckCounts`). Geld, Besitz,
+Gefängnisstatus und Bankrott sind öffentlich. `allowed` im View sagt dem Betrachter, welche Actions er gerade
+ausführen darf.
 
 ## 14. Raum, Lobby, Aufräumen [umgesetzt]
 
@@ -124,28 +208,16 @@ Aktivität werden nach 48 Stunden gelöscht, außer es ist noch jemand verbunden
 
 ## 15. Offene Fragen
 
-Nichts davon blockiert Phase 1. Die Fragen 1–4 sind Platzhalter, die das Grundgerüst vorläufig festlegt.
+Entschieden und in die Kapitel übernommen (Stand Phase 2): 1 Spielende nach Entfernen (Abschnitt 1, 11),
+2 Reihenfolge ausgelost (3), 3 Startfeld 0 (3), 4 Würfeln ist Pflicht (3), 5 Brett Lindenhafen (2.1), 6 Ruhefeld
+ohne Wirkung (5), 7 Bankrott (10), 8 Startgeld 1500 K$ (3), 9 begrenzter Häuservorrat, Zahl in Phase 3 (8),
+10 Spielende (1), 11 Pasch (3), 12 Start 200 K$ (4), 13 Gefängnis (6), 14 Währung K$ (4).
 
-1. **Spielende nach Entfernen von Spielern** [Platzhalter Phase 1]: Mit weniger als 2 nicht entfernten Spielern
-   endet das Spiel, der Rest gewinnt. Soll das so bleiben? Blockiert: Host-Funktion „Entfernen“ (Abschnitt 11).
-2. **Reihenfolge und Startspieler** [Platzhalter Phase 1]: Sitzreihenfolge, Platz 0 beginnt, keine Auslosung.
-   Oder ausgewürfelt? Blockiert: Spielstart.
-3. **Startposition** [Platzhalter Phase 1]: Alle Figuren beginnen auf Feld 0. Blockiert: Spielstart.
-4. **Würfeln vor Zugende** [Platzhalter Phase 1]: Ein Wurf pro Zug, `endTurn` nur danach. Blockiert: Zugablauf.
-5. **Brett-Thema, Feldnamen, Feldanzahl und Straßen-/Platznamen:** Welches Thema hat das Brett (eigene Inhalte,
-   nichts aus bestehenden Spielen), wie heißen Felder, Gruppen und Kartenstapel, wie viele Felder gibt es?
-   Blockiert: echtes Brett, Phase 2.
-6. **Verhalten des Ruhefelds in der Ecke** (kostenlose Pause): Passiert dort nichts, oder gibt es einen Bonus
-   oder eine Sammlung? Blockiert: Feldwirkungen, Phase 2.
-7. **Bankrott:** Gehen die Werte an den Gläubiger-Spieler oder an die Bank? Wie wird bei mehreren Gläubigern
-   verfahren? Blockiert: Bankrott, Phase 2.
-8. **Startgeld:** Wie viel Geld hat jeder Spieler am Anfang? Blockiert: Geld, Phase 2.
-9. **Knappheit von Häusern und Hotels:** Gibt es einen begrenzten Vorrat? Wie viele? Blockiert: Bauen, Phase 3.
-10. **Spielende:** Letzter zahlungsfähiger Spieler, Zeit- oder Rundenlimit oder etwas anderes? Blockiert:
-    Siegbedingung, Phase 2.
-11. **Pasch:** Noch einmal würfeln? Was passiert bei drei Paschs hintereinander? Blockiert: Zugablauf, Phase 2.
-12. **Start passieren oder betreten:** Welcher Betrag, gibt es beim Betreten mehr? Blockiert: Geld, Phase 2.
-13. **Gefängnis:** Wie kommt man hinein und heraus, kann man zahlen, gibt es Karten, wie wird gewürfelt?
-    Blockiert: Gefängnis, Phase 2.
-14. **Geldeinheit und Währungsname:** Wie heißt die Währung, in welchen Einheiten wird gerechnet? Blockiert:
-    Geld und UI-Texte, Phase 2.
+Offen:
+
+15. **Besitz eines vom Host entfernten Spielers** [vorläufig]: Sein Geld geht an die Bank, seine Grundstücke
+    werden frei (wie ein Bankrott gegenüber der Bank). Soll das so bleiben? Blockiert nichts.
+16. **Zahl der Häuser und Hotels im Vorrat** (Frage 9, Teil 2): Blockiert: Bauen, Phase 3.
+17. **Überspringen eines Spielers im Gefängnis** [vorläufig]: Ein `skipTurn` des Hosts lässt die Zahl der
+    Fehlversuche unverändert. Ein ständig übersprungener Spieler käme so nie heraus. Soll das Überspringen als
+    Fehlversuch zählen? Blockiert nichts.
