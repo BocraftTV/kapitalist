@@ -47,6 +47,9 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
    `version`. Keine Diffs, kein Event-Replay im Client.
 5. Spielbrett und Karten sind Daten (discriminated unions, eine Datei pro Brett, `validate`). Logik in der
    Engine, Darstellung (Layout, Farben) im Client, in getrennten Dateien. Die Engine erzeugt keine UI-Texte.
+   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr) stehen in `packages/engine/src/rules/constants.ts`;
+   was der Client an Beträgen zeigt, kommt aus dem View oder den Brettdaten. Tests nutzen `testbrett`
+   ausdrücklich, Standard ist `lindenhafen`.
 6. Der Client enthält keine Regellogik. Er zeigt den View an, sendet Actions, zeigt Fehler kurz an. Aus der
    Engine importiert er nur `@kapitalist/engine/board-data` (reine Daten).
 
@@ -119,7 +122,7 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   Commits, Branches).
 - Kein Original-Spielbrett: keine Feldaufteilung, Straßennamen, Bahnhofs- oder Werksnamen, Farbgruppen-Gestaltung,
   Kartentexte, Figuren, Grafiken, Logos oder Regeltexte eines bestehenden Spiels übernehmen. Brett-Thema und
-  Feldnamen sind eigene Inhalte (offene Frage in `docs/rules.md`). Regeln in eigenen Worten. Noch kein Logo, nur
+  Feldnamen sind eigene Inhalte (Standardbrett „Lindenhafen“, `docs/rules.md` §2.1; Preise aus eigener Formel). Regeln in eigenen Worten. Noch kein Logo, nur
   Text.
 - Allgemeine Spielmechaniken (würfeln, kaufen, Miete, bauen) sind frei; ihre konkrete Ausgestaltung beschreiben wir
   selbst.
@@ -134,6 +137,6 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Keine Secrets, echten Domains, privaten Adressen oder persönlichen Daten committen.
 - Keine weiteren Agents, Skills, Hooks oder Commands ohne OK des Projektinhabers (vorhanden: `planner`,
   `implementer`, `rules-reviewer`, `leak-auditor`; Skills `umsetzen`, `neue-variante`, `deploy`).
-- Nicht im Scope von Phase 1: Kaufen, Miete, Los-Geld, Gefängnis, Bankrott, Häuser/Hotels, Hypotheken,
-  Karteneffekte, Auktionen, Handel, Spielmodi, Zug-Timer, Accounts, Chat, KI-Mitspieler, Animationen, PWA-Offline.
+- Nicht im Scope von Phase 2: Häuser/Hotels, Hypotheken und Verkauf zur Schuldentilgung, Karteneffekte, Auktionen,
+  Handel, Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat, KI-Mitspieler, Animationen, PWA-Offline.
 - Keine gestarteten Prozesse nach dem Test laufen lassen.

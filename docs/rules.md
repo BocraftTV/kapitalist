@@ -156,7 +156,7 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
 
 - **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`. Der
   Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei), der nächste Spieler
-  folgt.
+  folgt. Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch **[vorläufig, Frage 17]**.
 - **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei
   **[vorläufig, Frage 15]**. War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
   übrig (weder bankrott noch entfernt), endet das Spiel und der Rest gewinnt. Fehler: `UNKNOWN_PLAYER`,
@@ -218,3 +218,6 @@ Offen:
 15. **Besitz eines vom Host entfernten Spielers** [vorläufig]: Sein Geld geht an die Bank, seine Grundstücke
     werden frei (wie ein Bankrott gegenüber der Bank). Soll das so bleiben? Blockiert nichts.
 16. **Zahl der Häuser und Hotels im Vorrat** (Frage 9, Teil 2): Blockiert: Bauen, Phase 3.
+17. **Überspringen eines Spielers im Gefängnis** [vorläufig]: Ein `skipTurn` des Hosts lässt die Zahl der
+    Fehlversuche unverändert. Ein ständig übersprungener Spieler käme so nie heraus. Soll das Überspringen als
+    Fehlversuch zählen? Blockiert nichts.
