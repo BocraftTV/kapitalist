@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: kapitalist
+# secret.example.yaml is deliberately not listed: the real secret is created by hand.
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - service.yaml
+  - deployment.yaml
+# Plain settings as literals; local.env (copied from local.env.example, not in the repo) adds the public URL.
+configMapGenerator:
+  - name: kapitalist-config
+    literals:
+      - PORT=3000
+      - KAPITALIST_DB_PATH=/data/kapitalist.db
+      - TRUST_PROXY_HEADER=cf-connecting-ip
+    envs:
+      - local.env
+# The only place for the image tag; change newTag on every update (never "latest" or "main").
+# Tags are sha-<first 7 characters of the commit>. Set on first deploy, see .claude/skills/deploy.
+images:
+  - name: ghcr.io/bocrafttv/kapitalist
+    newTag: sha-0000000

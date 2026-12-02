@@ -1,0 +1,92 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kapitalist
+  labels:
+    app.kubernetes.io/name: kapitalist
+    app.kubernetes.io/part-of: kapitalist
+spec:
+  # SQLite, one process: exactly one replica, and never two pods on the same file.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: kapitalist
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: kapitalist
+        app.kubernetes.io/part-of: kapitalist
+    spec:
+      terminationGracePeriodSeconds: 30
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: kapitalist
+          # Public multi-arch image built by .github/workflows/image.yml; the tag is set in kustomization.yaml (images: newTag).
+          # IfNotPresent: a sha tag never changes, so it is pulled once.
+          image: ghcr.io/bocrafttv/kapitalist
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: kapitalist-config
+          env:
+            - name: KAPITALIST_CREATE_CODE
+              valueFrom:
+                secretKeyRef:
+                  name: kapitalist-secret
+                  key: KAPITALIST_CREATE_CODE
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          # Starting values, unmeasured; adjust after `kubectl top pod` during a real game.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: kapitalist-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

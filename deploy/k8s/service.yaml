@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kapitalist
+  labels:
+    app.kubernetes.io/name: kapitalist
+    app.kubernetes.io/part-of: kapitalist
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: kapitalist
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import type { Action, ActionErrorCode, GameView, HostAction } from "@kapitalist/engine";
+import {
+  clientMessageSchema,
+  gameViewSchema,
+  roomViewSchema,
+  serverMessageSchema,
+  wsErrorCodeSchema,
+} from "./index.js";
+import type { ActionMessage, GameViewMessage, HostActionMessage, WsErrorCode } from "./index.js";
+
+// Compile-time checks: the wire schema and the engine types must not drift apart.
+type Equal<A, B> =
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const viewMatchesEngine: Equal<GameViewMessage, GameView> = true;
+const engineErrorsCovered: ActionErrorCode extends WsErrorCode ? true : false = true;
+const actionsMatchEngine: ActionMessage extends Action ? true : false = true;
+// transferHost is a server-only room action: every other host message is an engine host action
+const hostActionsMatchEngine: Exclude<
+  HostActionMessage,
+  { type: "transferHost" }
+> extends HostAction
+  ? true
+  : false = true;
+
+const game = {
+  boardId: "testbrett",
+  playerOrder: ["p1", "p2"],
+  activePlayerId: "p1",
+  turnPhase: "end",
+  turn: 1,
+  positions: { p1: 7, p2: 0 },
+  lastRoll: { seq: 1, playerId: "p1", dice: [3, 4], total: 7, from: 0, to: 7 },
+  winnerIds: [],
+  removedPlayerIds: [],
+  deckCounts: { testkarten: 0 },
+  allowed: { rollDice: false, endTurn: true },
+};
+
+const room = {
+  roomId: "K7M2XQ",
+  status: "playing",
+  version: 3,
+  you: { playerId: "p1", isHost: true },
+  players: [
+    { id: "p1", name: "Anna", seat: 0, isHost: true, connected: true, removed: false },
+    { id: "p2", name: "Ben", seat: 1, isHost: false, connected: false, removed: false },
+  ],
+  settings: {},
+  gameNo: 1,
+  publicUrl: null,
+  endReason: null,
+  game,
+};
+
+describe("protocol", () => {
+  it("keeps the compile-time checks", () => {
+    expect([
+      viewMatchesEngine,
+      engineErrorsCovered,
+      actionsMatchEngine,
+      hostActionsMatchEngine,
+    ]).toEqual([true, true, true, true]);
+  });
+
+  it("parses game and room views", () => {
+    expect(gameViewSchema.parse(game)).toEqual(game);
+    expect(roomViewSchema.parse(room)).toEqual(room);
+    expect(
+      roomViewSchema.parse({ ...room, endReason: "stateUnsupported", game: null }).game,
+    ).toBeNull();
+    expect(roomViewSchema.safeParse({ ...room, endReason: "other" }).success).toBe(false);
+    expect(
+      gameViewSchema.safeParse({ ...game, lastRoll: { ...game.lastRoll, dice: [1] } }).success,
+    ).toBe(false);
+  });
+
+  it("accepts valid client messages", () => {
+    const ok = [
+      { type: "hello", roomId: "K7M2XQ", token: "t" },
+      { type: "start" },
+      { type: "action", reqId: "c1", action: { type: "rollDice" } },
+      { type: "action", action: { type: "endTurn" } },
+      { type: "host", reqId: "h1", action: { type: "skipTurn", turn: 2 } },
+      { type: "host", action: { type: "removePlayer", playerId: "p2" } },
+      { type: "host", action: { type: "transferHost", playerId: "p2" } },
+      { type: "backToLobby" },
+    ];
+    for (const m of ok)
+      expect(clientMessageSchema.safeParse(m).success, JSON.stringify(m)).toBe(true);
+  });
+
+  it("rejects invalid client messages", () => {
+    const bad = [
+      { type: "hello", roomId: "K7M2XQ" },
+      { type: "action", action: { type: "attack" } },
+      { type: "action", action: { type: "rollDice", extra: 1 } },
+      { type: "host", action: { type: "skipTurn", turn: 0 } },
+      { type: "host", action: { type: "removePlayer" } },
+      { type: "start", extra: true },
+      { type: "unknown" },
+    ];
+    for (const m of bad)
+      expect(clientMessageSchema.safeParse(m).success, JSON.stringify(m)).toBe(false);
+  });
+
+  it("rejects every settings message while there is no setting", () => {
+    expect(clientMessageSchema.safeParse({ type: "settings" }).success).toBe(false);
+    expect(clientMessageSchema.safeParse({ type: "settings", foo: 1 }).success).toBe(false);
+  });
+
+  it("covers the engine error codes and the protocol codes", () => {
+    for (const code of ["STATE_UNSUPPORTED", "NOT_YOUR_TURN", "STALE_TURN", "NOT_PRESENT"]) {
+      expect(wsErrorCodeSchema.safeParse(code).success).toBe(true);
+    }
+    expect(wsErrorCodeSchema.safeParse("NOPE").success).toBe(false);
+  });
+
+  it("strips unknown fields from snapshots, so a secret never passes", () => {
+    const parsed = serverMessageSchema.parse({
+      type: "snapshot",
+      view: { ...room, game: { ...game, secret: { decks: { testkarten: ["c1"] } } }, secret: 1 },
+    });
+    expect(JSON.stringify(parsed)).not.toContain("secret");
+    expect(
+      serverMessageSchema.safeParse({ type: "error", code: "STATE_UNSUPPORTED" }).success,
+    ).toBe(true);
+  });
+});
