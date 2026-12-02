@@ -1,12 +1,12 @@
 # Roadmap
 
-| Phase | Inhalt                                                                                                               | Stand                                                |
-| ----- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gebaut (PR offen); „erledigt“ erst nach iPad-Prüfung |
-| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Gefängnis, Bankrott)                                                             | offen                                                |
-| 3     | Häuser/Hotels, Hypotheken, Karten, Auktionen                                                                         | offen                                                |
-| 4     | Handeln                                                                                                              | offen                                                |
-| 5     | Modi und Feinschliff                                                                                                 | offen                                                |
+| Phase | Inhalt                                                                                                               | Stand                                              |
+| ----- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung |
+| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Gefängnis, Bankrott)                                                             | offen                                              |
+| 3     | Häuser/Hotels, Hypotheken, Karten, Auktionen                                                                         | offen                                              |
+| 4     | Handeln                                                                                                              | offen                                              |
+| 5     | Modi und Feinschliff                                                                                                 | offen                                              |
 
 ## Offene Punkte
 
