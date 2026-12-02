@@ -96,6 +96,7 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   sind nicht im Repo.
 - Tokens, Erstell-Code und Geheimfelder nie in Logs, Fehlermeldungen oder URLs.
 - Jeder Arbeitsschritt: Tests, Typprüfung, Build, eigener Commit.
+- Commit-Nachrichten ohne `Co-Authored-By`- und ohne `Claude-Session`-Zeilen (keine Agenten-Attribution in Commits).
 - Keine TODO/FIXME-Kommentare im Code; Offenes steht in `ROADMAP.md`.
 
 ## Umgebungen
