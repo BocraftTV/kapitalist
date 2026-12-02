@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kapitalist
+  labels:
+    app.kubernetes.io/name: kapitalist
+    app.kubernetes.io/part-of: kapitalist

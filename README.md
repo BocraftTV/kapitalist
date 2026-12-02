@@ -1,0 +1,42 @@
+# Kapitalist
+
+Rundenbasiertes Wirtschafts-Brettspiel als Web-App für Freunde. 2–6 Spieler würfeln live, jeder auf seinem eigenen
+Gerät (Safari zuerst, iPad). Der Server entscheidet, die Clients zeigen nur an.
+
+Stand: Phase 1, ein Platzhalterspiel (würfeln, ziehen, Zug beenden). Die echten Regeln sind noch offen, siehe
+[docs/rules.md](docs/rules.md) und [ROADMAP.md](ROADMAP.md).
+
+## Lokal starten
+
+Voraussetzung: Node 24.18.0 (siehe `.node-version`).
+
+```sh
+npm ci --ignore-scripts
+cp .env.example .env   # KAPITALIST_CREATE_CODE setzen
+npm run dev
+```
+
+Produktionsstart aus dem Build:
+
+```sh
+npm run build && npm start
+```
+
+## Docker
+
+```sh
+docker run -p 3000:3000 -v kapitalist-data:/data \
+  -e KAPITALIST_CREATE_CODE=<geheimer-code> \
+  ghcr.io/bocrafttv/kapitalist:main
+```
+
+| Tag       | Bedeutung                       |
+| --------- | ------------------------------- |
+| `main`    | aktueller Stand des Hauptzweigs |
+| `sha-<7>` | festes Image zu einem Commit    |
+
+Betrieb, Deploy und Backup: [docs/betrieb.md](docs/betrieb.md).
+
+## Lizenz
+
+MIT, siehe [LICENSE](LICENSE).

@@ -1,0 +1,34 @@
+/* The six player colors, defined once. Index = seat. */
+:root {
+  --player-0: #0072b2;
+  --player-1: #d55e00;
+  --player-2: #009e73;
+  --player-3: #e69f00;
+  --player-4: #cc79a7;
+  --player-5: #56b4e9;
+}
+
+/* Board colors: squares, lines, the start square, card squares and four muted property group tones. */
+:root {
+  --board-square: #f1ebdc;
+  --board-line: #4a4136;
+  --board-start: #d9e6cf;
+  --board-card: #e3dcc4;
+  --group-1: #a9857a;
+  --group-2: #7f9bb0;
+  --group-3: #a39ac2;
+  --group-4: #b59f6a;
+}
+
+/* App icon colors (read by scripts/make-icons.mjs). */
+:root {
+  --icon-paper: #f1ebdc;
+  --icon-ink: #2b2a26;
+  --icon-frame: #4a4136;
+}
+
+/* QR code: dark on light in every color scheme, cameras need the contrast. */
+:root {
+  --qr-dark: #101418;
+  --qr-light: #ffffff;
+}
