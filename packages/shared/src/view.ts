@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { roomStatusSchema } from "./http.js";
 
-export const turnPhaseSchema = z.enum(["roll", "end"]);
+export const turnPhaseSchema = z.enum(["roll", "buy", "end"]);
 
 export const rollRecordSchema = z.object({
   seq: z.number().int().nonnegative(),
@@ -23,9 +23,27 @@ export const gameViewSchema = z.object({
   lastRoll: rollRecordSchema.nullable(),
   winnerIds: z.array(z.string()),
   removedPlayerIds: z.array(z.string()),
+  bankruptPlayerIds: z.array(z.string()),
+  /** Balance in K$ per player. */
+  money: z.record(z.string(), z.number().int().nonnegative()),
+  /** Property square ID to owner; free squares have no key. */
+  owners: z.record(z.string(), z.string()),
+  /** Key present = in jail; value = failed attempts. */
+  jail: z.record(z.string(), z.number().int().min(0).max(2)),
+  doublesInTurn: z.number().int().min(0).max(2),
+  /** Square index of the active player's open offer (phase "buy"), else null. */
+  offerSquare: z.number().int().nonnegative().nullable(),
+  /** Jail fee in K$, so the client shows the amount without knowing rules. */
+  jailFee: z.number().int().positive(),
   deckCounts: z.record(z.string(), z.number().int().nonnegative()),
   /** What the viewer may do right now; the client works out no rules. */
-  allowed: z.object({ rollDice: z.boolean(), endTurn: z.boolean() }),
+  allowed: z.object({
+    rollDice: z.boolean(),
+    endTurn: z.boolean(),
+    buyProperty: z.boolean(),
+    declineProperty: z.boolean(),
+    payJailFee: z.boolean(),
+  }),
 });
 export type GameViewMessage = z.infer<typeof gameViewSchema>;
 

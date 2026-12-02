@@ -1,5 +1,6 @@
 // Test helper (not in the build): builds a GameState on testbrett.
 import { testbrettDecks } from "./boards/testbrett.cards.js";
+import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
 import { STATE_VERSION } from "./state-version.js";
 import type { GameState, PlayerId, SquareIndex, TurnPhase } from "./types.js";
@@ -13,12 +14,21 @@ export interface StateSpec {
   removed?: PlayerId[];
   winners?: PlayerId[];
   rollSeq?: number;
+  money?: Record<PlayerId, number>;
+  owners?: Record<string, PlayerId>;
+  jail?: Record<PlayerId, number>;
+  bankrupt?: PlayerId[];
+  doublesInTurn?: number;
 }
 
 export function makeState(spec: StateSpec = {}): GameState {
   const players = spec.players ?? ["p1", "p2", "p3"];
   const positions: Record<PlayerId, SquareIndex> = {};
-  for (const id of players) positions[id] = spec.positions?.[id] ?? 0;
+  const money: Record<PlayerId, number> = {};
+  for (const id of players) {
+    positions[id] = spec.positions?.[id] ?? 0;
+    money[id] = spec.money?.[id] ?? START_MONEY;
+  }
   return {
     boardId: "testbrett",
     rules: { ...defaultRules },
@@ -31,6 +41,11 @@ export function makeState(spec: StateSpec = {}): GameState {
     rollSeq: spec.rollSeq ?? 0,
     winnerIds: spec.winners ?? [],
     removedPlayerIds: spec.removed ?? [],
+    bankruptPlayerIds: spec.bankrupt ?? [],
+    money,
+    owners: { ...spec.owners },
+    jail: { ...spec.jail },
+    doublesInTurn: spec.doublesInTurn ?? 0,
     secret: {
       decks: Object.fromEntries(testbrettDecks.map((d) => [d.id, d.cards.map((c) => c.id)])),
     },

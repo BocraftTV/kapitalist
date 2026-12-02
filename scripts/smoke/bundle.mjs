@@ -61,6 +61,11 @@ export function buildSection() {
     "nextTurn",
     "defaultRules",
     "STATE_VERSION",
+    "declareBankruptcy",
+    "moveAndResolve",
+    "rentFor",
+    "START_MONEY",
+    "JAIL_FEE",
     // The board names its deck id, so the id alone is fine; the deck definition is not.
     "testbrettDecks",
     "lindenhafenDecks",

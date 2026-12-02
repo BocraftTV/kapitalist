@@ -38,4 +38,5 @@ export const wsErrorText: Record<WsErrorCode, string> = {
   STALE_TURN: "Der Zug hat inzwischen gewechselt.",
   UNKNOWN_PLAYER: "Dieser Spieler ist nicht mehr dabei.",
   PLAYER_REMOVED: "Dieser Spieler ist nicht mehr dabei.",
+  NOT_ENOUGH_MONEY: "Dafür reicht dein Geld nicht.",
 };

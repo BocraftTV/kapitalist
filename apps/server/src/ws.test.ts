@@ -188,6 +188,7 @@ describe("start and actions", () => {
     expect(va.you.playerId).not.toBe(vb.you.playerId);
     expect(va.status).toBe("playing");
     expect(Object.values(va.game!.positions)).toEqual([0, 0]);
+    expect(Object.values(va.game!.money)).toEqual([1500, 1500]);
     expect(va.game!.turnPhase).toBe("roll");
     expect(va.game).toEqual(vb.game ? { ...vb.game, allowed: va.game!.allowed } : null);
   });
@@ -201,20 +202,30 @@ describe("start and actions", () => {
     me.send({ type: "action", reqId: "x1", action: { type: "endTurn" } });
     await errorWith(me, "WRONG_PHASE", "x1");
 
-    me.send({ type: "action", action: { type: "rollDice" } });
-    const rolled = await me.nextView((v) => v.game!.lastRoll !== null);
-    expect(rolled.version).toBe(va.version + 1);
-    const roll = rolled.game!.lastRoll!;
-    expect(roll.total).toBe(roll.dice[0] + roll.dice[1]);
-    expect(rolled.game!.positions[roll.playerId]).toBe(roll.to);
-    expect(rolled.game!.turnPhase).toBe("end");
-
+    // Drive by the allowed flags until the turn can be ended; every accepted action adds exactly 1.
+    let view = va;
+    let guard = 0;
+    while (!view.game!.allowed.endTurn) {
+      if (++guard > 10) throw new Error("no end of turn reached");
+      const a = view.game!.allowed;
+      const type = a.buyProperty || a.declineProperty ? "declineProperty" : "rollDice";
+      const before = view.version;
+      me.send({ type: "action", action: { type } });
+      view = await me.nextView((v) => v.version === before + 1);
+      if (type === "rollDice") {
+        const roll = view.game!.lastRoll!;
+        expect(roll.total).toBe(roll.dice[0] + roll.dice[1]);
+        expect(view.game!.positions[roll.playerId]).toBe(roll.to);
+      }
+    }
+    const before = view.version;
+    const turn = view.game!.turn;
     me.send({ type: "action", action: { type: "endTurn" } });
-    const ended = await me.nextView((v) => v.game!.turn === 2);
-    expect(ended.version).toBe(va.version + 2);
+    const ended = await me.nextView((v) => v.game!.turn === turn + 1);
+    expect(ended.version).toBe(before + 1);
     expect(ended.game!.activePlayerId).not.toBe(va.game!.activePlayerId);
     expect(ended.game!.turnPhase).toBe("roll");
-    const otherView = await other.latestView((v) => v.game?.turn === 2);
+    const otherView = await other.latestView((v) => v.game?.turn === turn + 1);
     expect(otherView.version).toBe(ended.version);
   });
 
@@ -269,7 +280,9 @@ describe("reconnect and restart", () => {
     expect(view.status).toBe("playing");
     expect(view.version).toBe(played.version);
     expect(view.game!.positions).toEqual(played.game!.positions);
-    expect(view.game!.turnPhase).toBe("end");
+    expect(view.game!.turnPhase).toBe(played.game!.turnPhase);
+    expect(view.game!.money).toEqual(played.game!.money);
+    expect(view.game!.owners).toEqual(played.game!.owners);
     expect(view.players.find((p) => p.id === host.playerId)?.connected).toBe(false);
   });
 });

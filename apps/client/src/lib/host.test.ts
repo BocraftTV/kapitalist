@@ -51,8 +51,21 @@ function view(o: {
           lastRoll: null,
           winnerIds: o.winners ?? [],
           removedPlayerIds: o.removed ?? [],
+          bankruptPlayerIds: [],
+          money: {},
+          owners: {},
+          jail: {},
+          doublesInTurn: 0,
+          offerSquare: null,
+          jailFee: 50,
           deckCounts: {},
-          allowed: { rollDice: false, endTurn: false },
+          allowed: {
+            rollDice: false,
+            endTurn: false,
+            buyProperty: false,
+            declineProperty: false,
+            payJailFee: false,
+          },
         };
   return {
     roomId: "ABCD",

@@ -22,6 +22,26 @@ describe("skipTurn", () => {
       expect(r.ok && r.events.map((e) => e.type)).toEqual(["turnSkipped", "turnStarted"]);
     }
   });
+  it("skips in the end phase and keeps jail attempts", () => {
+    const r = host({ turnPhase: "end", jail: { p1: 1 } }, { type: "skipTurn", turn: 1 });
+    expect(r.ok && r.state.jail).toEqual({ p1: 1 });
+    expect(r.ok && r.state.activePlayerId).toBe("p2");
+  });
+  it("lapses an open offer and keeps the square free", () => {
+    const r = host({ turnPhase: "buy", positions: { p1: 7 } }, { type: "skipTurn", turn: 1 });
+    expect(r.ok && r.events.map((e) => e.type)).toEqual([
+      "offerLapsed",
+      "turnSkipped",
+      "turnStarted",
+    ]);
+    expect(r.ok && r.events[0]).toEqual({ type: "offerLapsed", playerId: "p1", square: 7 });
+    expect(r.ok && r.state.owners).toEqual({});
+    expect(r.ok && r.state.turnPhase).toBe("roll");
+  });
+  it("skips bankrupt players", () => {
+    const r = host({ bankrupt: ["p2"] }, { type: "skipTurn", turn: 1 });
+    expect(r.ok && r.state.activePlayerId).toBe("p3");
+  });
   it("rejects after game over", () => {
     expect(host({ winners: ["p1"] }, { type: "skipTurn", turn: 1 })).toEqual({
       ok: false,
@@ -62,6 +82,26 @@ describe("removePlayer", () => {
     expect(r.ok && r.state.activePlayerId).toBe("p2");
     expect(r.ok && r.state.turnPhase).toBe("roll");
     expect(r.ok && r.state.turn).toBe(2);
+  });
+  it("frees properties and zeroes money", () => {
+    const r = host(
+      { owners: { "feld-1": "p2", "feld-5": "p3" }, jail: { p2: 1 } },
+      { type: "removePlayer", playerId: "p2" },
+    );
+    expect(r.ok && r.state.owners).toEqual({ "feld-5": "p3" });
+    expect(r.ok && r.state.money.p2).toBe(0);
+    expect(r.ok && r.state.jail).toEqual({});
+  });
+  it("rejects removing a bankrupt player", () => {
+    expect(host({ bankrupt: ["p2"] }, { type: "removePlayer", playerId: "p2" })).toEqual({
+      ok: false,
+      code: "PLAYER_REMOVED",
+    });
+  });
+  it("ends the game when bankrupt and removed players leave fewer than 2", () => {
+    const r = host({ bankrupt: ["p2"] }, { type: "removePlayer", playerId: "p3" });
+    expect(r.ok && r.state.winnerIds).toEqual(["p1"]);
+    expect(r.ok && r.events.map((e) => e.type)).toEqual(["playerRemoved", "gameEnded"]);
   });
   it("ends the game below 2 players", () => {
     const r = host({ removed: ["p2"] }, { type: "removePlayer", playerId: "p3" });

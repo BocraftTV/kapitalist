@@ -1,8 +1,8 @@
-// The placeholder game over the real interfaces: three players, two full rounds.
+// The game over the real interfaces: three players, driven by the allowed flags.
 import { createCode, check, getBoard, Client, until } from "./lib.mjs";
 
 export async function gameSection({ port, post }) {
-  console.log("== game: three players, two rounds of roll and end turn");
+  console.log("== game: three players, buy and decline, turns by allowed flags");
   const wsUrl = `ws://127.0.0.1:${port}/ws`;
   const names = ["Anna", "Ben", "Cara"];
   const created = await post("/api/rooms", { createCode, hostName: names[0] });
@@ -35,11 +35,30 @@ export async function gameSection({ port, post }) {
     "everybody starts on square 0, the first player has to roll",
   );
 
-  for (let step = 0; step < 6; step++) {
+  check(
+    Object.values(g0.money).every((m) => m === 1500),
+    "everybody starts with 1500",
+  );
+
+  let declined = 0;
+  let bought = 0;
+  let turnsEnded = 0;
+  let probedWrongPhase = false;
+  let firstRoll = true;
+  let probedNotYourTurn = false;
+  for (
+    let action = 0;
+    action < 300 && !(turnsEnded >= 6 && declined >= 1 && bought >= 1);
+    action++
+  ) {
     const g = clients[0].view.game;
-    const active = byId[g.activePlayerId];
-    const other = clients.find((c) => c !== active);
-    if (step === 0) {
+    const version = clients[0].view.version;
+    const me = g.activePlayerId;
+    const active = byId[me];
+    const a = active.view.game.allowed; // allowed is per viewer: read it from the active player's view
+    if (!probedNotYourTurn) {
+      probedNotYourTurn = true;
+      const other = clients.find((c) => c !== active);
       const e = other.errors.length;
       other.send({ type: "action", action: { type: "rollDice" } });
       await until(() => other.errors.length > e, "NOT_YOUR_TURN");
@@ -48,37 +67,68 @@ export async function gameSection({ port, post }) {
         "a wrong player cannot roll (NOT_YOUR_TURN)",
       );
     }
-    const from = g.positions[g.activePlayerId];
-    const turn = g.turn;
-    active.send({ type: "action", action: { type: "rollDice" } });
-    await Promise.all(clients.map((c) => c.until((v) => v.game.turnPhase === "end", "roll")));
-    const roll = active.view.game.lastRoll;
-    check(
-      roll.playerId === g.activePlayerId &&
-        roll.from === from &&
-        roll.total === roll.dice[0] + roll.dice[1] &&
-        roll.to === (from + roll.total) % board.squares.length &&
-        active.view.game.positions[g.activePlayerId] === roll.to,
-      `turn ${turn}: roll ${roll.dice.join("+")} moves ${from} -> ${roll.to}`,
-    );
-    check(
-      new Set(clients.map((c) => c.view.version)).size === 1,
-      `turn ${turn}: all clients see the same version`,
-    );
-    if (step === 0) {
+    if (!probedWrongPhase && !a.rollDice && (g.turnPhase === "buy" || g.turnPhase === "end")) {
+      probedWrongPhase = true;
       const e = active.errors.length;
       active.send({ type: "action", action: { type: "rollDice" } });
       await until(() => active.errors.length > e, "WRONG_PHASE");
-      check(active.errors.at(-1).code === "WRONG_PHASE", "a second roll is WRONG_PHASE");
+      check(
+        active.errors.at(-1).code === "WRONG_PHASE",
+        "a roll outside phase roll is WRONG_PHASE",
+      );
     }
-    active.send({ type: "action", action: { type: "endTurn" } });
-    await Promise.all(clients.map((c) => c.until((v) => v.game.turn === turn + 1, "turn end")));
+
+    let type;
+    let offer = null;
+    if (a.buyProperty || a.declineProperty) {
+      offer = g.offerSquare;
+      const price = board.squares[offer].price;
+      const wantBuy = declined >= 1 && bought === 0 && a.buyProperty && g.money[me] >= price;
+      type = wantBuy ? "buyProperty" : "declineProperty";
+    } else if (a.rollDice) type = "rollDice";
+    else type = "endTurn";
+    const from = g.positions[me];
+    const moneyBefore = g.money[me];
+    active.send({ type: "action", action: { type } });
+    await Promise.all(clients.map((c) => c.until((v) => v.version > version, `action ${type}`)));
+    const after = clients[0].view.game;
     check(
-      clients[0].view.game.activePlayerId !== g.activePlayerId &&
-        clients[0].view.game.turnPhase === "roll",
-      `turn ${turn}: the turn passed on`,
+      new Set(clients.map((c) => c.view.version)).size === 1,
+      `action ${action}: all clients see the same version`,
+    );
+    if (type === "rollDice") {
+      const roll = after.lastRoll;
+      if (firstRoll) {
+        firstRoll = false;
+        check(
+          roll.playerId === me &&
+            roll.from === from &&
+            roll.total === roll.dice[0] + roll.dice[1] &&
+            roll.to === (from + roll.total) % board.squares.length,
+          `first roll ${roll.dice.join("+")} moves ${from} -> ${roll.to}`,
+        );
+      }
+    } else if (type === "declineProperty") {
+      declined++;
+      if (declined === 1)
+        check(after.owners[board.squares[offer].id] === undefined, "a declined square stays free");
+    } else if (type === "buyProperty") {
+      bought++;
+      check(
+        after.owners[board.squares[offer].id] === me &&
+          after.money[me] === moneyBefore - board.squares[offer].price,
+        "a bought square belongs to the buyer and costs its price",
+      );
+    } else turnsEnded++;
+    check(
+      Object.values(after.money).every((m) => m >= 0),
+      `action ${action}: no negative money`,
     );
   }
+  check(
+    turnsEnded >= 6 && declined >= 1 && bought >= 1,
+    `played ${turnsEnded} turns, ${declined} declined, ${bought} bought`,
+  );
   const wire = clients.flatMap((c) => c.raw).join("\n");
   check(!wire.includes('"secret"'), 'no raw message contains "secret"');
   check(

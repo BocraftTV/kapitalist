@@ -4,6 +4,9 @@ import { lobbySettingsSchema, roomViewSchema } from "./view.js";
 export const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("rollDice") }),
   z.strictObject({ type: z.literal("endTurn") }),
+  z.strictObject({ type: z.literal("buyProperty") }),
+  z.strictObject({ type: z.literal("declineProperty") }),
+  z.strictObject({ type: z.literal("payJailFee") }),
 ]);
 export type ActionMessage = z.infer<typeof actionSchema>;
 
@@ -84,6 +87,7 @@ export const wsErrorCodeSchema = z.enum([
   "STALE_TURN",
   "UNKNOWN_PLAYER",
   "PLAYER_REMOVED",
+  "NOT_ENOUGH_MONEY",
 ]);
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
 

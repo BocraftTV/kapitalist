@@ -5,8 +5,9 @@ import {
   createSeededRng,
   getBoard,
   DEFAULT_BOARD_ID,
+  viewFor,
 } from "@kapitalist/engine";
-import type { GameState } from "@kapitalist/engine";
+import type { Action, GameState } from "@kapitalist/engine";
 import {
   type Identity,
   TestClient,
@@ -34,7 +35,7 @@ afterEach(async () => {
 });
 
 describe("full game over WebSocket", () => {
-  it("3 players, 3 rounds: positions and turns match the engine replay with the same seed", async () => {
+  it("3 players, 24 steps: state matches the engine replay with the same seed", async () => {
     const ids: Identity[] = [await createRoom(srv, "Host")];
     ids.push(await joinRoom(srv, ids[0]!.roomId, "Gast1"));
     ids.push(await joinRoom(srv, ids[0]!.roomId, "Gast2"));
@@ -58,19 +59,27 @@ describe("full game over WebSocket", () => {
     let expected: GameState = created.state;
 
     cs[0]!.send({ type: "start" });
-    for (const c of cs) await c.latestView((v) => v.status === "playing");
+    const started = await Promise.all(cs.map((c) => c.latestView((v) => v.status === "playing")));
+    const startVersion = started[0]!.version;
 
-    for (let step = 0; step < 3 * 3 * 2; step++) {
+    // Never pays the jail fee: the replay and the server drive the game the same way.
+    const choose = (state: GameState): Action => {
+      const a = viewFor(state, state.activePlayerId).allowed;
+      if (a.buyProperty) return { type: "buyProperty" };
+      if (state.turnPhase === "buy") return { type: "declineProperty" };
+      if (a.rollDice) return { type: "rollDice" };
+      return { type: "endTurn" };
+    };
+
+    for (let step = 0; step < 24; step++) {
       const idx = ids.findIndex((i) => i.playerId === expected.activePlayerId);
-      const action = expected.turnPhase === "roll" ? "rollDice" : "endTurn";
-      const next = applyAction(expected, expected.activePlayerId, { type: action }, rng);
+      const action = choose(expected);
+      const next = applyAction(expected, expected.activePlayerId, action, rng);
       if (!next.ok) throw new Error(`replay rejected: ${next.code}`);
       expected = next.state;
-      const seen = cs.map((c) => c.nextView((v) => v.game !== null && v.version > 0 && matches(v)));
-      function matches(v: { game: { turn: number; turnPhase: string } | null }) {
-        return v.game!.turn === expected.turn && v.game!.turnPhase === expected.turnPhase;
-      }
-      cs[idx]!.send({ type: "action", action: { type: action } });
+      const wanted = startVersion + step + 1;
+      const seen = cs.map((c) => c.nextView((v) => v.version === wanted));
+      cs[idx]!.send({ type: "action", action });
       const views = await Promise.all(seen);
       for (const v of views) {
         expect(v.game).toMatchObject({
@@ -78,11 +87,15 @@ describe("full game over WebSocket", () => {
           turn: expected.turn,
           turnPhase: expected.turnPhase,
           positions: expected.positions,
+          money: expected.money,
+          owners: expected.owners,
+          jail: expected.jail,
+          bankruptPlayerIds: expected.bankruptPlayerIds,
         });
         expect(v.game!.lastRoll?.seq).toBe(expected.rollSeq);
       }
     }
-    expect(expected.turn).toBe(10);
+    expect(expected.turn).toBeGreaterThanOrEqual(4);
     expect(srv.store.getRoom(ids[0]!.roomId)!.status).toBe("playing");
   });
 });

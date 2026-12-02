@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { viewFor } from "./index.js";
+import { JAIL_FEE, viewFor } from "./index.js";
 import { makeState } from "./testkit.js";
 
 function keys(v: unknown, out: string[] = []): string[] {
@@ -32,14 +32,68 @@ describe("viewFor", () => {
     expect(json).toContain("deckCounts");
   });
   it("computes allowed", () => {
-    expect(viewFor(makeState(), "p1").allowed).toEqual({ rollDice: true, endTurn: false });
-    expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({
+    const none = {
       rollDice: false,
+      endTurn: false,
+      buyProperty: false,
+      declineProperty: false,
+      payJailFee: false,
+    };
+    expect(viewFor(makeState(), "p1").allowed).toEqual({ ...none, rollDice: true });
+    expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({
+      ...none,
       endTurn: true,
     });
-    expect(viewFor(makeState(), "p2").allowed).toEqual({ rollDice: false, endTurn: false });
-    expect(viewFor(makeState({ removed: ["p1"] }), "p1").allowed.rollDice).toBe(false);
-    expect(viewFor(makeState({ winners: ["p2"] }), "p1").allowed.rollDice).toBe(false);
+    expect(viewFor(makeState(), "p2").allowed).toEqual(none);
+    expect(viewFor(makeState({ removed: ["p1"] }), "p1").allowed).toEqual(none);
+    expect(viewFor(makeState({ bankrupt: ["p1"] }), "p1").allowed).toEqual(none);
+    expect(viewFor(makeState({ winners: ["p2"] }), "p1").allowed).toEqual(none);
+  });
+  it("computes allowed in the buy phase", () => {
+    const spec = { turnPhase: "buy", positions: { p1: 7 } } as const;
+    expect(viewFor(makeState(spec), "p1").allowed).toEqual({
+      rollDice: false,
+      endTurn: false,
+      buyProperty: true,
+      declineProperty: true,
+      payJailFee: false,
+    });
+    const poor = viewFor(makeState({ ...spec, money: { p1: 10 } }), "p1");
+    expect(poor.allowed.buyProperty).toBe(false);
+    expect(poor.allowed.declineProperty).toBe(true);
+    expect(viewFor(makeState(spec), "p2").allowed.buyProperty).toBe(false);
+  });
+  it("computes allowed for jail", () => {
+    const jailed = { jail: { p1: 1 }, positions: { p1: 4 } };
+    const v = viewFor(makeState(jailed), "p1");
+    expect(v.allowed.payJailFee).toBe(true);
+    expect(v.allowed.rollDice).toBe(true);
+    expect(
+      viewFor(makeState({ ...jailed, money: { p1: JAIL_FEE - 1 } }), "p1").allowed.payJailFee,
+    ).toBe(false);
+    expect(viewFor(makeState({ ...jailed, turnPhase: "end" }), "p1").allowed.payJailFee).toBe(
+      false,
+    );
+    expect(viewFor(makeState(), "p1").allowed.payJailFee).toBe(false);
+  });
+  it("exposes offerSquare, jailFee and the public records", () => {
+    expect(viewFor(makeState(), "p1").offerSquare).toBeNull();
+    const s = makeState({
+      turnPhase: "buy",
+      positions: { p1: 7 },
+      owners: { "feld-1": "p2" },
+      jail: { p3: 2 },
+      bankrupt: [],
+      doublesInTurn: 1,
+    });
+    const v = viewFor(s, "p2");
+    expect(v.offerSquare).toBe(7);
+    expect(v.jailFee).toBe(JAIL_FEE);
+    expect(v.owners).toEqual({ "feld-1": "p2" });
+    expect(v.jail).toEqual({ p3: 2 });
+    expect(v.money).toEqual({ p1: 1500, p2: 1500, p3: 1500 });
+    expect(v.doublesInTurn).toBe(1);
+    expect(v.bankruptPlayerIds).toEqual([]);
   });
   it("shares no references with the state", () => {
     const s = makeState();
@@ -51,7 +105,13 @@ describe("viewFor", () => {
     expect(v.winnerIds).not.toBe(s.winnerIds);
     expect(v.lastRoll).not.toBe(s.lastRoll);
     expect(v.lastRoll!.dice).not.toBe(s.lastRoll.dice);
+    expect(v.bankruptPlayerIds).not.toBe(s.bankruptPlayerIds);
+    expect(v.money).not.toBe(s.money);
+    expect(v.owners).not.toBe(s.owners);
+    expect(v.jail).not.toBe(s.jail);
     v.positions.p1 = 9;
+    v.money.p1 = 1;
     expect(s.positions.p1).toBe(0);
+    expect(s.money.p1).toBe(1500);
   });
 });

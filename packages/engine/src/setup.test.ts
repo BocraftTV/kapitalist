@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { createGame, createSeededRng, defaultRules, getBoard, STATE_VERSION } from "./index.js";
+import {
+  createGame,
+  createSeededRng,
+  defaultRules,
+  getBoard,
+  START_MONEY,
+  STATE_VERSION,
+} from "./index.js";
 import type { BoardDefinition } from "./index.js";
 
 const board = getBoard("testbrett")!;
@@ -42,8 +49,7 @@ describe("createGame", () => {
     const s = r.state;
     expect(s).toMatchObject({
       boardId: "testbrett",
-      playerOrder: ["a", "b", "c"],
-      activePlayerId: "a",
+      activePlayerId: s.playerOrder[0],
       turnPhase: "roll",
       turn: 1,
       positions: { a: 0, b: 0, c: 0 },
@@ -51,15 +57,31 @@ describe("createGame", () => {
       rollSeq: 0,
       winnerIds: [],
       removedPlayerIds: [],
+      bankruptPlayerIds: [],
+      money: { a: START_MONEY, b: START_MONEY, c: START_MONEY },
+      owners: {},
+      jail: {},
+      doublesInTurn: 0,
       stateVersion: STATE_VERSION,
     });
+    expect(s.stateVersion).toBe(2);
+    expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);
     expect(s.secret.decks).toEqual({ testkarten: [] });
     expect(r.events).toEqual([
-      { type: "gameStarted", firstPlayerId: "a" },
-      { type: "turnStarted", playerId: "a", turn: 1 },
+      { type: "gameStarted", firstPlayerId: s.playerOrder[0] },
+      { type: "turnStarted", playerId: s.playerOrder[0], turn: 1 },
     ]);
   });
   it("is deterministic with a seed", () => {
     expect(make(["a", "b"], board, 5)).toEqual(make(["a", "b"], board, 5));
+  });
+  it("shuffles the order from the seed only", () => {
+    const order = (seed: number) => {
+      const r = make(["a", "b", "c", "d"], board, seed);
+      return r.ok ? r.state.playerOrder.join("") : "";
+    };
+    expect(order(7)).toBe(order(7));
+    const distinct = new Set(Array.from({ length: 50 }, (_, i) => order(i + 1)));
+    expect(distinct.size).toBeGreaterThanOrEqual(2);
   });
 });

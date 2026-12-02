@@ -33,8 +33,21 @@ const game = {
   lastRoll: { seq: 1, playerId: "p1", dice: [3, 4], total: 7, from: 0, to: 7 },
   winnerIds: [],
   removedPlayerIds: [],
+  bankruptPlayerIds: [],
+  money: { p1: 1500, p2: 1500 },
+  owners: { kranufer: "p2" },
+  jail: { p2: 1 },
+  doublesInTurn: 0,
+  offerSquare: null,
+  jailFee: 50,
   deckCounts: { testkarten: 0 },
-  allowed: { rollDice: false, endTurn: true },
+  allowed: {
+    rollDice: false,
+    endTurn: true,
+    buyProperty: false,
+    declineProperty: false,
+    payJailFee: false,
+  },
 };
 
 const room = {
@@ -75,12 +88,25 @@ describe("protocol", () => {
     ).toBe(false);
   });
 
+  it("parses phase buy and an open offer", () => {
+    const buy = { ...game, turnPhase: "buy", offerSquare: 7 };
+    expect(gameViewSchema.parse(buy)).toEqual(buy);
+  });
+
+  it("rejects negative money and a jail value of 3", () => {
+    expect(gameViewSchema.safeParse({ ...game, money: { p1: -1, p2: 0 } }).success).toBe(false);
+    expect(gameViewSchema.safeParse({ ...game, jail: { p2: 3 } }).success).toBe(false);
+  });
+
   it("accepts valid client messages", () => {
     const ok = [
       { type: "hello", roomId: "K7M2XQ", token: "t" },
       { type: "start" },
       { type: "action", reqId: "c1", action: { type: "rollDice" } },
       { type: "action", action: { type: "endTurn" } },
+      { type: "action", action: { type: "buyProperty" } },
+      { type: "action", reqId: "c3", action: { type: "declineProperty" } },
+      { type: "action", action: { type: "payJailFee" } },
       { type: "host", reqId: "h1", action: { type: "skipTurn", turn: 2 } },
       { type: "host", action: { type: "removePlayer", playerId: "p2" } },
       { type: "host", action: { type: "transferHost", playerId: "p2" } },
@@ -95,6 +121,9 @@ describe("protocol", () => {
       { type: "hello", roomId: "K7M2XQ" },
       { type: "action", action: { type: "attack" } },
       { type: "action", action: { type: "rollDice", extra: 1 } },
+      { type: "action", action: { type: "buyProperty", extra: 1 } },
+      { type: "action", action: { type: "declineProperty", extra: 1 } },
+      { type: "action", action: { type: "payJailFee", extra: 1 } },
       { type: "host", action: { type: "skipTurn", turn: 0 } },
       { type: "host", action: { type: "removePlayer" } },
       { type: "start", extra: true },
@@ -110,7 +139,13 @@ describe("protocol", () => {
   });
 
   it("covers the engine error codes and the protocol codes", () => {
-    for (const code of ["STATE_UNSUPPORTED", "NOT_YOUR_TURN", "STALE_TURN", "NOT_PRESENT"]) {
+    for (const code of [
+      "STATE_UNSUPPORTED",
+      "NOT_YOUR_TURN",
+      "STALE_TURN",
+      "NOT_PRESENT",
+      "NOT_ENOUGH_MONEY",
+    ]) {
       expect(wsErrorCodeSchema.safeParse(code).success).toBe(true);
     }
     expect(wsErrorCodeSchema.safeParse("NOPE").success).toBe(false);
