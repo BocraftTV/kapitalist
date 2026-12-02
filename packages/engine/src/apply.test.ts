@@ -62,6 +62,15 @@ describe("endTurn", () => {
   });
 });
 
+describe("input immutability", () => {
+  it("endTurn leaves the input state unchanged", () => {
+    const s = makeState({ turnPhase: "end" });
+    const copy = JSON.parse(JSON.stringify(s));
+    end(s, "p1");
+    expect(s).toEqual(copy);
+  });
+});
+
 describe("applyAction misc", () => {
   it("GAME_OVER wins over NOT_YOUR_TURN", () => {
     expect(roll(makeState({ winners: ["p1"] }), "p2", [1, 1])).toEqual({

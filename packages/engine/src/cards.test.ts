@@ -28,6 +28,9 @@ describe("validateDecks", () => {
     expect(errorsOf([])).toContain("missing deck");
     expect(errorsOf([...deck([]), { id: "x", name: "X", cards: [] }])).toContain("unknown deck x");
   });
+  it("rejects empty deck names", () => {
+    expect(errorsOf([{ id: "testkarten", name: " ", cards: [] }])).toContain("empty name");
+  });
   it("rejects duplicate card ids", () => {
     const c = { id: "a", effect: { type: "moveBy", steps: 1 } } as const;
     expect(errorsOf(deck([c, c]))).toContain("duplicate card id");

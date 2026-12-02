@@ -30,6 +30,26 @@ describe("skipTurn", () => {
   });
 });
 
+describe("host input immutability and unknown actions", () => {
+  it("does not mutate the input for skipTurn and removePlayer", () => {
+    for (const a of [
+      { type: "skipTurn", turn: 1 },
+      { type: "removePlayer", playerId: "p1" },
+    ] as HostAction[]) {
+      const s = makeState({ turnPhase: "end" });
+      const copy = JSON.parse(JSON.stringify(s));
+      applyHostAction(s, a, rng);
+      expect(s).toEqual(copy);
+    }
+  });
+  it("rejects unknown action types", () => {
+    expect(host({}, { type: "bogus" } as unknown as HostAction)).toEqual({
+      ok: false,
+      code: "UNKNOWN_ACTION",
+    });
+  });
+});
+
 describe("removePlayer", () => {
   it("removes an inactive player", () => {
     const r = host({}, { type: "removePlayer", playerId: "p2" });

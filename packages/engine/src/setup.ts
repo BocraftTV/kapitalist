@@ -2,9 +2,16 @@ import type { BoardDefinition } from "./board/types.js";
 import { validateBoard } from "./board/validate.js";
 import { getDecks } from "./boards/index.js";
 import { validateDecks } from "./cards/validate.js";
+import { defaultRules } from "./rules/defaults.js";
 import { shuffle } from "./shuffle.js";
 import { STATE_VERSION } from "./state-version.js";
 import type { DeckId, GameState, PlayerId, Rng, RuleConfig, SetupResult } from "./types.js";
+
+function isPlainObject(v: unknown): boolean {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
 
 export interface CreateGameInput {
   board: BoardDefinition;
@@ -19,6 +26,8 @@ export interface CreateGameInput {
  */
 export function createGame(input: CreateGameInput): SetupResult {
   const { board, rules, playerIds, rng } = input;
+  if (!isPlainObject(rules) || Object.keys(rules).some((k) => !Object.hasOwn(defaultRules, k)))
+    return { ok: false, code: "INVALID_RULES" };
   const decks = getDecks(board.id) ?? [];
   if (!validateBoard(board).ok || !validateDecks(board, decks).ok)
     return { ok: false, code: "INVALID_BOARD" };

@@ -24,6 +24,13 @@ describe("viewFor", () => {
     s.secret.decks.testkarten = ["a", "b", "c"];
     expect(viewFor(s, "p1").deckCounts).toEqual({ testkarten: 3 });
   });
+  it("leaks no card ids and no secret", () => {
+    const s = makeState();
+    s.secret.decks.testkarten = ["card-a", "card-b", "card-c"];
+    const json = JSON.stringify(viewFor(s, "p1"));
+    for (const id of ["card-a", "card-b", "card-c", "secret"]) expect(json).not.toContain(id);
+    expect(json).toContain("deckCounts");
+  });
   it("computes allowed", () => {
     expect(viewFor(makeState(), "p1").allowed).toEqual({ rollDice: true, endTurn: false });
     expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({

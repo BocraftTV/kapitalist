@@ -22,6 +22,19 @@ describe("createGame", () => {
     const bad = { ...board, squares: board.squares.slice(0, 2) };
     expect(make(["a", "b"], bad)).toEqual({ ok: false, code: "INVALID_BOARD" });
   });
+  it("validates rules", () => {
+    const mk = (rules: unknown) =>
+      createGame({
+        board,
+        rules: rules as never,
+        playerIds: ["a", "b"],
+        rng: createSeededRng(1),
+      });
+    expect(mk(defaultRules).ok).toBe(true);
+    for (const bad of [null, [], "x", 1, { foo: 1 }, Object.create({ a: 1 })]) {
+      expect(mk(bad)).toEqual({ ok: false, code: "INVALID_RULES" });
+    }
+  });
   it("sets the initial fields", () => {
     const r = make(["a", "b", "c"]);
     expect(r.ok).toBe(true);

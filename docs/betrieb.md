@@ -161,7 +161,7 @@ Verbindungen liegen im Prozess, die Spielstände in einer SQLite-Datei. Die Ress
    kubectl -n kapitalist rollout status deployment/kapitalist
    ```
 
-   Eine geänderte ConfigMap startet den Pod nicht neu: `kubectl -n kapitalist rollout restart deployment/kapitalist`.
+   Dank `configMapGenerator` bekommt die ConfigMap bei jeder Änderung einen neuen Hash-Namen; `kubectl apply -k` startet den Pod dann von selbst neu. `kubectl -n kapitalist rollout restart deployment/kapitalist` ist nur nötig, wenn sich im Manifest nichts geändert hat.
 
 8. Prüfen:
 
@@ -243,7 +243,7 @@ dem Einspielen sofort leer.
 - **iPad erreicht den Mac nicht:** gleiches WLAN? Firewall? Mit `http://<adresse>:<port>/healthz` testen.
 - **QR-Code fehlt, stattdessen ein Hinweis:** Die Seite wurde über `localhost` geöffnet. Über die Netzwerkadresse öffnen oder `KAPITALIST_PUBLIC_URL`
   setzen (Server neu starten). Auch eine zu lange Adresse zeigt einen Hinweis statt Code.
-- **QR-Code führt auf eine falsche Adresse:** `KAPITALIST_PUBLIC_URL` prüfen (Ursprung, richtiger Port), in k3s in `local.env`, danach `rollout restart`.
+- **QR-Code führt auf eine falsche Adresse:** `KAPITALIST_PUBLIC_URL` prüfen (Ursprung, richtiger Port), in k3s in `local.env`, danach `kubectl apply -k deploy/k8s` (startet den Pod neu).
 - **„Zu viele Fehlversuche“ (429):** Zu viele falsche Eingaben (z. B. Erstell-Code) von derselben IP. Hinter einem Proxy zählt sonst die Proxy-IP: dafür
   `TRUST_PROXY_HEADER` setzen. 429 für alle bedeutet, dass die Variable fehlt oder der Header falsch ist.
 - **Verbindung wird „entfernt“ beendet (Code 4004):** Der Host hat den Spieler entfernt; neu beitreten (Lobby) oder Host fragen.

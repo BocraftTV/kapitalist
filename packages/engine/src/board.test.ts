@@ -43,6 +43,14 @@ describe("validateBoard", () => {
     b.squares[4]!.name = "  ";
     expect(errorsOf(b).join()).toContain("empty name");
   });
+  it("rejects empty board and group names", () => {
+    const b = clone();
+    b.name = " ";
+    expect(errorsOf(b).join()).toContain("board has an empty name");
+    const c = clone();
+    c.groups[0]!.name = "";
+    expect(errorsOf(c).join()).toContain("has an empty name");
+  });
   it("rejects group problems", () => {
     const b = clone();
     b.groups.push({ id: "gruppe-1", name: "dup" });

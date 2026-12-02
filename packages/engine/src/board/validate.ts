@@ -6,6 +6,7 @@ export const MIN_SQUARES = 4;
 
 export function validateBoard(board: BoardDefinition): BoardValidation {
   const errors: string[] = [];
+  if (board.name.trim() === "") errors.push("board has an empty name");
   if (board.squares.length < MIN_SQUARES) {
     errors.push(`board needs at least ${MIN_SQUARES} squares`);
   }
@@ -24,6 +25,7 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
   for (const g of board.groups) {
     if (groupIds.has(g.id)) errors.push(`duplicate group id: ${g.id}`);
     groupIds.add(g.id);
+    if (g.name.trim() === "") errors.push(`group ${g.id} has an empty name`);
   }
   const usedGroups = new Set<string>();
   const deckIds = new Set<string>();

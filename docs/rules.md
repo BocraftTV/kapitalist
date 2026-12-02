@@ -64,6 +64,10 @@ Offen, siehe Frage 13.
 Das Datenmodell existiert (Stapel mit Karten, Karteneffekte `moveTo` und `moveBy`). Die Effekte werden nicht
 ausgeführt. Offen, siehe Fragen 5 und 13.
 
+Datenprüfung (Format, keine Spielregel): Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind
+eindeutig. `moveTo` braucht ein vorhandenes Zielfeld; bei `moveBy` ist `steps` eine ganze Zahl ungleich 0 mit
+|steps| kleiner als die Feldanzahl.
+
 ## 8. Häuser, Hypotheken, Auktionen
 
 Offen, siehe Frage 9.

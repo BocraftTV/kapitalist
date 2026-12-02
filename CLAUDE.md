@@ -82,6 +82,9 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - `npm run build`: engine → shared → server (`tsc`), client (`vite build`).
 - `npm start`: `node apps/server/dist/index.js` (kein tsx, kein Build zur Laufzeit).
 - `npm run format` / `format:check`: Prettier. `npm run smoke`: End-to-End-Rauchtest gegen den gebauten Server.
+- Installation: `npm ci --ignore-scripts` (better-sqlite3 bringt ein fertiges Binary mit; ohne den Schalter startet
+  node-gyp). In einem frischen Checkout vor den Client-Tests einmal `npm run build` (der Client löst
+  `@kapitalist/shared` über `dist` auf).
 
 ## Konventionen
 
@@ -99,6 +102,8 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Commit-Nachrichten und PR-Beschreibungen ohne `Co-Authored-By`-, `Claude-Session`- oder „Generated with Claude Code“-Zeilen
   (keine Agenten-Attribution).
 - Keine TODO/FIXME-Kommentare im Code; Offenes steht in `ROADMAP.md`.
+- DB-Schema über `PRAGMA user_version`; passt es nicht, startet der Server nicht und die DB-Datei wird gelöscht (keine
+  Migrationen, siehe Feste Entscheidung 1).
 
 ## Umgebungen
 

@@ -11,6 +11,7 @@ export function validateDecks(board: BoardDefinition, decks: DeckDef[]): DecksVa
     if (!wanted.has(d.id)) errors.push(`unknown deck ${d.id}`);
     if (seenDecks.has(d.id)) errors.push(`duplicate deck ${d.id}`);
     seenDecks.add(d.id);
+    if (d.name.trim() === "") errors.push(`deck ${d.id} has an empty name`);
   }
   for (const id of board.deckIds) {
     if (!seenDecks.has(id)) errors.push(`missing deck ${id}`);
