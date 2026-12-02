@@ -12,6 +12,9 @@
 :root {
   --board-square: #f1ebdc;
   --board-line: #4a4136;
+  /* Dark outline around every token: the colour-blind-safe player colours cannot all reach 3:1 on a light
+     square, so non-text contrast comes from this adjacent outline (>= 3:1 to each player colour and to the square). */
+  --token-outline: #1b1f24;
   --board-start: #d9e6cf;
   --board-card: #e3dcc4;
   --group-1: #a9857a;
