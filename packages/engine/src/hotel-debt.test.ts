@@ -95,18 +95,18 @@ describe("liquidation consistency with hotels", () => {
   it("raises exactly the liquidation value and then pays the debt", () => {
     const s0 = rentSpec(3700);
     const liquidation = liquidationValue(s0, board, "p1");
-    expect(liquidation).toBeGreaterThanOrEqual(250);
+    expect(liquidation).toBe(370);
     const s = ok(rollIt(s0)).state;
     expect(s.turnPhase).toBe("debt");
     let cur = ok(act(s, "p1", sell5)).state;
     cur = ok(act(cur, "p1", sell7)).state;
     cur = ok(act(cur, "p1", { type: "mortgage", squareId: "feld-5" })).state;
     cur = ok(act(cur, "p1", { type: "mortgage", squareId: "feld-7" })).state;
-    expect(cur.money.p1).toBe(3700 + 200 + liquidation);
+    expect(cur.money.p1).toBe(4270);
     expect(liquidationValue(cur, board, "p1")).toBe(0);
     const paid = ok(act(cur, "p1", { type: "payDebt" }));
     expect(paid.state.debts).toEqual([]);
-    expect(paid.state.money.p2).toBe(1500 + 4000);
+    expect(paid.state.money.p2).toBe(5500);
   });
 
   it("goes bankrupt at once when cash plus liquidation is not enough", () => {

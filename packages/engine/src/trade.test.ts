@@ -322,6 +322,26 @@ describe("mortgaged squares", () => {
     expect(tradeInterest(s, getBoard("testbrett")!, s.trade!)).toEqual({ from: 5, to: 0 });
     expect(viewFor(s, "p3").trade?.interest).toEqual({ from: 5, to: 0 });
   });
+  it("rounds the interest up (mortgage value 75 gives 8)", () => {
+    const s = ok(
+      makeState({
+        boardId: "testhafen",
+        owners: { "werk-6": "p2" },
+        mortgaged: ["werk-6"],
+      }),
+      "p1",
+      propose("p2", side(), side(0, ["werk-6"])),
+    ).state;
+    expect(viewFor(s, "p3").trade?.interest).toEqual({ from: 8, to: 0 });
+    const r = ok(s, "p2", { type: "acceptTrade", tradeId: 1 });
+    expect(r.events[1]).toEqual({
+      type: "mortgageInterestPaid",
+      playerId: "p1",
+      square: 6,
+      amount: 8,
+    });
+    expect(r.state.money).toMatchObject({ p1: 1492, p2: 1500 });
+  });
   it("unaffordable interest on accept keeps the offer open", () => {
     const s = mortgaged();
     const poor = { ...s, money: { ...s.money, p1: 52 } };

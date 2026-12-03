@@ -58,6 +58,19 @@ describe("trade in the debt phase", () => {
     expect(paid.turnPhase).toBe("end");
     expect(paid.activePlayerId).toBe("p1");
   });
+  it("leaves a non-empty auctionQueue unchanged on accept and decline", () => {
+    const s = base({
+      turnPhase: "debt",
+      money: { p2: 100 },
+      debts: debtOf("p2"),
+      resume: { type: "phase", phase: "end" },
+      auctionQueue: [7, 9],
+    });
+    const open = ok(s, "p2", propose("p1", side(0, ["feld-3"]), side(150))).state;
+    expect(open.auctionQueue).toEqual([7, 9]);
+    expect(ok(open, "p1", { type: "acceptTrade", tradeId: 1 }).state.auctionQueue).toEqual([7, 9]);
+    expect(ok(open, "p1", { type: "declineTrade", tradeId: 1 }).state.auctionQueue).toEqual([7, 9]);
+  });
   it("an active debtor trades and can pay afterwards", () => {
     const s = base({
       turnPhase: "debt",

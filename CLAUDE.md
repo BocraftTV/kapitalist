@@ -47,7 +47,7 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
    `version`. Keine Diffs, kein Event-Replay im Client.
 5. Spielbrett und Karten sind Daten (discriminated unions, eine Datei pro Brett, `validate`). Logik in der
    Engine, Darstellung (Layout, Farben) im Client, in getrennten Dateien. Die Engine erzeugt keine UI-Texte.
-   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr, Vorrat, Hypotheken-, Zins- und Auktionswerte, Mietstaffel der Anleger, Werk- und Kartenfaktoren) stehen in
+   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr, Vorrat, Hypotheken-, Zins-, Handelszins- und Auktionswerte, Mietstaffel der Anleger, Werk- und Kartenfaktoren) stehen in
    `packages/engine/src/rules/constants.ts`;
    was der Client an Beträgen zeigt, kommt aus dem View oder den Brettdaten. Tests nutzen `testbrett` bzw. `testhafen`
    (Anleger, Werke, Steuern) ausdrücklich, Standard ist `lindenhafen`.
@@ -58,8 +58,10 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
    Effekt.
 8. Ereignisse: Die Engine hängt jedes angenommene Event strukturiert an `log` (die letzten 30, mit `seq`); der View
    kopiert es, der Client schreibt die deutschen Texte (`lib/event-text.ts`).
-9. Wer handeln darf, bestimmt `actorOf(state)`: in der Schuldenphase der aktuelle Schuldner, in einer Auktion der
-   Bieter, sonst der aktive Spieler. Reihenfolge der Abwicklung: Schulden → Auktionen → Fortsetzung des Zuges.
+9. Wer handeln darf, bestimmt `actorOf(state)`: bei offenem Handelsangebot (Phase `trade`) der Empfänger, in der
+   Schuldenphase der aktuelle Schuldner, in einer Auktion der Bieter, sonst der aktive Spieler. Reihenfolge der
+   Abwicklung: Schulden → Auktionen → Fortsetzung des Zuges. Ein Handelsangebot unterbricht nur; danach geht es in
+   der Phase weiter, in der es gemacht wurde (`resumePhase`). Der Anbieter darf währenddessen nur zurückziehen.
 
 ## Feste Entscheidungen
 

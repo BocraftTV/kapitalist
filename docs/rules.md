@@ -343,7 +343,8 @@ eigene Zugphase `trade`; Schulden, Auktionen und Zugfolge bleiben unberührt.
   (jeweils mit `tradeId`) durch den Empfänger, oder `withdrawTrade` durch den Anbieter. Keine Gegenangebote. Bei
   offenem Angebot: der Anbieter darf nur `withdrawTrade`, der Empfänger nur Annehmen oder Ablehnen, jede andere
   Action der beiden ist `TRADE_PENDING`, Dritte bekommen `NOT_YOUR_TURN`. Ohne offenes Angebot sind `acceptTrade`,
-  `declineTrade` und `withdrawTrade` `WRONG_PHASE`. Passt `tradeId` nicht, ist es `STALE_TRADE`. `actorOf` liefert
+  `declineTrade` und `withdrawTrade` für den Akteur `WRONG_PHASE`; Nicht-Akteure bekommen `NOT_YOUR_TURN` (die
+  Akteurprüfung kommt zuerst). Passt `tradeId` nicht, ist es `STALE_TRADE`. `actorOf` liefert
   in der Phase `trade` den Empfänger.
 - **Annahme** (Frage 39): Alles wird erneut geprüft (Partner, Besitz, Gebäudefreiheit, Geld, Freibriefe). Schlägt
   das fehl, ist die Action trotzdem angenommen: Das Angebot verfällt (`tradeLapsed`, Grund `invalid`), nichts wird
@@ -358,9 +359,12 @@ eigene Zugphase `trade`; Schulden, Auktionen und Zugfolge bleiben unberührt.
 - **Bankrott** (Frage 38): Geht ein Beteiligter bankrott, verfällt das Angebot (Grund `bankrupt`). In der
   Schuldenphase löst ein angenommener Handel keine neue Prüfung aus (Frage 44).
 - **Sichtbarkeit** (Frage 40): Der View enthält `trade` (`id`, `fromId`, `toId`, `offer`, `request`, `interest` mit
-  den Zinsen `from` und `to`) für alle Spieler, `tradeable` (eigene Felder in Brettreihenfolge, deren Gruppe
-  gebäudefrei ist) und in `allowed`: `proposeTrade` (Liste möglicher Partner, leer heißt nicht erlaubt),
-  `acceptTrade`, `declineTrade` (nur Empfänger) und `withdrawTrade` (nur Anbieter).
+  den Zinsen `from` und `to`) für alle Spieler, `tradeable` (die handelbaren Felder aller Besitzer: besessene Felder in Brettreihenfolge, deren Gruppe
+  gebäudefrei ist; Anleger und Werke immer) und in `allowed`: `proposeTrade` (Liste möglicher Partner, leer heißt
+  nicht erlaubt), `acceptTrade`, `declineTrade` (nur Empfänger) und `withdrawTrade` (nur Anbieter).
+  `allowed.acceptTrade` ist nur dann `true`, wenn die Annahme den Tausch wirklich ausführen würde (erneute Prüfung
+  besteht und die Zinsen sind zahlbar); sonst `false`, während `declineTrade` `true` bleibt. `applyAction` nimmt
+  `acceptTrade` auf einem ungültigen Angebot trotzdem an und lässt es verfallen (`tradeLapsed`, Grund `invalid`).
 - **Ereignisse:** `tradeProposed`, `tradeAccepted`, `tradeDeclined`, `tradeWithdrawn`, `tradeLapsed` (Gründe
   `invalid`, `skipped`, `removed`, `bankrupt`), dazu `mortgageInterestPaid` für die Zinsen. Die Texte schreibt der
   Client.

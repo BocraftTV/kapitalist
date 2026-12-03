@@ -243,11 +243,13 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Action der beiden ergibt `TRADE_PENDING`, jeder Dritte `NOT_YOUR_TURN`. `game.trade` ist `null` ohne offenes Angebot,
   sonst `{ id, fromId, toId, offer, request, interest }` (für alle Spieler sichtbar; Seiten wie in der Action).
   `interest` ist `{ from, to }`: der Betrag in K$, den der Anbieter (`from`) bzw. der Empfänger (`to`) bei Annahme als
-  Zins für erhaltene beliehene Felder zahlt (vom Server berechnet). `game.tradeable` sind die besitzbaren Felder des
-  Betrachters in Brettreihenfolge, die handelbar sind (Gruppe ohne Gebäude; Anleger und Werke immer); der Client
-  zeigt sie je Besitzer an. `allowed.proposeTrade` ist eine Liste von Partner-IDs (leer = nicht erlaubt; möglich
+  Zins für erhaltene beliehene Felder zahlt (vom Server berechnet). `game.tradeable` sind die handelbaren Felder aller
+  Besitzer (besessene Felder in Brettreihenfolge; Gruppe ohne Gebäude, Anleger und Werke immer); der Client zeigt
+  sie je Besitzer an. `allowed.proposeTrade` ist eine Liste von Partner-IDs (leer = nicht erlaubt; möglich
   in den Phasen `roll`, `end` und `debt`, nur für den Akteur, ohne offenes Angebot), `allowed.acceptTrade` ist
-  `true`, wenn der Empfänger jetzt annehmen kann (u. a. genug Geld für den Zins), `allowed.declineTrade` für den
+  nur `true`, wenn die Annahme den Tausch wirklich ausführen würde (erneute Prüfung besteht, Zins zahlbar), sonst
+  `false` bei weiterhin `true` für `declineTrade` (`acceptTrade` auf einem ungültigen Angebot wird trotzdem
+  angenommen und lässt es verfallen, `tradeLapsed` mit Grund `invalid`), `allowed.declineTrade` für den
   Empfänger und `allowed.withdrawTrade` nur für den Anbieter. Nach Abschluss kehrt `game.turnPhase` in die vorherige
   Phase zurück (`roll`, `end` oder `debt`).
 - `game.log`: die letzten 30 Ereignisse, älteste zuerst, je `{ seq, event }` mit streng steigendem `seq`. Alle
