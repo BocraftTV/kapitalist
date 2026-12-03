@@ -155,6 +155,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "auctionQueue": [],
       "jailCards": {},
       "rents": { "kranufer": 240 },
+      "ferryRents": [25, 50, 100, 200],
+      "utilityMultipliers": [4, 10],
+      "utilityFactors": {},
       "terms": { "kranufer": { "mortgage": 80, "redeem": 88, "sell": 25 } },
       "log": [
         { "seq": 41, "event": { "type": "diceRolled", "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 } }
@@ -195,10 +198,16 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   `debt` sind nur `sellBuilding`, `mortgage`, `payDebt` und `declareBankruptcy` erlaubt (sonst `WRONG_PHASE`).
 - Gebäude und Hypotheken: `game.buildings` (Grundstücks-ID → Stufe 1–5, 5 = Hotel; kein Schlüssel = leer),
   `game.mortgaged` und `game.interestDue` (Grundstücks-IDs), `game.supply` (`houses`, `hotels` im Vorrat der
-  Bank), `game.rents` (aktuelle Miete je Grundstück in Besitz) und `game.terms` (je Grundstück in Besitz
-  `mortgage`, `redeem`, `sell` in K$). Die Beträge kommen vom Server; der Client rechnet nicht nach.
+  Bank), `game.rents` (aktuelle Miete je Grundstück und Fähranleger in Besitz, 0 bei Hypothek; Werke fehlen dort) und
+  `game.terms` (je besitzbarem Feld in Besitz `mortgage`, `redeem`, `sell` in K$; `sell` ist bei Anlegern und Werken 0).
+  `game.ferryRents` ist die Mietstaffel der Anleger nach Anzahl des Besitzers (Index 0 = ein Anleger),
+  `game.utilityMultipliers` die Faktorstaffel der Werke (Index 0 = ein Werk) und `game.utilityFactors` der aktuelle
+  Faktor je Werk in Besitz (0 bei Hypothek); Werkmiete = Augensumme × Faktor. Die Beträge kommen vom Server; der
+  Client rechnet nicht nach.
+- Anleger und Werke: `buyProperty` und `declineProperty` gelten auch für sie; `build` und `sellBuilding` darauf
+  liefern `UNKNOWN_SQUARE`. Steuerfelder ziehen einen festen Betrag ein (Ereignis `taxPaid`).
 - Schulden: `game.debts` ist die Schuldenwarteschlange, `[0]` ist die aktuelle Schuld; nicht leer nur in Phase
-  `debt`. Eine Schuld hat `debtorId`, `reason` (`rent`, `jailFee`, `card`) und `creditors` (Liste aus `playerId`
+  `debt`. Eine Schuld hat `debtorId`, `reason` (`rent`, `jailFee`, `card`, `tax`) und `creditors` (Liste aus `playerId`
   und `amount`; `playerId: null` ist die Bank).
 - Auktion: In Phase `auction` ist nicht der aktive Spieler, sondern `game.auction.bidderId` am Zug; alle anderen
   bekommen `NOT_YOUR_TURN`. Erlaubt sind nur `bid` und `passAuction`
@@ -210,13 +219,14 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   `allowed.useJailCard` ist `true`, wenn der Empfänger im Gefängnis ist, eine Freikarte hat und die Action jetzt
   erlaubt ist. Kartentexte stehen nicht im Snapshot: Ereignis `cardDrawn` trägt `deckId`, `cardId` und `effect`
   (`moveTo`, `moveBy` mit auch negativen `steps`, `receive`, `pay`, `payPerBuilding`, `goToJail`, `jailFree`,
-  `payEachPlayer`, `collectFromEachPlayer`); den deutschen Text liefert der Client aus den Brettdaten. Die
+  `payEachPlayer`, `collectFromEachPlayer`, `moveToNearest` mit `kind` `ferry` oder `utility`); den deutschen Text liefert der Client aus den Brettdaten. Die
   Ablagestapel (`secret.discards`) verlassen den Server nie.
 - `game.log`: die letzten 30 Ereignisse, älteste zuerst, je `{ seq, event }` mit streng steigendem `seq`. Alle
   Ereignisse sind öffentlich; die deutschen Texte schreibt der Client. Der Ereignistyp steht in `event.type`
   (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold`,
   `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
-  `debtStarted`, `debtPaid`; Karten: `cardDrawn`, `deckShuffled`, `cardReceived`, `cardPaid`, `jailCardKept`,
+  `debtStarted`, `debtPaid`; `taxPaid`, `ferryRent` (mit `owned`, `baseRent`, `multiplier`, `amount`),
+  `utilityRent` (mit `total`, `multiplier`, `amount`), `utilityDiceRolled` (Würfe für die Werkmiete nach einer Karte); Karten: `cardDrawn`, `deckShuffled`, `cardReceived`, `cardPaid`, `jailCardKept`,
   `jailCardUsed`; Auktion: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`;
   `sentToJail` hat auch den Grund `card`).
 - `game.turnPhase`: `roll` (der aktive Spieler muss würfeln), `buy` (er steht auf einem freien Grundstück und

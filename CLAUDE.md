@@ -47,10 +47,10 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
    `version`. Keine Diffs, kein Event-Replay im Client.
 5. Spielbrett und Karten sind Daten (discriminated unions, eine Datei pro Brett, `validate`). Logik in der
    Engine, Darstellung (Layout, Farben) im Client, in getrennten Dateien. Die Engine erzeugt keine UI-Texte.
-   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr, Vorrat, Hypotheken-, Zins- und Auktionswerte) stehen in
+   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr, Vorrat, Hypotheken-, Zins- und Auktionswerte, Mietstaffel der Anleger, Werk- und Kartenfaktoren) stehen in
    `packages/engine/src/rules/constants.ts`;
-   was der Client an Beträgen zeigt, kommt aus dem View oder den Brettdaten. Tests nutzen `testbrett`
-   ausdrücklich, Standard ist `lindenhafen`.
+   was der Client an Beträgen zeigt, kommt aus dem View oder den Brettdaten. Tests nutzen `testbrett` bzw. `testhafen`
+   (Anleger, Werke, Steuern) ausdrücklich, Standard ist `lindenhafen`.
 6. Der Client enthält keine Regellogik. Er zeigt den View an, sendet Actions, zeigt Fehler kurz an. Aus der
    Engine importiert er nur `@kapitalist/engine/board-data` (reine Daten).
 7. Kartentexte stehen in `boards/<brett>.card-texts.ts` und erreichen den Client nur über `getCardText` aus
@@ -128,10 +128,12 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 
 - Das Spiel heißt „Kapitalist“. Namen bestehender Brettspiele kommen nirgends vor (Code, UI, Doku, Paketnamen,
   Commits, Branches).
-- Kein Original-Spielbrett: keine Feldaufteilung, Straßennamen, Bahnhofs- oder Werksnamen, Farbgruppen-Gestaltung,
-  Kartentexte, Figuren, Grafiken, Logos oder Regeltexte eines bestehenden Spiels übernehmen. Brett-Thema und
-  Feldnamen sind eigene Inhalte (Standardbrett „Lindenhafen“, `docs/rules.md` §2.1; Preise aus eigener Formel). Regeln in eigenen Worten. Noch kein Logo, nur
-  Text.
+- Kein Original-Spielbrett: keine Straßennamen, Bahnhofs- oder Werksnamen, Farbgruppen-Gestaltung, Kartentexte,
+  Figuren, Grafiken, Logos oder Regeltexte eines bestehenden Spiels übernehmen. Erlaubt ist die klassische
+  Feldaufteilung mit 40 Feldern (Gruppengrößen sowie Positionen von Anlegern, Werken, Steuern und Karten; Entscheidung
+  des Projektinhabers, `docs/rules.md` Frage 27). Brett-Thema, Feldnamen, Kartentexte, Preisformel, Farben und
+  Grafiken sind eigene Inhalte (Standardbrett „Lindenhafen“, `docs/rules.md` §2.1). Regeln in eigenen Worten. Noch
+  kein Logo, nur Text.
 - Allgemeine Spielmechaniken (würfeln, kaufen, Miete, bauen) sind frei; ihre konkrete Ausgestaltung beschreiben wir
   selbst.
 
