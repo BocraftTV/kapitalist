@@ -1,6 +1,6 @@
 # Regelwerk
 
-Stand: Phase 3 umgesetzt (Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll); Handel folgt in Phase 4. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+Stand: Phase 3b umgesetzt (Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll; Brett mit 40 Feldern, Fähranleger, Werke, Steuerfelder); Handel folgt in Phase 4. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
 stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
 Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
@@ -27,44 +27,89 @@ Ein Brett ist Daten (eine Datei pro Brett, mit Validierung). Feldarten:
 | `blank`    | Ruhefeld ohne Wirkung                                                       |
 | `jail`     | Gefängnis; wer nur darauf zieht, ist zu Besuch; genau eines pro Brett       |
 | `goToJail` | Wer hier landet, kommt sofort ins Gefängnis                                 |
+| `ferry`    | Fähranleger mit Kaufpreis; Miete nach Anzahl der Anleger des Besitzers      |
+| `utility`  | Werk mit Kaufpreis; Miete nach dem Wurf des Zuges                           |
+| `tax`      | Steuerfeld mit festem Betrag, der an die Bank geht                          |
 
 Datenprüfung (Format): mindestens 4 Felder, eindeutige Feld-IDs, nicht leere Namen, Feld 0 ist der Start, genau
 ein Start und genau ein Gefängnis, jede Gruppe wird benutzt, jedes Kartenfeld verweist auf einen bekannten Stapel.
+Preise von Fähranlegern und Werken sowie der Betrag eines Steuerfeldes sind positive ganze Zahlen; es gibt höchstens
+4 Fähranleger und höchstens 2 Werke; eine Karte `moveToNearest` braucht ein Feld der genannten Art auf dem Brett.
 Kaufpreis und Grundmiete sind positive ganze Zahlen. Jede Gruppe hat positive, ganzzahlige Baukosten
 (`houseCost`); jedes Grundstück hat eine Mietleiter `buildRents` mit 5 positiven, streng steigenden ganzen
 Zahlen, deren erster Wert über der Grundmiete liegt.
 
 ### 2.1 Standardbrett „Lindenhafen“
 
-Eigenes Thema: die fiktive Hafenstadt Lindenhafen. 36 Felder, vier Seiten zu je 9 Feldern. Jede Seite beginnt mit
-einer Ecke, dann folgen eine Dreiergruppe, ein Kartenfeld und eine Vierergruppe.
+Eigenes Thema: die fiktive Hafenstadt Lindenhafen. 40 Felder, vier Seiten zu je 10 Feldern, mit der klassischen
+Aufteilung (Entscheidung des Projektinhabers, Frage 27): Ecken auf 0, 10, 20 und 30, acht Gruppen aus 22
+Grundstücken, vier Fähranleger, zwei Werke, zwei Steuerfelder und sechs Kartenfelder. Namen, Preise und Texte
+sind eigene Inhalte.
 
 | Ecke | Index | Name           | Art        |
 | ---- | ----- | -------------- | ---------- |
 | 1    | 0     | Start          | `start`    |
-| 2    | 9     | Stadtgefängnis | `jail`     |
-| 3    | 18    | Stadtpark      | `blank`    |
-| 4    | 27    | Festgenommen!  | `goToJail` |
+| 2    | 10    | Stadtgefängnis | `jail`     |
+| 3    | 20    | Stadtpark      | `blank`    |
+| 4    | 30    | Festgenommen!  | `goToJail` |
 
-Kartenfelder: 4 und 22 „Stadtanzeiger“, 13 und 31 „Fundbüro“ (je ein Stapel mit 16 Karten, Abschnitt 7.2).
+Kartenfelder: 7, 22 und 36 „Stadtanzeiger“, 2, 17 und 33 „Fundbüro“ (je ein Stapel mit 16 Karten, Abschnitt 7.2).
 
-| Gruppe (Viertel)    | Felder | Namen                                                    |
-| ------------------- | ------ | -------------------------------------------------------- |
-| Altstadt            | 1–3    | Gerbergasse, Kantorweg, Brunnenhof                       |
-| Hafenviertel        | 5–8    | Kranufer, Speicherzeile, Lotsenplatz, Fischmarkt         |
-| Gartenstadt         | 10–12  | Fliederweg, Rosenbogen, Am Gewächshaus                   |
-| Universitätsviertel | 14–17  | Hörsaalgasse, Bibliotheksplatz, Mensaweg, Laborstraße    |
-| Messeviertel        | 19–21  | Hallenring, Ausstellerweg, Messeturm                     |
-| Bergviertel         | 23–26  | Seilbahnweg, Aussichtsplatz, Gipfelstraße, Sternwarte    |
-| Bankenviertel       | 28–30  | Börsenplatz, Tresorgasse, Kontorhaus                     |
-| Villenviertel       | 32–35  | Ahornhöhe, Zedernhang, Weinbergterrasse, Palais am Teich |
+| Index | Name             | Art / Gruppe        | Preis K$     | Grundmiete K$ |
+| ----- | ---------------- | ------------------- | ------------ | ------------- |
+| 1     | Gerbergasse      | Altstadt            | 60           | 10            |
+| 2     | Fundbüro         | Karte               |              |               |
+| 3     | Brunnenhof       | Altstadt            | 80           | 12            |
+| 4     | Hafengebühr      | Steuer              | 200 (Steuer) |               |
+| 5     | Anleger Süd      | Fähranleger         | 200          | nach Anzahl   |
+| 6     | Kranufer         | Hafenviertel        | 90           | 13            |
+| 7     | Stadtanzeiger    | Karte               |              |               |
+| 8     | Lotsenplatz      | Hafenviertel        | 110          | 15            |
+| 9     | Fischmarkt       | Hafenviertel        | 120          | 16            |
+| 10    | Stadtgefängnis   | Ecke                |              |               |
+| 11    | Fliederweg       | Gartenstadt         | 140          | 18            |
+| 12    | Kraftwerk am Kai | Werk                | 150          | nach Wurf     |
+| 13    | Rosenbogen       | Gartenstadt         | 160          | 20            |
+| 14    | Am Gewächshaus   | Gartenstadt         | 170          | 21            |
+| 15    | Anleger West     | Fähranleger         | 200          | nach Anzahl   |
+| 16    | Hörsaalgasse     | Universitätsviertel | 190          | 23            |
+| 17    | Fundbüro         | Karte               |              |               |
+| 18    | Bibliotheksplatz | Universitätsviertel | 210          | 25            |
+| 19    | Laborstraße      | Universitätsviertel | 220          | 26            |
+| 20    | Stadtpark        | Ecke                |              |               |
+| 21    | Hallenring       | Messeviertel        | 240          | 28            |
+| 22    | Stadtanzeiger    | Karte               |              |               |
+| 23    | Ausstellerweg    | Messeviertel        | 250          | 29            |
+| 24    | Messeturm        | Messeviertel        | 270          | 31            |
+| 25    | Anleger Nord     | Fähranleger         | 200          | nach Anzahl   |
+| 26    | Seilbahnweg      | Bergviertel         | 290          | 33            |
+| 27    | Aussichtsplatz   | Bergviertel         | 300          | 34            |
+| 28    | Wasserturm       | Werk                | 150          | nach Wurf     |
+| 29    | Sternwarte       | Bergviertel         | 320          | 36            |
+| 30    | Festgenommen!    | Ecke                |              |               |
+| 31    | Börsenplatz      | Bankenviertel       | 340          | 38            |
+| 32    | Tresorgasse      | Bankenviertel       | 350          | 39            |
+| 33    | Fundbüro         | Karte               |              |               |
+| 34    | Kontorhaus       | Bankenviertel       | 370          | 41            |
+| 35    | Anleger Ost      | Fähranleger         | 200          | nach Anzahl   |
+| 36    | Stadtanzeiger    | Karte               |              |               |
+| 37    | Zedernhang       | Villenviertel       | 380          | 42            |
+| 38    | Kurtaxe          | Steuer              | 100 (Steuer) |               |
+| 39    | Palais am Teich  | Villenviertel       | 400          | 44            |
 
-**Preisformel:** Die Grundstücke werden in Brettreihenfolge von 0 bis 27 durchgezählt (`k`).
-Kaufpreis = 60 + 20 · k (60 bis 600 K$), Grundmiete = Kaufpreis / 10 + 4 (10 bis 64 K$). Die Formel steht
-dokumentiert in der Brettdatei; die Zahlen werden daraus erzeugt. Baukosten und Mietleiter stehen in
-Abschnitt 8.1.
+Gruppen: Altstadt (2 Grundstücke), Hafenviertel, Gartenstadt, Universitätsviertel, Messeviertel, Bergviertel und
+Bankenviertel (je 3), Villenviertel (2). Die Hafengebühr (Feld 4) kostet 200 K$, die Kurtaxe (Feld 38) 100 K$.
 
-### 2.2 Testbrett
+**Preisformel:** Die 22 Grundstücke werden in Brettreihenfolge von 0 bis 21 durchgezählt (`k`).
+Kaufpreis = 60 + 10 · round(34 · k / 21) (60 bis 400 K$, streng steigend), Grundmiete = Kaufpreis / 10 + 4
+(10 bis 44 K$). Fähranleger kosten 200 K$, Werke 150 K$. Die Formel steht dokumentiert in der Brettdatei; die
+Zahlen werden daraus erzeugt (Fragen 27 bis 33). Baukosten und Mietleiter stehen in Abschnitt 8.1.
+
+### 2.2 Testbretter
+
+`testhafen` (16 Felder, eine Gruppe mit zwei Grundstücken, vier Fähranleger auf 2, 5, 8 und 13, zwei Werke auf 6 und 10,
+Steuerfelder auf 3 (100 K$) und 11 (3000 K$), Kartenfelder auf 7 und 15 mit einem Stapel aus je einer
+Nächster-Anleger- und Nächstes-Werk-Karte) prüft Fähranleger, Werke, Steuern und Nächstes-Feld-Karten.
 
 `testbrett` (16 Felder, „Start“, „Feld N“, Gefängnis, „Geh ins Gefängnis“, Ruhefelder, vier Gruppen, ein leerer
 Stapel) bleibt für Tests. Seine Preise, Mieten und Baukosten sind von Hand gesetzt und absichtlich hart, damit Bot-Partien schnell enden;
@@ -111,6 +156,14 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - **Hypothek:** Ein Grundstück mit Hypothek kassiert keine Miete (Ereignis `rentWaived`).
 - Wer im Gefängnis sitzt, kassiert weiter Miete.
 - Kann der Spieler die Miete nicht sofort zahlen, gerät er in Schulden (Abschnitt 10).
+- **Fähranleger:** Kauf, Ablehnen und Auktion wie bei Grundstücken. Die Miete richtet sich nach der Zahl der Anleger,
+  die der Besitzer hält: 25 / 50 / 100 / 200 K$ für einen bis vier. Ein Anleger mit Hypothek zählt mit, kassiert aber
+  nichts (Standard-Annahme, Frage 28). Es gibt keine doppelte Grundmiete und keine Gebäude.
+- **Werke:** Kauf wie bei Grundstücken. Die Miete ist die Augensumme des Wurfs im laufenden Zug mal 4 (Besitzer hält
+  ein Werk) oder mal 10 (beide Werke); ein Werk mit Hypothek zählt mit, kassiert aber nichts (Frage 29). Keine
+  doppelte Grundmiete, keine Gebäude.
+- **Steuerfelder:** Wer hier landet, zahlt den Betrag des Feldes an die Bank (Ereignis `taxPaid`). Kann er nicht
+  sofort zahlen, wird eine Schuld mit Grund `tax` daraus (Abschnitt 10.1, Frage 30).
 - **Ruhefeld** (Stadtpark): keine Wirkung. Eine Topf-Variante kommt frühestens in Phase 5.
 - **Kartenfelder:** der Spieler zieht eine Karte, ihre Wirkung tritt sofort ein (Abschnitt 7).
 
@@ -151,12 +204,18 @@ der Client schreibt die Wirkungszeile selbst, Beträge stehen nur an einer Stell
 - `payEachPlayer`: der Spieler zahlt jedem Mitspieler den Betrag; Gläubiger sind mehrere Spieler (Abschnitt 10.2).
 - `collectFromEachPlayer`: jeder Mitspieler zahlt dem Spieler den Betrag; jeder Zahler schuldet nur ihm.
 
-Es gibt keine Karten wie „nächster Bahnhof“.
+- `moveToNearest`: zieht vorwärts zum nächsten Feld der Art `ferry` oder `utility`; bei Passieren des Starts gibt es das
+  Startgeld (Frage 32). Beim nächsten Fähranleger zahlt der Spieler das Doppelte der Anlegermiete, sofern das Feld
+  einem anderen gehört. Beim nächsten Werk würfelt er neu und zahlt das 10-Fache der neuen Augensumme (Ereignis
+  `utilityDiceRolled`). Ein freies Feld darf er kaufen oder es wird versteigert; gehört es ihm selbst, passiert
+  nichts.
 
 ### 7.2 Stapel und Ziehen
 
 - Je Brett zwei Stapel zu 16 Karten (Lindenhafen: Stadtanzeiger und Fundbüro, Texte in eigenen Worten), in jedem
-  genau ein Freibrief. Das Testbrett hat einen Stapel mit je einer Karte pro Wirkung.
+  genau ein Freibrief. Im Stadtanzeiger sind drei frühere Karten durch Nächstes-Feld-Karten ersetzt: zweimal „nächster
+  Fähranleger“ (`sa-faehrfahrt`, `sa-hafenrundfahrt`) und einmal „nächstes Werk“ (`sa-stromausfall`); `sa-umleitung`
+  geht jetzt 4 Felder zurück (Frage 32). Das Testbrett hat einen Stapel mit je einer Karte pro Wirkung.
 - Gezogen wird die oberste Karte. Eine normale Karte kommt auf den Ablagestapel (im `secret`). Ist der
   Nachziehstapel leer, wird der Ablagestapel mit dem injizierten Rng gemischt (Ereignis `deckShuffled`).
 - Ein gezogener Freibrief bleibt beim Spieler (Ereignis `jailCardKept`). Nach dem Einsatz kommt er unter den
@@ -170,9 +229,9 @@ Es gibt keine Karten wie „nächster Bahnhof“.
 ### 7.3 Datenprüfung
 
 Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind eindeutig. `moveTo` braucht ein vorhandenes
-Zielfeld, das weder ein Kartenfeld noch das Feld „Festgenommen!“ (`goToJail`) ist. `moveBy` hat eine ganze Zahl
+Zielfeld, das weder ein Kartenfeld noch das Feld „Festgenommen!“ (`goToJail`) ist. `moveToNearest` braucht ein Feld der genannten Art (`ferry` oder `utility`) auf dem Brett. `moveBy` hat eine ganze Zahl
 ungleich 0 mit |steps| kleiner als die Feldanzahl, und von keinem Kartenfeld darf der Zug auf ein Kartenfeld
-führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verketten. Beträge (`receive`, `pay`,
+führen (Lindenhafen: verboten sind alle Schritte mit n mod 40 ∈ {3, 5, 6, 9, 10, 11, 14, 15, 16, 19, 20, 21, 24, 25, 26, 29, 30, 31, 34, 35, 37}), damit Karten sich nie verketten. Beträge (`receive`, `pay`,
 `payPerBuilding`, `payEachPlayer`, `collectFromEachPlayer`) sind positive ganze Zahlen.
 
 ## 8. Gebäude, Hypotheken, Auktionen [umgesetzt]
@@ -181,14 +240,14 @@ führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verk
 
 - **Stufen:** Stufe 1 bis 4 sind Häuser, Stufe 5 ist das Hotel. Ein Hotel kostet einen weiteren Baukostenbetrag
   und gibt die 4 Häuser an den Vorrat zurück (entschieden, Frage 18).
-- **Baukosten** je Gruppe nach der Brettseite ihres ersten Feldes: Seite 1 (Felder 0–8) 50 K$, Seite 2 (9–17)
-  100 K$, Seite 3 (18–26) 150 K$, Seite 4 (27–35) 200 K$. Formel: `houseCost = 50 · (⌊erstes Feld / 9⌋ + 1)`.
+- **Baukosten** je Gruppe nach der Brettseite ihres ersten Feldes: Seite 1 (Felder 0–9) 50 K$, Seite 2 (10–19)
+  100 K$, Seite 3 (20–29) 150 K$, Seite 4 (30–39) 200 K$. Formel: `houseCost = 50 · (⌊erstes Feld / 10⌋ + 1)`.
   Damit kosten Altstadt und Hafenviertel 50, Gartenstadt und Universitätsviertel 100, Messeviertel und Bergviertel
   150, Bankenviertel und Villenviertel 200 K$.
 - **Mietleiter:** Mit Grundmiete `r = Kaufpreis / 10 + 4` zahlen die Stufen 1 bis 5 jeweils `r · 5`, `r · 15`,
   `r · 45`, `r · 62` und `r · 75`, gerundet auf volle 5 K$ (ab 2,5 aufwärts: `round5(x) = 5 · ⌊(x + 2,5) / 5⌋`).
-  Beispiele: Gerbergasse (r = 10) 50 / 150 / 450 / 620 / 750; Kranufer (r = 16) 80 / 240 / 720 / 990 / 1200;
-  Palais am Teich (r = 64) 320 / 960 / 2880 / 3970 / 4800 K$. Die Formel steht in der Brettdatei, die Zahlen
+  Beispiele: Gerbergasse (r = 10) 50 / 150 / 450 / 620 / 750; Kranufer (r = 13) 65 / 195 / 585 / 805 / 975;
+  Palais am Teich (r = 44) 220 / 660 / 1980 / 2730 / 3300 K$. Die Formel steht in der Brettdatei, die Zahlen
   werden erzeugt (entschieden, Frage 18).
 - **Bauen** (`build`): Dem Spieler gehört die ganze Gruppe, kein Grundstück der Gruppe hat eine Hypothek, die
   Stufe ist unter 5, das Geld reicht für die Baukosten, und der Vorrat hat ein Haus (Stufen 0 bis 3) bzw. ein
@@ -205,14 +264,16 @@ führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verk
 
 ### 8.2 Hypotheken
 
-- Eine Hypothek zahlt 50 % des Kaufpreises (`mortgage`). Der Zins beträgt `i = ⌈Wert / 10⌉`; Auslösen
+- Eine Hypothek zahlt 50 % des Kaufpreises (`mortgage`). Das gilt auch für Fähranleger (Wert 100, Auslösen 110 K$) und
+  Werke (Wert 75, Auslösen 83 K$; Zins aufgerundet). Der Zins beträgt `i = ⌈Wert / 10⌉`; Auslösen
   (`redeem`) kostet Wert + `i` (entschieden, Frage 19). Beispiel: Wert 30 K$, Auslösen 33 K$.
 - **Offene Zinsen nach einer Übernahme** (Abschnitt 10): Das Grundstück ist in `interestDue` vermerkt. Auslösen
   kostet dann Wert + 2 · `i`; bei Lindenhafen-Werten sind das 20 %. Der Vermerk summiert sich nicht, es bleibt bei
   höchstens +20 %. Beim Auslösen verschwindet der Vermerk.
 - **Gruppensperre:** Keine Hypothek, solange ein Grundstück der Gruppe Gebäude hat. Kein Bauen, solange ein
   Grundstück der Gruppe eine Hypothek hat. In der Schuldenphase kann nicht ausgelöst werden.
-- Ein Grundstück mit Hypothek kassiert keine Miete.
+- Ein Grundstück mit Hypothek kassiert keine Miete. Fähranleger und Werke werden bei Bankrott, Entfernung und in der
+  Auktionsschlange (8.3) wie Grundstücke behandelt (Frage 31).
 - Aufnehmen darf, wer am Zug ist (Phasen `roll`, `end`) sowie der aktuelle Schuldner in der Schuldenphase; in
   `buy` und `auction` ist es `WRONG_PHASE`. Auslösen und Bauen nur in `roll` und `end`; Gebäude verkaufen in `roll`,
   `end` und `debt`, nie in `buy` oder `auction`.
@@ -251,7 +312,7 @@ Noch nicht gebaut.
 
 ### 10.1 Schulden
 
-- **Ursachen** (Frage 20): Miete (Gläubiger ist der Besitzer), die erzwungene Gefängnisgebühr (Bank), die
+- **Ursachen** (Frage 20, 30): Steuerfelder (Bank, Grund `tax`), Miete (Gläubiger ist der Besitzer), die erzwungene Gefängnisgebühr (Bank), die
   Karteneffekte `pay` und `payPerBuilding` (Bank), `payEachPlayer` (jeder andere verbleibende Spieler bekommt den
   Betrag) und `collectFromEachPlayer` (jeder andere verbleibende Spieler schuldet dem aktiven Spieler den Betrag).
 - **Warteschlange:** Schulden, die nicht sofort bezahlt werden können, warten in einer Schlange (`debts`, der erste
@@ -321,9 +382,9 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
 (Kauf oder Gefängnisgebühr ohne genug Geld), `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`,
 `UNKNOWN_PLAYER`, `PLAYER_REMOVED`. Neu in Phase 3: `UNKNOWN_SQUARE`, `NOT_OWNER`, `GROUP_INCOMPLETE`,
 `GROUP_MORTGAGED`, `UNEVEN_BUILDING`, `MAX_LEVEL`, `NO_SUPPLY`, `NO_BUILDING`, `HAS_BUILDINGS`,
-`ALREADY_MORTGAGED`, `NOT_MORTGAGED`, `BID_TOO_LOW`, `NO_JAIL_CARD`.
+`ALREADY_MORTGAGED`, `NOT_MORTGAGED`, `BID_TOO_LOW`, `NO_JAIL_CARD`. Phase 3b führt keine neuen Codes ein.
 
-Bedeutung der neuen Codes: `UNKNOWN_SQUARE` (Feld unbekannt oder kein Grundstück), `NOT_OWNER` (Grundstück gehört
+Bedeutung der neuen Codes: `UNKNOWN_SQUARE` (Feld unbekannt oder kein Grundstück; auch Bauen oder Verkaufen auf Fähranlegern und Werken), `NOT_OWNER` (Grundstück gehört
 dem Spieler nicht), `GROUP_INCOMPLETE` (Bauen ohne ganze Gruppe), `GROUP_MORTGAGED` (Bauen bei Hypothek in der
 Gruppe), `UNEVEN_BUILDING` (nicht gleichmäßig), `MAX_LEVEL` (schon Hotel), `NO_SUPPLY` (Vorrat leer),
 `NO_BUILDING` (nichts zu verkaufen), `HAS_BUILDINGS` (Hypothek bei Gebäuden in der Gruppe), `ALREADY_MORTGAGED`,
@@ -379,13 +440,21 @@ Gefängnis). `NOT_ENOUGH_MONEY` gilt auch für Bauen, Auslösen, `payDebt` und G
 - Ereignisprotokoll: höchstens 30 Einträge, streng steigendes `seq`, jedes Ereignis besteht die Wire-Schema-
   Prüfung; `viewFor` zeigt Gebäude, Hypotheken, Vorrat, Schulden, Auktion, `jailCards` (Anzahl), Mieten,
   Konditionen und `allowed` je Betrachter.
+- Fähranleger und Werke (Testbrett `testhafen`): Miete 25 / 50 / 100 / 200 nach Anzahl; Hypothek zählt mit, kassiert
+  nichts; Werk 4 · bzw. 10 · Augensumme des Zuges; keine doppelte Grundmiete, kein Bauen (`UNKNOWN_SQUARE`); Kauf,
+  Ablehnen, Auktion, Hypothek, Bankrott und Entfernen wie bei Grundstücken; Steuerfeld zahlt an die Bank, ohne Geld
+  Schuld mit Grund `tax`; Datenprüfung (Preise, Betrag, höchstens 4 Anleger und 2 Werke, `moveToNearest` braucht ein
+  Feld der Art).
+- Nächstes-Feld-Karten: nächster Anleger (doppelte Miete, frei: kaufen oder versteigern, Startgeld beim Passieren des
+  Starts), nächstes Werk (Neuwurf, 10-fache Augensumme, `utilityDiceRolled`); `moveBy` verkettet nie Kartenfelder auf
+  Lindenhafen; Brettformat Lindenhafen (40 Felder, Preisformel, Baukosten nach Seite).
 - Invarianten in Bot-Spielen (Testbrett, Lindenhafen, 2–6 Spieler): Geld nie negativ; Summe der Häuser und
   Hotels plus Vorrat konstant; Gebäude nur auf vollständigen Gruppen und nie auf belasteten Gruppen; Spielende
   mit genau einem Gewinner, leere Schuldenschlange und Auktion; jede Aktion des Bots ist regelkonform.
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
-Jeder Spielstand trägt `stateVersion`. Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
+Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 4). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
 nicht geladen, der Raum wird beendet (`STATE_UNSUPPORTED`) und im UI erscheint ein Hinweis. Es gibt keine
 Migration; die Datenbank darf zurückgesetzt werden.
 
@@ -399,7 +468,10 @@ ausführen darf.
 **Ereignisprotokoll:** Der Zustand hält die letzten 30 Ereignisse mit fortlaufender Nummer (`seq`); der View
 kopiert sie. Alle Ereignisse sind öffentlich. Die Engine erzeugt nur strukturierte Ereignisse, die deutschen Texte
 schreibt der Client; er zeigt etwa 8 davon. Der View enthält außerdem Gebäude, Hypotheken, `interestDue`, den
-Vorrat, die Schuldenschlange, aktuelle Mieten und die Hypotheken- und Verkaufswerte je Grundstück.
+Vorrat, die Schuldenschlange, aktuelle Mieten und die Hypotheken- und Verkaufswerte je Grundstück. Neu in Phase 3b: `rents` enthält
+Grundstücke und Fähranleger (0 bei Hypothek), `ferryRents` die Staffel 25 / 50 / 100 / 200, `utilityMultipliers` die
+Faktoren 4 / 10 und `utilityFactors` den aktuellen Faktor je Werk (0 bei Hypothek; Miete = Augensumme · Faktor);
+`terms` gilt für alle kaufbaren Felder, mit Verkaufswert 0 bei Anlegern und Werken.
 
 ## 14. Raum, Lobby, Aufräumen [umgesetzt]
 
@@ -440,6 +512,21 @@ Entschieden zu Phase 3 (Antworten des Projektinhabers, Frage 18 bis 25):
   `goToJail`, `jailFree`, `payEachPlayer`, `collectFromEachPlayer`; bei mehreren Gläubigern wird das Geld gleich
   verteilt, der Rest geht an die Bank; zwei Stapel zu je 16 Karten mit je einem Freibrief; Auktionen rundenbasiert
   mit Mindestgebot 10 K$ und Schritt 10 K$. Karten stehen in Abschnitt 7, Auktionen in 8.3.
+
+Entschieden zu Phase 3b (Brett mit 40 Feldern, Fragen 27 bis 33):
+
+- **27 Brett:** 40 Felder mit der klassischen Aufteilung (vier Seiten zu 10, Gruppengrößen sowie Positionen von
+  Anlegern, Werken, Steuern und Karten); Namen, Preise, Texte und Gestaltung bleiben eigene Inhalte (2.1).
+- **28 Fähranleger:** 200 K$; Miete 25 / 50 / 100 / 200 nach Anzahl; ein Anleger mit Hypothek zählt mit und kassiert
+  nichts (Standard-Annahme) (5).
+- **29 Werke:** 150 K$; Faktor 4 (ein Werk) oder 10 (beide) mal die Augensumme des Wurfs im laufenden Zug (5).
+- **30 Steuerfelder:** Betrag an die Bank (Hafengebühr 200, Kurtaxe 100 K$); ohne Geld Schuld mit Grund `tax` (5, 10.1).
+- **31 Kauf und Besitz:** Anleger und Werke werden gekauft, versteigert, beliehen und bei Bankrott oder Entfernung
+  wie Grundstücke behandelt; nie bebaubar, keine doppelte Grundmiete, keine Miete bei Hypothek (5, 8.2).
+- **32 Nächstes-Feld-Karten:** `moveToNearest` mit Startgeld beim Passieren; Anleger doppelte Miete, Werk Neuwurf mit
+  10-facher Augensumme; drei Stadtanzeiger-Karten ersetzt, `sa-umleitung` jetzt 4 Felder zurück (7.1, 7.2).
+- **33 Preise:** Grundstücke 60 bis 400 K$ nach der Formel in 2.1; Baukosten und Mietleiter-Faktoren, Startgeld,
+  Startbonus und Vorrat unverändert.
 
 Als Standard-Annahmen (Umsetzungsentscheidungen, vom Projektinhaber änderbar) gelten: gleichmäßiges Bauen, Vorrat
 nur abgeleitet, Bau und Verkauf in den Phasen `roll` und `end`, Fortgang des Zuges nach den Schulden (10.1), kein

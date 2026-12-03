@@ -64,7 +64,7 @@
           <ul class="owned">
             {#each owned as sq (sq.index)}
               <li>
-                <span class="group" style:background={groupColor(game.boardId, sq.groupId)}></span>
+                <span class="group" style:background={sq.groupId === null ? undefined : groupColor(game.boardId, sq.groupId)}></span>
                 {sq.name}
               </li>
             {/each}

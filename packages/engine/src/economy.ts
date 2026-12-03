@@ -1,4 +1,4 @@
-import type { BoardDefinition } from "./board/types.js";
+import { isOwnable, type BoardDefinition } from "./board/types.js";
 import { releaseJailCards } from "./cards.js";
 import { propertyTerms } from "./terms.js";
 import { nextTurn } from "./turn.js";
@@ -140,7 +140,7 @@ export function transferBankruptcy(
   if (heir !== null) return next;
   // The freed squares are auctioned one after another in board order (R20/R21).
   const freed = board.squares.flatMap((q, index) =>
-    q.kind === "property" && owned.has(q.id) ? [index] : [],
+    isOwnable(q) && owned.has(q.id) ? [index] : [],
   );
   return { ...next, auctionQueue: [...next.auctionQueue, ...freed] };
 }

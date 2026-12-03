@@ -6,6 +6,7 @@ export const groupColors: Record<string, Record<string, string>> = {
     "gruppe-3": "var(--group-3)",
     "gruppe-4": "var(--group-4)",
   },
+  testhafen: { "gruppe-a": "var(--group-1)" },
   // Own order: neighbouring groups get clearly different tones.
   lindenhafen: {
     altstadt: "var(--group-5)",

@@ -44,11 +44,22 @@ export {
   EVENT_LOG_SIZE,
   AUCTION_MIN_BID,
   AUCTION_STEP,
+  FERRY_RENTS,
+  UTILITY_MULTIPLIERS,
+  CARD_FERRY_RENT_MULTIPLIER,
+  CARD_UTILITY_DICE_MULTIPLIER,
 } from "./rules/constants.js";
 export { defaultRules } from "./rules/defaults.js";
 export { acceptStoredState } from "./state-check.js";
 export type { StoredStateResult } from "./state-check.js";
-export type { BoardDefinition, GroupDef, Square, BuildRents } from "./board/types.js";
+export type {
+  BoardDefinition,
+  GroupDef,
+  Square,
+  BuildRents,
+  OwnableSquare,
+} from "./board/types.js";
+export { isOwnable } from "./board/types.js";
 export type { DeckDef, CardDef, CardEffect } from "./cards/types.js";
 export { validateBoard } from "./board/validate.js";
 export type { BoardValidation } from "./board/validate.js";

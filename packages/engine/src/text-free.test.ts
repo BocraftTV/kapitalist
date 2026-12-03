@@ -15,7 +15,7 @@ function sourceFiles(dir: string): string[] {
 }
 
 const root = new URL(".", import.meta.url).pathname;
-const boardIds = ["testbrett", "lindenhafen"];
+const boardIds = ["testbrett", "lindenhafen", "testhafen"];
 
 describe("card texts are display data", () => {
   it("is imported by board-data.ts only", () => {

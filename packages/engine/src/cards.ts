@@ -5,6 +5,7 @@ import type { CardEffect } from "./cards/types.js";
 import { charge } from "./debt.js";
 import { alivePlayers, omit } from "./economy.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
+import { HOTEL_LEVEL } from "./rules/constants.js";
 import { shuffle } from "./shuffle.js";
 import type {
   ActionResult,
@@ -46,7 +47,7 @@ function buildingCosts(
   for (const [squareId, owner] of Object.entries(state.owners)) {
     if (owner !== playerId) continue;
     const level = state.buildings[squareId] ?? 0;
-    total += level >= 5 ? perHotel : level * perHouse;
+    total += level >= HOTEL_LEVEL ? perHotel : level * perHouse;
   }
   return total;
 }
@@ -92,6 +93,16 @@ function applyEffect(
     }
     case "moveBy":
       return moveAndResolve(state, board, playerId, effect.steps, events, rng, true);
+    case "moveToNearest": {
+      let steps = 0;
+      for (let i = 1; i <= size; i++)
+        if (board.squares[(from + i) % size]!.kind === effect.kind) {
+          steps = i;
+          break;
+        }
+      if (steps === 0) return { ...state, turnPhase: followUpOf(state) };
+      return moveAndResolve(state, board, playerId, steps, events, rng, true, effect.kind);
+    }
     case "receive":
       events.push({ type: "cardReceived", playerId, amount: effect.amount });
       return {

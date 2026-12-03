@@ -12,10 +12,19 @@ export type Square =
       rent: number;
       buildRents: BuildRents;
     }
+  | { kind: "ferry"; id: string; name: string; price: number }
+  | { kind: "utility"; id: string; name: string; price: number }
+  | { kind: "tax"; id: string; name: string; amount: number }
   | { kind: "card"; id: string; name: string; deckId: string }
   | { kind: "blank"; id: string; name: string }
   | { kind: "jail"; id: string; name: string }
   | { kind: "goToJail"; id: string; name: string };
+
+/** Squares that can be owned, bought, auctioned and mortgaged. */
+export type OwnableSquare = Extract<Square, { kind: "property" | "ferry" | "utility" }>;
+export function isOwnable(square: Square | undefined): square is OwnableSquare {
+  return square?.kind === "property" || square?.kind === "ferry" || square?.kind === "utility";
+}
 
 export interface GroupDef {
   id: string;

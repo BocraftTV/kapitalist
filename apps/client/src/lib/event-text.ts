@@ -54,6 +54,10 @@ export function cardEffectText(effect: CardEffectMessage, board?: BoardDefinitio
       return `Du zahlst jedem Mitspieler ${formatMoney(effect.amount)}.`;
     case "collectFromEachPlayer":
       return `Jeder Mitspieler zahlt dir ${formatMoney(effect.amount)}.`;
+    case "moveToNearest":
+      return effect.kind === "ferry"
+        ? "Rück vor zum nächsten Anleger."
+        : "Rück vor zum nächsten Werk.";
   }
 }
 
@@ -80,6 +84,16 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `Das Angebot für ${sq(event.square)} an ${n(event.playerId)} verfällt.`;
     case "rentPaid":
       return `${n(event.playerId)} zahlt ${n(event.ownerId)} ${formatMoney(event.amount)} Miete für ${sq(event.square)}.`;
+    case "taxPaid":
+      return `${n(event.playerId)} zahlt ${sq(event.square)}: ${formatMoney(event.amount)} an die Bank.`;
+    case "ferryRent":
+      return event.multiplier <= 1
+        ? null
+        : `Miete für ${sq(event.square)}: ${event.multiplier} × ${formatMoney(event.baseRent)} = ${formatMoney(event.amount)}.`;
+    case "utilityRent":
+      return `Miete für ${sq(event.square)}: Augensumme ${event.total} × ${event.multiplier} = ${formatMoney(event.amount)}.`;
+    case "utilityDiceRolled":
+      return `${n(event.playerId)} würfelt für das Werk neu: ${event.dice[0]} + ${event.dice[1]} = ${event.total}.`;
     case "rentWaived":
       return `${n(event.ownerId)} erlässt ${n(event.playerId)} die Miete für ${sq(event.square)}.`;
     case "sentToJail":

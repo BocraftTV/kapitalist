@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lindenhafen, testbrett } from "@kapitalist/engine/board-data";
+import { getBoard, lindenhafen, testbrett } from "@kapitalist/engine/board-data";
 import { buildingText, ownerOf, squareLabel } from "./board-text.js";
 
 const nameOf = (id: string) => (id === "p1" ? "Anna" : "?");
@@ -51,5 +51,27 @@ describe("board-text", () => {
       "4 Häuser",
       "Hotel",
     ]);
+  });
+
+  describe("ferries, utilities and taxes (testhafen)", () => {
+    const hafen = getBoard("testhafen")!;
+    const idx = (kind: string) => hafen.squares.findIndex((s) => s.kind === kind);
+    const ferry = hafen.squares[idx("ferry")]!;
+    it("labels a ferry free, owned and mortgaged", () => {
+      const i = idx("ferry");
+      expect(squareLabel(hafen, i, {}, nameOf)).toBe("Anleger 2, Fähranleger, 200 K$, frei");
+      const owners = { [ferry.id]: "p1" };
+      expect(squareLabel(hafen, i, owners, nameOf)).toBe(
+        "Anleger 2, Fähranleger, 200 K$, gehört Anna",
+      );
+      expect(squareLabel(hafen, i, owners, nameOf, { mortgaged: [ferry.id] })).toBe(
+        "Anleger 2, Fähranleger, 200 K$, gehört Anna, mit Hypothek",
+      );
+      expect(ownerOf(hafen, i, owners)).toBe("p1");
+    });
+    it("labels a utility and a tax", () => {
+      expect(squareLabel(hafen, idx("utility"), {}, nameOf)).toBe("Werk 6, Werk, 150 K$, frei");
+      expect(squareLabel(hafen, idx("tax"), {}, nameOf)).toBe("Steuer 3, Steuer 100 K$");
+    });
   });
 });

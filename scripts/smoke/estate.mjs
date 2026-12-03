@@ -1,5 +1,5 @@
 // Estate over the real interfaces: mortgage, redeem, a refused build, supply and the event log.
-import { createCode, check, Client } from "./lib.mjs";
+import { createCode, check, getBoard, Client } from "./lib.mjs";
 
 export async function estateSection({ port, post }) {
   console.log("== estate: two players, mortgage, redeem, refused build, supply, log");
@@ -39,8 +39,12 @@ export async function estateSection({ port, post }) {
   for (let i = 0; i < 300 && target === undefined; i++) {
     actor = actorOf();
     const a = actor.view.game.allowed;
-    if (a.mortgage.length > 0 && !a.payDebt) {
-      target = a.mortgage[0];
+    const board = getBoard(actor.view.game.boardId);
+    const street = a.mortgage.find(
+      (id) => board.squares.find((q) => q.id === id)?.kind === "property",
+    );
+    if (street !== undefined && !a.payDebt) {
+      target = street;
       break;
     }
     let type;

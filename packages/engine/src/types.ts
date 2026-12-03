@@ -38,7 +38,7 @@ export interface Auction {
   passedIds: PlayerId[];
 }
 
-export type DebtReason = "rent" | "jailFee" | "card";
+export type DebtReason = "rent" | "jailFee" | "card" | "tax";
 
 /** One share of a debt. `playerId: null` is the bank. */
 export interface Creditor {
@@ -230,6 +230,27 @@ export type GameEvent =
   | { type: "mortgageRedeemed"; playerId: PlayerId; square: SquareIndex; amount: number }
   | { type: "mortgageInterestPaid"; playerId: PlayerId; square: SquareIndex; amount: number }
   | { type: "mortgageInterestDeferred"; playerId: PlayerId; square: SquareIndex }
+  | { type: "taxPaid"; playerId: PlayerId; square: SquareIndex; amount: number }
+  | {
+      type: "ferryRent";
+      playerId: PlayerId;
+      ownerId: PlayerId;
+      square: SquareIndex;
+      owned: number;
+      baseRent: number;
+      multiplier: number;
+      amount: number;
+    }
+  | {
+      type: "utilityRent";
+      playerId: PlayerId;
+      ownerId: PlayerId;
+      square: SquareIndex;
+      total: number;
+      multiplier: number;
+      amount: number;
+    }
+  | { type: "utilityDiceRolled"; playerId: PlayerId; dice: [number, number]; total: number }
   | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; square: SquareIndex }
   | { type: "debtStarted"; playerId: PlayerId; creditors: Creditor[]; reason: DebtReason }
   | { type: "debtPaid"; playerId: PlayerId; creditors: Creditor[] }
@@ -283,9 +304,15 @@ export interface GameView {
   /** Houses and hotels left in the bank. */
   supply: { houses: number; hotels: number };
   debts: Debt[];
-  /** Current rent per owned property square. */
+  /** Current rent per owned property or ferry square (0 when mortgaged). Utilities are not here. */
   rents: Record<string, number>;
-  /** Mortgage, redeem and building sale amounts per owned property square. */
+  /** Ferry rent by the number of ferries the owner holds (index 0 = one ferry). */
+  ferryRents: number[];
+  /** Utility factor by the number of utilities the owner holds (index 0 = one utility). */
+  utilityMultipliers: number[];
+  /** Current factor per owned utility square ID (0 when mortgaged); rent = dice total × factor. */
+  utilityFactors: Record<string, number>;
+  /** Mortgage, redeem and building sale amounts per owned ownable square. */
   terms: Record<string, { mortgage: number; redeem: number; sell: number }>;
   log: LogEntry[];
   /** Square index of the active player's open offer (phase `buy`), else null. */

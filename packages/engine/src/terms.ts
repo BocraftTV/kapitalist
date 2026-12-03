@@ -1,4 +1,4 @@
-import type { BoardDefinition } from "./board/types.js";
+import { isOwnable, type BoardDefinition } from "./board/types.js";
 import {
   BUILDING_REFUND_PERCENT,
   MORTGAGE_INTEREST_PERCENT,
@@ -22,8 +22,9 @@ export function propertyTerms(
   squareId: string,
 ): PropertyTerms | undefined {
   const square = board.squares.find((s) => s.id === squareId);
-  if (!square || square.kind !== "property") return undefined;
-  const group = board.groups.find((g) => g.id === square.groupId);
+  if (!isOwnable(square)) return undefined;
+  const group =
+    square.kind === "property" ? board.groups.find((g) => g.id === square.groupId) : undefined;
   const value = Math.floor((square.price * MORTGAGE_PERCENT) / 100);
   const interest = Math.ceil((value * MORTGAGE_INTEREST_PERCENT) / 100);
   const open = state.interestDue.includes(squareId);

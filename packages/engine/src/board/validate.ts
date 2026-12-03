@@ -1,3 +1,4 @@
+import { FERRY_RENTS, UTILITY_MULTIPLIERS } from "../rules/constants.js";
 import type { BoardDefinition } from "./types.js";
 
 export type BoardValidation = { ok: true } | { ok: false; errors: string[] };
@@ -59,9 +60,23 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
         ladder.every((x, i) => Number.isInteger(x) && x > 0 && (i === 0 || x > ladder[i - 1]!)) &&
         ladder[0]! > s.rent;
       if (!ladderOk) errors.push(`square ${s.id} has an invalid build rent ladder`);
+    } else if (s.kind === "ferry" || s.kind === "utility") {
+      if (!Number.isInteger(s.price) || s.price <= 0) {
+        errors.push(`square ${s.id} has an invalid price`);
+      }
+    } else if (s.kind === "tax") {
+      if (!Number.isInteger(s.amount) || s.amount <= 0) {
+        errors.push(`square ${s.id} has an invalid tax amount`);
+      }
     } else if (s.kind === "card" && !deckIds.has(s.deckId)) {
       errors.push(`square ${s.id} references unknown deck ${s.deckId}`);
     }
+  }
+  if (board.squares.filter((s) => s.kind === "ferry").length > FERRY_RENTS.length) {
+    errors.push(`board has more than ${FERRY_RENTS.length} ferries`);
+  }
+  if (board.squares.filter((s) => s.kind === "utility").length > UTILITY_MULTIPLIERS.length) {
+    errors.push(`board has more than ${UTILITY_MULTIPLIERS.length} utilities`);
   }
   for (const g of board.groups) {
     if (!usedGroups.has(g.id)) errors.push(`group ${g.id} has no squares`);

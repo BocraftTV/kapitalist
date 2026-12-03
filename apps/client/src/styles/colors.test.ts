@@ -74,6 +74,9 @@ describe("player colors on the board square", () => {
       "board-card",
       "board-jail",
       "board-go-to-jail",
+      "board-ferry",
+      "board-utility",
+      "board-tax",
     ]) {
       expect(contrast(cssColor("token-outline"), cssColor(bg)), bg).toBeGreaterThanOrEqual(3);
     }

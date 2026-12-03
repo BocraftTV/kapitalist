@@ -27,6 +27,9 @@
   --group-8: #7d7f4e;
   --board-jail: #c9ced6;
   --board-go-to-jail: #e2b9ae;
+  --board-ferry: #d6e2ea;
+  --board-utility: #e4e2cc;
+  --board-tax: #ead6cf;
   /* Dark neutral ring for owner markers. */
   --owner-ring: #2b2a26;
 }

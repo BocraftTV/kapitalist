@@ -51,6 +51,13 @@ export function validateDecks(board: BoardDefinition, decks: DeckDef[]): DecksVa
             }
           }
         }
+      } else if (c.effect.type === "moveToNearest") {
+        const kind = c.effect.kind;
+        if (kind !== "ferry" && kind !== "utility") {
+          errors.push(`card ${c.id} has an invalid nearest kind`);
+        } else if (!board.squares.some((sq) => sq.kind === kind)) {
+          errors.push(`card ${c.id} moves to the nearest ${kind}, but the board has none`);
+        }
       } else if (
         c.effect.type === "receive" ||
         c.effect.type === "pay" ||

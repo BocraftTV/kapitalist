@@ -4,14 +4,17 @@
 | ----- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung |
 | 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung |
-| 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                       | PR offen; „erledigt“ erst nach iPad-Prüfung        |
+| 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                       | gemergt (PR #3); „erledigt“ erst nach iPad-Prüfung |
+| 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern             | PR offen; „erledigt“ erst nach iPad-Prüfung        |
 | 4     | Handeln                                                                                                              | offen                                              |
 | 5     | Modi und Feinschliff                                                                                                 | offen                                              |
 
 ## Offene Punkte
 
 - Offene Regelfragen: siehe [docs/rules.md](docs/rules.md), Abschnitt „Offene Fragen“.
-- Phase 2 am iPad prüfen: Lesbarkeit des 36-Felder-Rings (Namen, Preise, Besitzmarken), Kauf-Dialog, Gefängnis-Knöpfe.
+- Phase 2 und 3b am iPad prüfen: Lesbarkeit des 40-Felder-Rings (Namen, Preise, Besitz- und Hypothekenmarken auf Anlegern
+  und Werken, Steuerbeträge), Kauf-Dialog und Grundstücks-Ansicht für Anleger und Werke, Gefängnis-Knöpfe. Der Ring wurde
+  in einem Headless-Browser bei 768 px Breite ohne horizontalen Überlauf geprüft; die Prüfung am echten iPad fehlt.
 - Phase 3 am iPad prüfen: Grundstücks-Ansicht (Bauen, Verkaufen, Hypothek), Schuldenphase, Auktionsdialog (Zahlenfeld,
   Bieten-Knöpfe), Kartenanzeige, Ereignisliste, Haus- und Hypothekenmarken auf dem Brett.
 - Ein Schuldner mit Hotel kann bei leerem Häuservorrat das Hotel nicht verkaufen (kein Abbau ohne 4 Häuser) und wegen
@@ -27,8 +30,8 @@
 ## Bekannte Probleme
 
 - Ohne Handel (Phase 4) kommen auf „Lindenhafen“ komplette Gruppen selten zustande, wenn alle wahllos kaufen; dann wird
-  nicht gebaut und Partien ziehen sich. Der Test-Bot kauft deshalb gruppenbewusst; damit enden Bot-Partien mit 2–3
-  Spielern innerhalb von 2000 Zügen.
+  nicht gebaut und Partien ziehen sich. Der Test-Bot kauft deshalb gruppenbewusst; damit enden Bot-Partien auf dem
+  40-Felder-Brett mit 2, 3 und 4 Spielern (je 10 von 10) innerhalb von 2000 Zügen.
 - Engine-Tests dauern wegen der Bot-Partien auf „Lindenhafen“ rund 20 s.
 
 - Ein Host, der nie zurückkehrt, bleibt Host, bis der 48-Stunden-Aufräumlauf den Raum löscht.

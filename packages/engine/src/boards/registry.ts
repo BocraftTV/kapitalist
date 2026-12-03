@@ -2,14 +2,16 @@
 import type { BoardDefinition } from "../board/types.js";
 import { lindenhafen } from "./lindenhafen.board.js";
 import { testbrett } from "./testbrett.board.js";
+import { testhafen } from "./testhafen.board.js";
 
-export { testbrett, lindenhafen };
+export { testbrett, lindenhafen, testhafen };
 
 export const DEFAULT_BOARD_ID = "lindenhafen";
 
 const boards: Record<string, BoardDefinition> = {
   [testbrett.id]: testbrett,
   [lindenhafen.id]: lindenhafen,
+  [testhafen.id]: testhafen,
 };
 
 export const boardIds: readonly string[] = Object.keys(boards);
