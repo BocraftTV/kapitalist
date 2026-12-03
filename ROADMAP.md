@@ -3,7 +3,7 @@
 | Phase | Inhalt                                                                                                               | Stand                                              |
 | ----- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung |
-| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | PR offen; „erledigt“ erst nach iPad-Prüfung        |
+| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung |
 | 3     | Häuser/Hotels, Hypotheken, Karten, Auktionen                                                                         | offen                                              |
 | 4     | Handeln                                                                                                              | offen                                              |
 | 5     | Modi und Feinschliff                                                                                                 | offen                                              |
@@ -11,13 +11,9 @@
 ## Offene Punkte
 
 - Offene Regelfragen: siehe [docs/rules.md](docs/rules.md), Abschnitt „Offene Fragen“.
-- Vorläufige Regeln: Besitz eines entfernten Spielers wird frei (Frage 15); Überspringen im Gefängnis zählt nicht als
-  Fehlversuch (Frage 17). Häuservorrat (Frage 16) wird in Phase 3 festgelegt.
 - Phase 2 am iPad prüfen: Lesbarkeit des 36-Felder-Rings (Namen, Preise, Besitzmarken), Kauf-Dialog, Gefängnis-Knöpfe.
 - Der Client zeigt keine Ereignismeldungen („X zahlt Y Miete“): Snapshots tragen keine Events. Nur Kontostände und
   Besitz ändern sich sichtbar.
-- `createDiceRng` (Test-RNG, wirft bei leerer Folge) wird aus dem Haupt-Export der Engine exportiert; besser in ein
-  Test-Modul verschieben.
 - Erstes Deployment: manuelle Schritte (GHCR-Paket öffentlich, Secret, `deploy/k8s/local.env`, cloudflared-Eintrag), siehe
   [docs/betrieb.md](docs/betrieb.md).
 - Spieler-Farbkontrast: Die farbenblind-sicheren Spielerfarben erreichen auf hellen Feldern nicht alle 3:1; Figuren haben

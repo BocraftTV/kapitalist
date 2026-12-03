@@ -130,7 +130,7 @@ die Feldanzahl.
 
 ## 8. Häuser, Hypotheken, Auktionen [Phase 3]
 
-- Häuser und Hotels haben einen begrenzten Vorrat; die Zahl wird in Phase 3 festgelegt.
+- Häuser und Hotels haben einen begrenzten Vorrat: 32 Häuser und 12 Hotels (entschieden, Frage 16).
 - Hypotheken und der Verkauf von Besitz zur Schuldentilgung kommen in Phase 3. Bis dahin ist ein Spieler, der eine
   Zahlung nicht leisten kann, sofort bankrott.
 
@@ -156,9 +156,9 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
 
 - **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`. Der
   Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei), der nächste Spieler
-  folgt. Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch **[vorläufig, Frage 17]**.
+  folgt. Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch (entschieden, Frage 17).
 - **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei
-  **[vorläufig, Frage 15]**. War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
+  (entschieden, Frage 15). War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
   übrig (weder bankrott noch entfernt), endet das Spiel und der Rest gewinnt. Fehler: `UNKNOWN_PLAYER`,
   `PLAYER_REMOVED` (auch für bankrotte Spieler), `GAME_OVER`.
 - **Host übergeben:** der Host-Status geht an einen anwesenden anderen Spieler.
@@ -213,11 +213,7 @@ Entschieden und in die Kapitel übernommen (Stand Phase 2): 1 Spielende nach Ent
 ohne Wirkung (5), 7 Bankrott (10), 8 Startgeld 1500 K$ (3), 9 begrenzter Häuservorrat, Zahl in Phase 3 (8),
 10 Spielende (1), 11 Pasch (3), 12 Start 200 K$ (4), 13 Gefängnis (6), 14 Währung K$ (4).
 
-Offen:
+Entschieden zu Beginn von Phase 3: 15 Besitz eines entfernten Spielers wird frei, sein Geld geht an die Bank (11),
+16 Vorrat 32 Häuser und 12 Hotels (8), 17 Überspringen im Gefängnis zählt nicht als Fehlversuch (11).
 
-15. **Besitz eines vom Host entfernten Spielers** [vorläufig]: Sein Geld geht an die Bank, seine Grundstücke
-    werden frei (wie ein Bankrott gegenüber der Bank). Soll das so bleiben? Blockiert nichts.
-16. **Zahl der Häuser und Hotels im Vorrat** (Frage 9, Teil 2): Blockiert: Bauen, Phase 3.
-17. **Überspringen eines Spielers im Gefängnis** [vorläufig]: Ein `skipTurn` des Hosts lässt die Zahl der
-    Fehlversuche unverändert. Ein ständig übersprungener Spieler käme so nie heraus. Soll das Überspringen als
-    Fehlversuch zählen? Blockiert nichts.
+Offen: keine.

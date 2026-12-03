@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createDiceRng, getBoard, START_BONUS } from "./index.js";
+import { applyAction, getBoard, START_BONUS } from "./index.js";
+import { createDiceRng } from "./test-rng.js";
 import type { Action, GameState } from "./index.js";
 import { makeState } from "./testkit.js";
 

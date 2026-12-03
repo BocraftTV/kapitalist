@@ -137,6 +137,6 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Keine Secrets, echten Domains, privaten Adressen oder persönlichen Daten committen.
 - Keine weiteren Agents, Skills, Hooks oder Commands ohne OK des Projektinhabers (vorhanden: `planner`,
   `implementer`, `rules-reviewer`, `leak-auditor`; Skills `umsetzen`, `neue-variante`, `deploy`).
-- Nicht im Scope von Phase 2: Häuser/Hotels, Hypotheken und Verkauf zur Schuldentilgung, Karteneffekte, Auktionen,
-  Handel, Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat, KI-Mitspieler, Animationen, PWA-Offline.
+- Nicht im Scope von Phase 3: Handel, Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat,
+  KI-Mitspieler, Animationen, PWA-Offline.
 - Keine gestarteten Prozesse nach dem Test laufen lassen.

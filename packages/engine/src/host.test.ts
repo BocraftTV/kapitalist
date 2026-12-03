@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyHostAction, createDiceRng } from "./index.js";
+import { applyHostAction } from "./index.js";
+import { createDiceRng } from "./test-rng.js";
 import type { HostAction } from "./index.js";
 import { makeState } from "./testkit.js";
 import type { StateSpec } from "./testkit.js";
