@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { getCardText } from "./board-data.js";
 import { getDecks } from "./boards/index.js";
@@ -24,6 +24,26 @@ describe("card texts are display data", () => {
       expect(readFileSync(f, "utf8"), f).not.toMatch(/card-texts/);
     }
     expect(readFileSync(join(root, "board-data.ts"), "utf8")).toMatch(/card-texts\.js/);
+  });
+
+  it("is not reachable from any rule module through imports", () => {
+    const files = sourceFiles(root).filter((f) => !f.endsWith("board-data.ts"));
+    const seen = new Set<string>();
+    const visit = (f: string): void => {
+      if (seen.has(f)) return;
+      seen.add(f);
+      const src = readFileSync(f, "utf8");
+      for (const m of src.matchAll(/(?:from|import)\s*\(?\s*"(\.[^"]*)"/g)) {
+        const target = join(dirname(f), m[1]!.replace(/\.js$/, ".ts"));
+        expect(target, `${f} imports ${m[1]}`).not.toMatch(/card-texts|board-data/);
+        visit(target);
+      }
+    };
+    for (const f of files) {
+      if (f.endsWith(".card-texts.ts")) continue;
+      visit(f);
+    }
+    expect(seen.size).toBeGreaterThan(20);
   });
 
   it("keeps text fields out of the card data", () => {

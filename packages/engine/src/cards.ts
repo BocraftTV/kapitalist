@@ -1,4 +1,4 @@
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import type { BoardDefinition } from "./board/types.js";
 import { getDecks } from "./boards/index.js";
 import type { CardEffect } from "./cards/types.js";
@@ -58,6 +58,7 @@ function chargeBank(
   playerId: PlayerId,
   amount: number,
   events: GameEvent[],
+  rng: Rng,
 ): GameState {
   if (amount <= 0) return { ...state, turnPhase: followUpOf(state) };
   return charge(
@@ -66,6 +67,7 @@ function chargeBank(
     [{ debtorId: playerId, creditors: [{ playerId: null, amount }], reason: "card" }],
     { type: "phase", phase: followUpOf(state) },
     events,
+    rng,
     () => ({ type: "cardPaid", playerId, creditorId: null, amount }),
   );
 }
@@ -76,7 +78,7 @@ function applyEffect(
   playerId: PlayerId,
   effect: CardEffect,
   events: GameEvent[],
-  rng: Rng | undefined,
+  rng: Rng,
   cardId: CardId,
 ): GameState {
   const size = board.squares.length;
@@ -98,7 +100,7 @@ function applyEffect(
         turnPhase: followUpOf(state),
       };
     case "pay":
-      return chargeBank(state, board, playerId, effect.amount, events);
+      return chargeBank(state, board, playerId, effect.amount, events, rng);
     case "payPerBuilding":
       return chargeBank(
         state,
@@ -106,6 +108,7 @@ function applyEffect(
         playerId,
         buildingCosts(state, playerId, effect.perHouse, effect.perHotel),
         events,
+        rng,
       );
     case "goToJail":
       return sendToJail(state, board, playerId, "card", events);
@@ -138,6 +141,7 @@ function applyEffect(
         ],
         { type: "phase", phase: followUpOf(state) },
         events,
+        rng,
       );
     }
     case "collectFromEachPlayer": {
@@ -157,6 +161,7 @@ function applyEffect(
         debts,
         { type: "phase", phase: followUpOf(state) },
         events,
+        rng,
         (debt) => ({
           type: "cardPaid",
           playerId: debt.debtorId,
@@ -170,8 +175,7 @@ function applyEffect(
 
 /**
  * Draws the top card of a deck and carries out its effect (R27-R32). An empty draw pile is rebuilt
- * from the discard pile with `rng` (event `deckShuffled`); without an `rng` the discard order is
- * kept. A Freibrief stays with the player, every other card goes to the discard pile.
+ * from the discard pile with `rng` (event `deckShuffled`). A Freibrief stays with the player, every other card goes to the discard pile.
  */
 export function drawCard(
   state: GameState,
@@ -179,13 +183,13 @@ export function drawCard(
   playerId: PlayerId,
   deckId: DeckId,
   events: GameEvent[],
-  rng?: Rng,
+  rng: Rng,
 ): GameState {
   let s = state;
   let pile = s.secret.decks[deckId] ?? [];
   let discards = s.secret.discards[deckId] ?? [];
   if (pile.length === 0 && discards.length > 0) {
-    pile = rng ? shuffle(discards, rng) : [...discards];
+    pile = shuffle(discards, rng);
     discards = [];
     events.push({ type: "deckShuffled", deckId });
   }
@@ -208,14 +212,12 @@ export function drawCard(
 
 /** The player uses a held Freibrief before rolling: he is free and the card goes under its pile. */
 export function useJailCard(state: GameState, playerId: PlayerId): ActionResult {
-  if (
-    state.turnPhase !== "roll" ||
-    state.activePlayerId !== playerId ||
-    state.jail[playerId] === undefined
-  )
+  if (state.turnPhase !== "roll" || state.activePlayerId !== playerId)
     return { ok: false, code: "WRONG_PHASE" };
+  if (!getBoard(state.boardId)) return { ok: false, code: "UNKNOWN_BOARD" };
   const cardId = state.jailCards[playerId]?.[0];
-  if (cardId === undefined || !getBoard(state.boardId)) return { ok: false, code: "NO_JAIL_CARD" };
+  if (state.jail[playerId] === undefined || cardId === undefined)
+    return { ok: false, code: "NO_JAIL_CARD" };
   const rest = (state.jailCards[playerId] ?? []).slice(1);
   const held =
     rest.length > 0 ? { ...state.jailCards, [playerId]: rest } : omit(state.jailCards, playerId);

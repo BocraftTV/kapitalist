@@ -23,6 +23,13 @@ describe("validateDecks", () => {
     ]);
     expect(errorsOf(d)).toBe("");
   });
+  it("rejects more than one jailFree card per deck", () => {
+    const d = deck([
+      { id: "a", effect: { type: "jailFree" } },
+      { id: "b", effect: { type: "jailFree" } },
+    ]);
+    expect(errorsOf(d)).toContain("more than one jailFree");
+  });
   it("rejects unknown, missing and extra decks", () => {
     expect(errorsOf([{ id: "x", name: "X", cards: [] }])).toContain("unknown deck");
     expect(errorsOf([])).toContain("missing deck");

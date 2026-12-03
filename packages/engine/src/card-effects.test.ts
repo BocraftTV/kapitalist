@@ -17,7 +17,7 @@ function draw(
   top: string[],
   spec: StateSpec = {},
   discards: string[] = [],
-  rng?: ReturnType<typeof createSeededRng>,
+  rng: ReturnType<typeof createSeededRng> = createSeededRng(1),
 ) {
   const base = makeState(spec);
   const state: GameState = {
@@ -105,7 +105,7 @@ describe("effects", () => {
       secret: { decks: { [DECK]: ["tk-ziehen"] }, discards: { [DECK]: [] } },
     };
     const events: GameEvent[] = [];
-    const s = moveAndResolve(state, board, "p1", 2, events);
+    const s = moveAndResolve(state, board, "p1", 2, events, createSeededRng(1));
     expect(s.positions.p1).toBe(5);
     expect(s.money.p1).toBe(1500 + 200);
     expect(types(events).filter((t) => t === "passedStart")).toHaveLength(1);
@@ -199,7 +199,16 @@ describe("Freibrief", () => {
     });
     expect(useJailCard(makeState({ jailCards: { p1: ["tk-freibrief"] } }), "p1")).toEqual({
       ok: false,
+      code: "NO_JAIL_CARD",
+    });
+    const held = { jail: { p1: 0 }, jailCards: { p1: ["tk-freibrief"] } };
+    expect(useJailCard(makeState({ ...held, turnPhase: "end" }), "p1")).toEqual({
+      ok: false,
       code: "WRONG_PHASE",
+    });
+    expect(useJailCard({ ...makeState(held), boardId: "nope" }, "p1")).toEqual({
+      ok: false,
+      code: "UNKNOWN_BOARD",
     });
   });
   it("is released to the heir or under the draw pile", () => {

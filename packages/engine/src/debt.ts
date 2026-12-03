@@ -1,4 +1,4 @@
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import type { BoardDefinition } from "./board/types.js";
 import { alivePlayers } from "./economy.js";
 import { bankruptCurrentDebtor, settle } from "./flow.js";
@@ -71,8 +71,8 @@ export function charge(
   debts: Debt[],
   resume: Resume,
   events: GameEvent[],
+  rng: Rng,
   paidEvent?: (debt: Debt) => GameEvent | null,
-  rng?: Rng,
 ): GameState {
   let s: GameState = state;
   const queued: Debt[] = [];
@@ -88,7 +88,7 @@ export function charge(
 }
 
 /** Pays the current debt in full to all its creditors. */
-export function payDebt(state: GameState, playerId: PlayerId, rng?: Rng): ActionResult {
+export function payDebt(state: GameState, playerId: PlayerId, rng: Rng): ActionResult {
   const debt = state.debts[0];
   if (state.turnPhase !== "debt" || !debt) return { ok: false, code: "WRONG_PHASE" };
   if (debt.debtorId !== playerId) return { ok: false, code: "NOT_YOUR_TURN" };
@@ -107,7 +107,7 @@ export function payDebt(state: GameState, playerId: PlayerId, rng?: Rng): Action
 export function declareBankruptcyAction(
   state: GameState,
   playerId: PlayerId,
-  rng?: Rng,
+  rng: Rng,
 ): ActionResult {
   const debt = state.debts[0];
   if (state.turnPhase !== "debt" || !debt) return { ok: false, code: "WRONG_PHASE" };

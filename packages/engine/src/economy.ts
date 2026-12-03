@@ -20,9 +20,10 @@ export function omit<V>(record: Record<string, V>, key: string): Record<string, 
 
 /**
  * Settles the assets of a bankrupt player and marks him bankrupt; does not change the turn.
- * One player creditor (R19): buildings are sold to the bank, cash plus sale money and all squares
- * go to him, and he pays the takeover interest of each mortgage in board order as far as his cash
- * allows (the rest becomes `interestDue`). Otherwise (R20/R21) cash is split equally among the
+ * One player creditor and no bank share (R19): buildings are sold to the bank, cash plus sale
+ * money and all squares go to him, and he pays the takeover interest of each mortgage in board order as far as his cash
+ * allows (the rest becomes `interestDue`). Otherwise (R20/R21; also one player plus a bank share,
+ * e.g. after a removal) cash is split equally among the
  * player creditors (rounded down, the remainder goes to the bank), buildings return to the supply
  * without payment, and mortgages and marks are cleared; the squares become free. Ends the game
  * if fewer than 2 players are alive.
@@ -32,11 +33,12 @@ export function transferBankruptcy(
   board: BoardDefinition,
   debtorId: PlayerId,
   creditorIds: PlayerId[],
+  bankShare: boolean,
   events: GameEvent[],
 ): GameState {
   const cash = state.money[debtorId] ?? 0;
   const money = { ...state.money, [debtorId]: 0 };
-  const heir = creditorIds.length === 1 ? creditorIds[0]! : null;
+  const heir = creditorIds.length === 1 && !bankShare ? creditorIds[0]! : null;
   const owned = new Set(
     Object.entries(state.owners)
       .filter(([, owner]) => owner === debtorId)
@@ -131,6 +133,7 @@ export function transferBankruptcy(
       auction: null,
       auctionQueue: [],
       debts: [],
+      resume: null,
       turnPhase: "end",
     };
   }
@@ -148,9 +151,10 @@ export function bankruptAndPass(
   board: BoardDefinition,
   debtorId: PlayerId,
   creditorIds: PlayerId[],
+  bankShare: boolean,
   events: GameEvent[],
 ): GameState {
-  const next = transferBankruptcy(state, board, debtorId, creditorIds, events);
+  const next = transferBankruptcy(state, board, debtorId, creditorIds, bankShare, events);
   if (next.winnerIds.length > 0) return next;
   return debtorId === next.activePlayerId ? nextTurn(next, events) : next;
 }

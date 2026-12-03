@@ -8,7 +8,7 @@ import {
   viewFor,
 } from "./index.js";
 import { actorOf } from "./actor.js";
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import type { Action, GameEvent, GameState, HostAction, Rng, RuleConfig } from "./index.js";
 
 export interface Step {

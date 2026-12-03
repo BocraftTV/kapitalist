@@ -1,4 +1,4 @@
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import type { BoardDefinition } from "./board/types.js";
 import { alivePlayers } from "./economy.js";
 import { settle } from "./flow.js";
@@ -135,7 +135,7 @@ export function placeBid(
   state: GameState,
   playerId: PlayerId,
   amount: number,
-  rng?: Rng,
+  rng: Rng,
 ): ActionResult {
   const auction = state.auction;
   if (state.turnPhase !== "auction" || !auction) return { ok: false, code: "WRONG_PHASE" };
@@ -156,7 +156,7 @@ export function placeBid(
 }
 
 /** The current bidder gives up the auction for good. */
-export function passAuction(state: GameState, playerId: PlayerId, rng?: Rng): ActionResult {
+export function passAuction(state: GameState, playerId: PlayerId, rng: Rng): ActionResult {
   const auction = state.auction;
   if (state.turnPhase !== "auction" || !auction) return { ok: false, code: "WRONG_PHASE" };
   if (auction.bidderId !== playerId) return { ok: false, code: "NOT_YOUR_TURN" };

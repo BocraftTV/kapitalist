@@ -173,3 +173,18 @@ describe("buildingOptions", () => {
     expect(viewFor(spec(), "p1").allowed.build).toEqual(["feld-5", "feld-7"]);
   });
 });
+
+describe("building phases", () => {
+  const auction = { square: 9, highBid: 0, highBidderId: null, bidderId: "p1", passedIds: [] };
+  it("refuses build and sell in buy and auction", () => {
+    for (const extra of [
+      { turnPhase: "buy" as const },
+      { turnPhase: "auction" as const, auction },
+    ]) {
+      const s = spec({ buildings: { "feld-5": 1, "feld-7": 1 }, ...extra });
+      expect(code(s, "p1", b5)).toBe("WRONG_PHASE");
+      expect(code(s, "p1", s5)).toBe("WRONG_PHASE");
+      expect(buildingOptions(s, "p1")).toEqual({ build: [], sellBuilding: [] });
+    }
+  });
+});

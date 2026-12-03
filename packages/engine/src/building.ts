@@ -1,6 +1,6 @@
 import { HOTEL_LEVEL, HOTEL_SUPPLY, HOUSE_SUPPLY } from "./rules/constants.js";
 import { actorOf } from "./actor.js";
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import type { BoardDefinition } from "./board/types.js";
 import { propertyTerms } from "./terms.js";
 import type { ActionErrorCode, ActionResult, GameEvent, GameState, PlayerId } from "./types.js";

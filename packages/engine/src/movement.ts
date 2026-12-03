@@ -38,7 +38,7 @@ export function moveAndResolve(
   playerId: PlayerId,
   total: number,
   events: GameEvent[],
-  rng?: Rng,
+  rng: Rng,
   viaCard = false,
 ): GameState {
   const size = board.squares.length;
@@ -70,6 +70,7 @@ export function moveAndResolve(
         [{ debtorId: playerId, creditors: [{ playerId: owner, amount }], reason: "rent" }],
         { type: "phase", phase: followUp },
         events,
+        rng,
         (debt) => ({
           type: "rentPaid",
           playerId,

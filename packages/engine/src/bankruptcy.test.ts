@@ -19,7 +19,7 @@ describe("bankruptcy settlement", () => {
       mortgaged: ["feld-3"],
     });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", ["p2"], events);
+    const r = transferBankruptcy(s, board, "p1", ["p2"], false, events);
     const interest3 = interest("feld-3");
     expect(r.buildings).toEqual({});
     expect(r.mortgaged).toEqual(["feld-3"]);
@@ -49,7 +49,7 @@ describe("bankruptcy settlement", () => {
       mortgaged: ["feld-5", "feld-3", "feld-1"],
     });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", ["p2"], events);
+    const r = transferBankruptcy(s, board, "p1", ["p2"], false, events);
     expect(r.money.p2).toBe(0);
     expect(r.interestDue).toEqual(["feld-3", "feld-5"]);
     expect(events.filter((e) => e.type === "mortgageInterestPaid")).toHaveLength(1);
@@ -63,7 +63,7 @@ describe("bankruptcy settlement", () => {
       mortgaged: ["feld-1"],
       interestDue: ["feld-1"],
     });
-    const r = transferBankruptcy(s, board, "p1", ["p2"], []);
+    const r = transferBankruptcy(s, board, "p1", ["p2"], false, []);
     expect(r.interestDue).toEqual([]);
   });
   it("to the bank: everything is cleared and squares become free", () => {
@@ -75,7 +75,7 @@ describe("bankruptcy settlement", () => {
       interestDue: ["feld-3"],
     });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", [], events);
+    const r = transferBankruptcy(s, board, "p1", [], false, events);
     expect(r.owners).toEqual({ "feld-5": "p2" });
     expect(r.buildings).toEqual({ "feld-5": 1 });
     expect(r.mortgaged).toEqual(["feld-5"]);
@@ -97,7 +97,7 @@ describe("bankruptcy settlement", () => {
       buildings: { "feld-1": 3 },
     });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", ["p2", "p3", "p4"], events);
+    const r = transferBankruptcy(s, board, "p1", ["p2", "p3", "p4"], false, events);
     expect(r.money).toEqual({ p1: 0, p2: 1533, p3: 1533, p4: 1533 });
     expect(r.owners).toEqual({});
     expect(r.buildings).toEqual({});
@@ -113,7 +113,7 @@ describe("bankruptcy settlement", () => {
   it("ends the game when fewer than 2 players are alive", () => {
     const s = makeState({ players: ["p1", "p2"], money: { p1: 5 } });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", ["p2"], events);
+    const r = transferBankruptcy(s, board, "p1", ["p2"], false, events);
     expect(r.winnerIds).toEqual(["p2"]);
     expect(events.at(-1)).toEqual({ type: "gameEnded", winnerIds: ["p2"] });
   });

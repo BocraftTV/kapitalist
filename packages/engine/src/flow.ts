@@ -20,11 +20,11 @@ export function bankruptCurrentDebtor(
   const debt = state.debts[0];
   if (!debt) return state;
   const debtorId = debt.debtorId;
-  const creditorIds = normalizeCreditors(state, debt.creditors)
-    .map((c) => c.playerId)
-    .filter((id): id is PlayerId => id !== null);
+  const normalized = normalizeCreditors(state, debt.creditors);
+  const bankShare = normalized.some((c) => c.playerId === null);
+  const creditorIds = normalized.map((c) => c.playerId).filter((id): id is PlayerId => id !== null);
   const wasActive = debtorId === state.activePlayerId;
-  let s = transferBankruptcy(state, board, debtorId, creditorIds, events);
+  let s = transferBankruptcy(state, board, debtorId, creditorIds, bankShare, events);
   const debts = s.debts.filter((d) => d.debtorId !== debtorId);
   if (s.winnerIds.length > 0)
     return { ...s, debts: [], resume: null, auction: null, auctionQueue: [] };
@@ -46,7 +46,7 @@ export function settle(
   state: GameState,
   board: BoardDefinition,
   events: GameEvent[],
-  rng?: Rng,
+  rng: Rng,
 ): GameState {
   let s = state;
   for (;;) {

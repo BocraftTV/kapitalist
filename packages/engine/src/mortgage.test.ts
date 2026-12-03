@@ -107,3 +107,28 @@ describe("mortgageOptions", () => {
     expect(mortgageOptions(st({ winners: ["p1"] }), "p1")).toEqual({ mortgage: [], redeem: [] });
   });
 });
+
+describe("mortgage and redeem phases", () => {
+  const auction = {
+    square: 9,
+    highBid: 0,
+    highBidderId: null,
+    bidderId: "p1",
+    passedIds: [],
+  };
+  const buy = st({ turnPhase: "buy", mortgaged: ["feld-3"] });
+  const inAuction = st({ turnPhase: "auction", auction, mortgaged: ["feld-3"] });
+  it("refuses mortgage and redeem in buy and auction", () => {
+    for (const s of [buy, inAuction]) {
+      expect(act(s, { type: "mortgage", squareId: "feld-1" })).toEqual({
+        ok: false,
+        code: "WRONG_PHASE",
+      });
+      expect(act(s, { type: "redeem", squareId: "feld-3" })).toEqual({
+        ok: false,
+        code: "WRONG_PHASE",
+      });
+      expect(mortgageOptions(s, "p1")).toEqual({ mortgage: [], redeem: [] });
+    }
+  });
+});

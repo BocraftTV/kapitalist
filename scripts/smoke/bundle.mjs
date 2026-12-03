@@ -1,6 +1,7 @@
 // Build and the checks of the client bundle.
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { root, check } from "./lib.mjs";
@@ -35,6 +36,42 @@ function bundleChecks(bundle, assetsDir) {
   );
 }
 
+/** Builds the client once more with source maps into a temp dir: from the engine only board data may be bundled. */
+function sourceMapCheck() {
+  const out = mkdtempSync(join(tmpdir(), "kapitalist-smoke-"));
+  try {
+    const r = spawnSync("npx", ["vite", "build", "--outDir", out, "--emptyOutDir", "--sourcemap"], {
+      cwd: join(root, "apps/client"),
+      stdio: "pipe",
+      encoding: "utf8",
+    });
+    if (r.status !== 0) {
+      console.log(r.stdout, r.stderr);
+      throw new Error("sourcemap build failed");
+    }
+    const assets = join(out, "assets");
+    const allowed =
+      /^(board-data\.ts|boards\/[\w-]+\.board\.ts|boards\/[\w-]+\.card-texts\.ts|board\/types\.ts|boards\/registry\.ts)$/;
+    const bad = new Set();
+    let count = 0;
+    for (const f of readdirSync(assets).filter((n) => n.endsWith(".map"))) {
+      const map = JSON.parse(readFileSync(join(assets, f), "utf8"));
+      for (const src of map.sources) {
+        const m = /packages\/engine\/src\/(.*)$/.exec(src.replaceAll("\\", "/"));
+        if (!m) continue;
+        count += 1;
+        if (!allowed.test(m[1])) bad.add(m[1]);
+      }
+    }
+    check(
+      count > 0 && bad.size === 0,
+      `client bundle contains only engine board data (${count} engine sources; unexpected: ${[...bad].join(", ") || "none"})`,
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+}
+
 /** Builds everything and checks the client bundle: no engine logic, no deck data, no external requests. */
 export function buildSection() {
   console.log("== build");
@@ -50,46 +87,21 @@ export function buildSection() {
     .filter((f) => f.endsWith(".js"))
     .map((f) => readFileSync(join(assetsDir, f), "utf8"))
     .join("\n");
+  // Identifiers (applyAction, viewFor, START_MONEY, ...) are mangled by the minifier and would give false
+  // confidence, so only string literals, object keys and the source map are checked.
   const leaked = [
-    "applyAction",
-    "applyHostAction",
-    "createGame",
-    "viewFor",
-    "validateBoard",
-    "validateDecks",
-    "acceptStoredState",
-    "nextTurn",
-    "defaultRules",
-    "STATE_VERSION",
-    "moveAndResolve",
-    "rentFor",
-    "START_MONEY",
-    "JAIL_FEE",
-    "START_BONUS",
-    "MAX_JAIL_ATTEMPTS",
-    "MAX_DOUBLES",
-    "sendToJail",
-    "alivePlayers",
-    "playRandomGame",
-    "transferBankruptcy",
-    "bankruptAndPass",
-    "appendLog",
-    "liquidationValue",
-    "HOUSE_SUPPLY",
-    "MORTGAGE_INTEREST_PERCENT",
-    "startNextAuction",
-    "releaseJailCards",
-    "AUCTION_MIN_BID",
-    // String literals survive minification, unlike the names above.
-    "dice rng: sequence exhausted",
-    // The board names its deck id, so the id alone is fine; the deck definition is not.
-    "testbrettDecks",
-    "lindenhafenDecks",
-    "Testkarten",
-  ].filter((n) => bundle.includes(n));
+    // Card deck definitions are the only source of this object-literal shape (the shared zod schema
+    // writes `effect:<schema>`, not `effect:{type:"`).
+    /effect:\{type:["'`]/.test(bundle) ? "card effect data" : null,
+    // String literals only present in engine rule code or deck data.
+    ...["dice rng: sequence exhausted", "testbrettDecks", "lindenhafenDecks", "Testkarten"].filter(
+      (n) => bundle.includes(n),
+    ),
+  ].filter(Boolean);
   check(
     leaked.length === 0,
-    `client bundle contains no engine logic or deck data (${leaked.join(", ") || "none found"})`,
+    `client bundle contains no deck data or engine rule literals (${leaked.join(", ") || "none found"})`,
   );
+  sourceMapCheck();
   bundleChecks(bundle, assetsDir);
 }

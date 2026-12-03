@@ -102,7 +102,7 @@ describe("bankruptcy", () => {
       owners: { "feld-1": "p1", "feld-5": "p2" },
     });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", [], events);
+    const r = transferBankruptcy(s, board, "p1", [], false, events);
     expect(r.owners).toEqual({ "feld-5": "p2" });
     expect(r.money).toMatchObject({ p1: 0, p2: 1500 });
     expect(r.jail).toEqual({});
@@ -113,7 +113,7 @@ describe("bankruptcy", () => {
   it("splits cash between several creditors, the remainder goes to the bank", () => {
     const s = makeState({ money: { p1: 100 } });
     const events: GameEvent[] = [];
-    const r = transferBankruptcy(s, board, "p1", ["p2", "p3"], events);
+    const r = transferBankruptcy(s, board, "p1", ["p2", "p3"], false, events);
     expect(r.money).toEqual({ p1: 0, p2: 1550, p3: 1550 });
     expect(events[0]).toMatchObject({ money: 100, toBank: 0 });
     const odd = transferBankruptcy(
@@ -121,6 +121,7 @@ describe("bankruptcy", () => {
       board,
       "p1",
       ["p2", "p3"],
+      false,
       [],
     );
     expect(odd.money.p2).toBe(1550);

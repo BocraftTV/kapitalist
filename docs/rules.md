@@ -163,7 +163,7 @@ Es gibt keine Karten wie „nächster Bahnhof“.
   Nachziehstapel (`jailCardUsed`). `deckCounts` im View ist die Größe des Nachziehstapels; wer welche Freibriefe
   hält, ist öffentlich (Anzahl je Spieler).
 - Einen Freibrief setzt der Spieler vor dem Würfeln im Gefängnis ein (Phase `roll`, Aktion `useJailCard`, Standard-
-  Annahme): er ist frei und würfelt ganz normal. Ohne Freibrief liefert die Aktion `NO_JAIL_CARD`.
+  Annahme): er ist frei und würfelt ganz normal. Falsche Phase liefert `WRONG_PHASE`; ohne Freibrief oder außerhalb des Gefängnisses `NO_JAIL_CARD`. Pro Kartenstapel darf höchstens eine Freibrief-Karte vorkommen (`validateDecks`).
 - Verlässt ein Spieler das Spiel, gehen seine Freibriefe an den Gläubiger (Bankrott an einen Spieler) oder unter
   den Nachziehstapel (Bank, mehrere Gläubiger, Entfernung durch den Host).
 
@@ -213,7 +213,9 @@ führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verk
 - **Gruppensperre:** Keine Hypothek, solange ein Grundstück der Gruppe Gebäude hat. Kein Bauen, solange ein
   Grundstück der Gruppe eine Hypothek hat. In der Schuldenphase kann nicht ausgelöst werden.
 - Ein Grundstück mit Hypothek kassiert keine Miete.
-- Aufnehmen darf, wer am Zug ist (Phasen `roll`, `end`) sowie der aktuelle Schuldner in der Schuldenphase.
+- Aufnehmen darf, wer am Zug ist (Phasen `roll`, `end`) sowie der aktuelle Schuldner in der Schuldenphase; in
+  `buy` und `auction` ist es `WRONG_PHASE`. Auslösen und Bauen nur in `roll` und `end`; Gebäude verkaufen in `roll`,
+  `end` und `debt`, nie in `buy` oder `auction`.
 
 ### 8.3 Auktionen
 
@@ -270,7 +272,8 @@ Noch nicht gebaut.
 - **An einen Spieler** (Frage 22): (1) Alle Gebäude gehen zum Verkaufspreis an die Bank, die Häuser kehren in den
   Vorrat zurück. (2) Das Geld des Schuldners plus der Verkaufserlös geht an den Gläubiger. (3) Alle Grundstücke
   gehen an den Gläubiger; Hypotheken bleiben bestehen. (4) Für jede übernommene Hypothek zahlt der Gläubiger sofort
-  10 % Zins an die Bank, in Brettreihenfolge, soweit sein Geld reicht. Für den Rest wird der Zins fällig
+  10 % Zins an die Bank: so viele Hypotheken wie möglich, in Brettreihenfolge; ist eine nicht bezahlbar, wird sie
+  übersprungen und die folgenden werden geprüft. Für jede nicht bezahlte Hypothek wird der Zins fällig
   (`interestDue`, Abschnitt 8.2). Das erzeugt nie eine neue Schuld. (5) Freibriefkarten gehen an den Gläubiger.
 - **An die Bank** (Frage 23): Das Geld geht an die Bank, Gebäude kehren in den Vorrat zurück, Hypotheken und
   `interestDue` werden gelöscht. Alle Grundstücke werden nacheinander in Brettreihenfolge versteigert; alle
@@ -278,8 +281,9 @@ Noch nicht gebaut.
   Nachziehstapel.
 - **Mehrere Gläubiger** (`payEachPlayer`): Das Geld wird gleichmäßig auf die Spieler-Gläubiger verteilt (abgerundet),
   der Rest geht an die Bank. Gebäude kehren ohne Auszahlung in den Vorrat zurück, die Grundstücke werden wie bei der
-  Bank versteigert. Sind die Gläubiger die Bank und genau ein Spieler (nach einer Entfernung), gilt dieselbe
-  Teilungsregel.
+  Bank versteigert. Sind die Gläubiger die Bank und genau ein Spieler (etwa weil der andere Gläubiger entfernt wurde), gilt
+  dieselbe Teilungsregel: Geld an den Spieler (abgerundet, Rest an die Bank), Gebäude ohne Auszahlung in den
+  Vorrat, Grundstücke in die Auktionsschlange. Ein Bankrott, bei dem das Spiel endet, löscht `resume`.
 - **`collectFromEachPlayer`:** Jeder Zahler schuldet nur dem aktiven Spieler; es ist ein gewöhnlicher Bankrott an
   diesen Spieler.
 - **Host entfernt einen Spieler** (Frage 15): Grundstücke werden frei, Gebäude kehren in den Vorrat zurück,
@@ -441,4 +445,11 @@ Als Standard-Annahmen (Umsetzungsentscheidungen, vom Projektinhaber änderbar) g
 nur abgeleitet, Bau und Verkauf in den Phasen `roll` und `end`, Fortgang des Zuges nach den Schulden (10.1), kein
 Zinsvermerk-Aufsummieren, Teilungsregel im gemischten Fall und Größe des Ereignisprotokolls (30 Einträge).
 
-Offen: keine.
+Offen:
+
+26. **Hotel bei leerem Häuservorrat in der Schuldenphase**: Ein Hotel lässt sich nur verkaufen, wenn 4 Häuser im
+    Vorrat liegen (kein Teilabbau, Frage 18). Hat ein Schuldner nur Hotels in einer Gruppe und der Vorrat ist leer,
+    kann er weder verkaufen noch (wegen der Gruppensperre) eine Hypothek aufnehmen. Für die Prüfung auf sofortigen
+    Bankrott zählt der Verkaufswert aber ohne Rücksicht auf den Vorrat; ihm bleibt dann nur `declareBankruptcy`. Soll
+    das so bleiben, oder soll ein Hotel in der Schuldenphase auch ohne Häuser im Vorrat ganz an die Bank gehen (alle
+    5 Stufen zum Verkaufswert)? Blockiert nichts.

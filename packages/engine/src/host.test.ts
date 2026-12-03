@@ -114,6 +114,14 @@ describe("removePlayer", () => {
     expect(r.ok && r.state.winnerIds).toEqual(["p1"]);
     expect(r.ok && r.events.map((e) => e.type)).toEqual(["playerRemoved", "gameEnded"]);
   });
+  it("clears resume when the removal ends the game", () => {
+    const r = host(
+      { removed: ["p2"], resume: { type: "phase", phase: "roll" } },
+      { type: "removePlayer", playerId: "p3" },
+    );
+    expect(r.ok && r.state.winnerIds).toEqual(["p1"]);
+    expect(r.ok && r.state.resume).toBeNull();
+  });
   it("rejects unknown, removed and after game over", () => {
     expect(host({}, { type: "removePlayer", playerId: "zz" })).toEqual({
       ok: false,

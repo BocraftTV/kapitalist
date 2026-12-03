@@ -54,7 +54,7 @@ export { validateBoard } from "./board/validate.js";
 export type { BoardValidation } from "./board/validate.js";
 export { validateDecks } from "./cards/validate.js";
 export type { DecksValidation } from "./cards/validate.js";
-export { getBoard, boardIds, DEFAULT_BOARD_ID } from "./board-data.js";
+export { getBoard, boardIds, DEFAULT_BOARD_ID } from "./boards/registry.js";
 export { getDecks } from "./boards/index.js";
 export { createGame } from "./setup.js";
 export type { CreateGameInput } from "./setup.js";

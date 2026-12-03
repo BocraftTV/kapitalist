@@ -1,5 +1,5 @@
 import { cancelAuction, passPlayer } from "./auction.js";
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import { alivePlayers, omit } from "./economy.js";
 import { releaseJailCards } from "./cards.js";
 import { bankruptCurrentDebtor, settle } from "./flow.js";
@@ -92,6 +92,7 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
             auction: null,
             auctionQueue: [],
             debts: [],
+            resume: null,
             turnPhase: "end",
           },
           events,

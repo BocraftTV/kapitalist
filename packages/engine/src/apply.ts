@@ -1,4 +1,4 @@
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import { omit } from "./economy.js";
 import { actorOf } from "./actor.js";
 import { passAuction, placeBid, startAuction } from "./auction.js";
@@ -104,8 +104,8 @@ function applyActionInner(
               ],
               { type: "move", steps: total },
               events,
-              (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
               rng,
+              (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
             ),
             events,
           };

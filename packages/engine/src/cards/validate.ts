@@ -26,6 +26,8 @@ export function validateDecks(board: BoardDefinition, decks: DeckDef[]): DecksVa
   const size = board.squares.length;
   const cardIds = new Set<string>();
   for (const d of decks) {
+    if (d.cards.filter((c) => c.effect.type === "jailFree").length > 1)
+      errors.push(`deck ${d.id} has more than one jailFree card`);
     for (const c of d.cards) {
       if (cardIds.has(c.id)) errors.push(`duplicate card id: ${c.id}`);
       cardIds.add(c.id);

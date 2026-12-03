@@ -309,6 +309,6 @@ describe("auctions, cards and Freibrief over WebSocket", () => {
     const err = await nextError(clientOf(active), () =>
       clientOf(active).send({ type: "action", reqId: "j1", action: { type: "useJailCard" } }),
     );
-    expect(err).toMatchObject({ code: "WRONG_PHASE", reqId: "j1" });
+    expect(err).toMatchObject({ code: "NO_JAIL_CARD", reqId: "j1" });
   });
 });

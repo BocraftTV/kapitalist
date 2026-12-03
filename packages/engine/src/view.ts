@@ -1,4 +1,4 @@
-import { getBoard } from "./board-data.js";
+import { getBoard } from "./boards/registry.js";
 import { actorOf } from "./actor.js";
 import { buildingOptions, supplyLeft } from "./building.js";
 import { auctionOptions } from "./auction.js";
