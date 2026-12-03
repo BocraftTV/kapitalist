@@ -125,9 +125,21 @@ export function transferBankruptcy(
   const alive = alivePlayers(next);
   if (alive.length < 2) {
     events.push({ type: "gameEnded", winnerIds: alive });
-    return { ...next, winnerIds: alive };
+    return {
+      ...next,
+      winnerIds: alive,
+      auction: null,
+      auctionQueue: [],
+      debts: [],
+      turnPhase: "end",
+    };
   }
-  return next;
+  if (heir !== null) return next;
+  // The freed squares are auctioned one after another in board order (R20/R21).
+  const freed = board.squares.flatMap((q, index) =>
+    q.kind === "property" && owned.has(q.id) ? [index] : [],
+  );
+  return { ...next, auctionQueue: [...next.auctionQueue, ...freed] };
 }
 
 /** `transferBankruptcy`, then the next player's turn begins if the debtor was active. */

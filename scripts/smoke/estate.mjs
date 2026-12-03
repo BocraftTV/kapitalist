@@ -28,6 +28,7 @@ export async function estateSection({ port, post }) {
   };
   const actorOf = () => {
     const g = clients[0].view.game;
+    if (g.turnPhase === "auction") return byId[g.auction.bidderId];
     const id = g.turnPhase === "debt" ? g.debts[0].debtorId : g.activePlayerId;
     return byId[id];
   };
@@ -43,7 +44,8 @@ export async function estateSection({ port, post }) {
       break;
     }
     let type;
-    if (a.buyProperty) type = "buyProperty";
+    if (a.passAuction) type = "passAuction";
+    else if (a.buyProperty) type = "buyProperty";
     else if (a.rollDice) type = "rollDice";
     else if (a.endTurn) type = "endTurn";
     else if (a.payDebt) type = "payDebt";

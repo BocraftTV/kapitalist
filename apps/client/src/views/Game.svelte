@@ -3,7 +3,9 @@
   import { getBoard } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
   import BoardView from "../components/BoardView.svelte";
+  import AuctionPanel from "../components/AuctionPanel.svelte";
   import BuyDialog from "../components/BuyDialog.svelte";
+  import CardNotice from "../components/CardNotice.svelte";
   import DebtPanel from "../components/DebtPanel.svelte";
   import EventLog from "../components/EventLog.svelte";
   import GameOver from "../components/GameOver.svelte";
@@ -36,6 +38,7 @@
     onroll={() => conn.sendAction({ type: "rollDice" })}
     onendturn={() => conn.sendAction({ type: "endTurn" })}
     onpayjail={() => conn.sendAction({ type: "payJailFee" })}
+    onusejailcard={() => conn.sendAction({ type: "useJailCard" })}
   />
   {#if finished}
     <GameOver
@@ -54,6 +57,17 @@
       ondecline={() => conn.sendAction({ type: "declineProperty" })}
     />
   {/if}
+  {#if board}
+    <AuctionPanel
+      {board}
+      {game}
+      me={view.you.playerId}
+      {playerName}
+      onbid={(amount) => conn.sendAction({ type: "bid", amount })}
+      onpass={() => conn.sendAction({ type: "passAuction" })}
+    />
+  {/if}
+  <CardNotice {game} {board} {playerName} />
   <DebtPanel
     {game}
     {playerName}

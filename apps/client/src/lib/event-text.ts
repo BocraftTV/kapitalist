@@ -1,6 +1,6 @@
 // German texts of the event log. Formatting only: every amount comes from the event.
 import type { BoardDefinition } from "@kapitalist/engine/board-data";
-import type { GameEventMessage } from "@kapitalist/shared";
+import type { CardEffectMessage, GameEventMessage } from "@kapitalist/shared";
 import { squareName } from "./game-text.js";
 import { formatMoney } from "./money.js";
 
@@ -25,6 +25,36 @@ function creditorsText(creditors: Creditors, name: (id: string) => string): stri
     return `${joinNames(creditors.map(who))} je ${formatMoney(first.amount)}`;
   }
   return joinNames(creditors.map((c) => `${who(c)} ${formatMoney(c.amount)}`));
+}
+
+/** One German line describing what a card does. Amounts come from the effect. */
+export function cardEffectText(effect: CardEffectMessage, board?: BoardDefinition): string {
+  switch (effect.type) {
+    case "moveTo": {
+      const index = board?.squares.findIndex((s) => s.id === effect.squareId) ?? -1;
+      return index >= 0 && board
+        ? `Zieh zu ${squareName(board, index)}.`
+        : "Zieh zu einem anderen Feld.";
+    }
+    case "moveBy":
+      return effect.steps >= 0
+        ? `Zieh ${effect.steps} ${effect.steps === 1 ? "Feld" : "Felder"} vor.`
+        : `Zieh ${-effect.steps} ${effect.steps === -1 ? "Feld" : "Felder"} zurück.`;
+    case "receive":
+      return `Du erhältst ${formatMoney(effect.amount)}.`;
+    case "pay":
+      return `Du zahlst ${formatMoney(effect.amount)}.`;
+    case "payPerBuilding":
+      return `Du zahlst ${formatMoney(effect.perHouse)} pro Haus und ${formatMoney(effect.perHotel)} pro Hotel.`;
+    case "goToJail":
+      return "Du gehst ins Gefängnis.";
+    case "jailFree":
+      return "Du erhältst eine Freikarte fürs Gefängnis.";
+    case "payEachPlayer":
+      return `Du zahlst jedem Mitspieler ${formatMoney(effect.amount)}.`;
+    case "collectFromEachPlayer":
+      return `Jeder Mitspieler zahlt dir ${formatMoney(effect.amount)}.`;
+  }
 }
 
 /** One log line for an event, or null when the event has no text. */
@@ -86,6 +116,36 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `${n(event.playerId)} schuldet ${creditorsText(event.creditors, n)}.`;
     case "debtPaid":
       return `${n(event.playerId)} hat die Schulden bei ${joinNames(event.creditors.map((c) => (c.playerId === null ? "der Bank" : n(c.playerId))))} bezahlt.`;
+    case "cardDrawn":
+      return `${n(event.playerId)} zieht eine Karte: ${cardEffectText(event.effect, ctx.board)}`;
+    case "deckShuffled":
+      return "Der Kartenstapel wird neu gemischt.";
+    case "cardReceived":
+      return `${n(event.playerId)} erhält ${formatMoney(event.amount)} von der Bank.`;
+    case "cardPaid":
+      return event.creditorId === null
+        ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} an die Bank.`
+        : `${n(event.playerId)} zahlt ${n(event.creditorId)} ${formatMoney(event.amount)}.`;
+    case "jailCardKept":
+      return `${n(event.playerId)} behält die Freikarte fürs Gefängnis.`;
+    case "jailCardUsed":
+      return `${n(event.playerId)} setzt die Freikarte ein und kommt frei.`;
+    case "auctionStarted":
+      return event.reason === "bankruptcy"
+        ? `${sq(event.square)} wird nach dem Bankrott versteigert.`
+        : `${sq(event.square)} wird versteigert.`;
+    case "bidPlaced":
+      return `${n(event.playerId)} bietet ${formatMoney(event.amount)}.`;
+    case "auctionPassed":
+      return event.auto
+        ? `${n(event.playerId)} scheidet aus der Versteigerung aus.`
+        : `${n(event.playerId)} passt.`;
+    case "auctionWon":
+      return `${n(event.playerId)} ersteigert ${sq(event.square)} für ${formatMoney(event.amount)}.`;
+    case "auctionEnded":
+      return event.reason === "noBids"
+        ? `Niemand bietet: ${sq(event.square)} bleibt frei.`
+        : `Die Versteigerung von ${sq(event.square)} wird abgebrochen.`;
     case "turnEnded":
       return `${n(event.playerId)} beendet den Zug.`;
     case "turnSkipped":

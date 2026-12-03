@@ -87,7 +87,9 @@ describe("doubles", () => {
     expect(o.state.positions.p1).toBe(5);
     expect(o.state.turnPhase).toBe("buy");
     expect(ok(act(o.state, "p1", { type: "buyProperty" })).state.turnPhase).toBe("roll");
-    expect(ok(act(o.state, "p1", { type: "declineProperty" })).state.turnPhase).toBe("roll");
+    const declined = ok(act(o.state, "p1", { type: "declineProperty" }));
+    expect(declined.state.turnPhase).toBe("auction");
+    expect(declined.state.resume).toEqual({ type: "phase", phase: "roll" });
   });
   it("a double onto the go-to-jail square jails without an extra roll", () => {
     const r = ok(roll(makeState({ positions: { p1: 10 } }), "p1", [1, 1]));
@@ -130,17 +132,22 @@ describe("buying", () => {
       { type: "propertyBought", playerId: "p1", square: 7, price: prop(7).price },
     ]);
   });
-  it("decline leaves the square free", () => {
+  it("decline starts an auction that begins after the active player", () => {
     const r = ok(act(offer(), "p1", { type: "declineProperty" }));
     expect(r.state.owners).toEqual({});
     expect(r.state.money.p1).toBe(1500);
-    expect(r.state.turnPhase).toBe("end");
-    expect(r.events).toEqual([{ type: "propertyDeclined", playerId: "p1", square: 7 }]);
+    expect(r.state.turnPhase).toBe("auction");
+    expect(r.state.auction).toMatchObject({ square: 7, highBid: 0, bidderId: "p2" });
+    expect(r.state.turn).toBe(offer().turn);
+    expect(r.events).toEqual([
+      { type: "propertyDeclined", playerId: "p1", square: 7 },
+      { type: "auctionStarted", square: 7, reason: "declined" },
+    ]);
   });
   it("rejects a buy without enough money but allows decline", () => {
     const s = makeState({ turnPhase: "buy", positions: { p1: 7 }, money: { p1: 10 } });
     expect(act(s, "p1", { type: "buyProperty" })).toEqual({ ok: false, code: "NOT_ENOUGH_MONEY" });
-    expect(ok(act(s, "p1", { type: "declineProperty" })).state.turnPhase).toBe("end");
+    expect(ok(act(s, "p1", { type: "declineProperty" })).state.turnPhase).toBe("auction");
   });
   it("offers even when the player cannot afford it", () => {
     const r = ok(roll(makeState({ money: { p1: 1 } }), "p1", [3, 4]));

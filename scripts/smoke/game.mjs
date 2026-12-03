@@ -54,6 +54,25 @@ export async function gameSection({ port, post }) {
     const g = clients[0].view.game;
     const version = clients[0].view.version;
     const me = g.activePlayerId;
+    if (g.turnPhase === "auction" || g.turnPhase === "debt") {
+      // Not the active player's move: whoever has an allowed flag acts (passes the auction, settles debt).
+      const actor = clients.find((c) => {
+        const x = c.view.game.allowed;
+        return x.passAuction || x.payDebt || x.declareBankruptcy;
+      });
+      if (!actor) throw new Error("game: nobody can act in phase " + g.turnPhase);
+      const x = actor.view.game.allowed;
+      const t = x.passAuction ? "passAuction" : x.payDebt ? "payDebt" : "declareBankruptcy";
+      const sq = g.auction ? board.squares[g.auction.square]?.id : undefined;
+      actor.send({ type: "action", action: { type: t } });
+      await Promise.all(clients.map((c) => c.until((v) => v.version > version, `action ${t}`)));
+      if (t === "passAuction" && sq !== undefined && clients[0].view.game.turnPhase !== "auction")
+        check(
+          clients[0].view.game.owners[sq] === undefined,
+          "everyone passed: the square stays free",
+        );
+      continue;
+    }
     const active = byId[me];
     const a = active.view.game.allowed; // allowed is per viewer: read it from the active player's view
     if (!probedNotYourTurn) {

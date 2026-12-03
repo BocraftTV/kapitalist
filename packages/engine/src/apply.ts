@@ -1,10 +1,11 @@
 import { getBoard } from "./board-data.js";
 import { omit } from "./economy.js";
 import { actorOf } from "./actor.js";
-import { passAuction, placeBid } from "./auction.js";
+import { passAuction, placeBid, startAuction } from "./auction.js";
 import { useJailCard } from "./cards.js";
 import { build, sellBuilding } from "./building.js";
 import { charge, debtTotal, declareBankruptcyAction, liquidationValue, payDebt } from "./debt.js";
+import { settle } from "./flow.js";
 import { appendLog } from "./log.js";
 import { mortgage, redeem } from "./mortgage.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
@@ -104,6 +105,7 @@ function applyActionInner(
               { type: "move", steps: total },
               events,
               (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
+              rng,
             ),
             events,
           };
@@ -113,7 +115,7 @@ function applyActionInner(
       } else {
         s = { ...s, doublesInTurn: isDouble ? state.doublesInTurn + 1 : 0 };
       }
-      return { ok: true, state: moveAndResolve(s, board, playerId, total, events), events };
+      return { ok: true, state: moveAndResolve(s, board, playerId, total, events, rng), events };
     }
     case "buyProperty": {
       if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
@@ -134,9 +136,20 @@ function applyActionInner(
     }
     case "declineProperty": {
       if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
+      const board = getBoard(state.boardId);
+      if (!board) return fail("UNKNOWN_BOARD");
       const square = state.positions[playerId] ?? 0;
       const events: GameEvent[] = [{ type: "propertyDeclined", playerId, square }];
-      return { ok: true, state: afterDecision(state), events };
+      // Declining starts an auction; the turn continues afterwards (`resume`).
+      const decided = afterDecision(state);
+      const started = startAuction(
+        { ...decided, resume: { type: "phase", phase: decided.turnPhase as "roll" | "end" } },
+        board,
+        square,
+        "declined",
+        events,
+      );
+      return { ok: true, state: settle(started, board, events, rng), events };
     }
     case "payJailFee": {
       if (state.turnPhase !== "roll" || state.jail[playerId] === undefined)
@@ -167,13 +180,13 @@ function applyActionInner(
     case "redeem":
       return redeem(state, playerId, action.squareId);
     case "payDebt":
-      return payDebt(state, playerId);
+      return payDebt(state, playerId, rng);
     case "declareBankruptcy":
-      return declareBankruptcyAction(state, playerId);
+      return declareBankruptcyAction(state, playerId, rng);
     case "bid":
-      return placeBid(state, playerId, action.amount);
+      return placeBid(state, playerId, action.amount, rng);
     case "passAuction":
-      return passAuction(state, playerId);
+      return passAuction(state, playerId, rng);
     case "useJailCard":
       return useJailCard(state, playerId);
     default:

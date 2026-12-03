@@ -2,6 +2,7 @@
   // Inline purchase offer panel. Enabled only by `game.allowed`; amounts come from view and board data.
   import type { BoardDefinition } from "@kapitalist/engine/board-data";
   import type { GameViewMessage } from "@kapitalist/shared";
+  import { declineHint } from "../lib/auction-text.js";
   import { offerText, squareName } from "../lib/game-text.js";
   import { formatMoney } from "../lib/money.js";
 
@@ -43,6 +44,7 @@
         <button class="secondary" onclick={ondecline}>Ablehnen</button>
       </div>
       {#if !game.allowed.buyProperty}<p class="hint">Nicht genug Geld</p>{/if}
+      <p class="hint">{declineHint()}</p>
     {:else}
       <p>{offerText(playerName, label, false)}</p>
     {/if}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { testbrett } from "@kapitalist/engine/board-data";
 import type { GameEventMessage } from "@kapitalist/shared";
-import { eventText } from "./event-text.js";
+import { cardEffectText, eventText } from "./event-text.js";
 
 const names: Record<string, string> = { a: "Anna", b: "Ben", c: "Cara" };
 const ctx = { name: (id: string) => names[id] ?? "?", board: testbrett };
@@ -99,5 +99,65 @@ describe("eventText", () => {
         { name: ctx.name },
       ),
     ).toBe("Anna kauft Feld 3 für 10 K$.");
+  });
+  it("texts cards and auctions", () => {
+    const base = { playerId: "a", deckId: "d", cardId: "c" };
+    expect(t({ type: "cardDrawn", ...base, effect: { type: "payEachPlayer", amount: 10 } })).toBe(
+      "Anna zieht eine Karte: Du zahlst jedem Mitspieler 10 K$.",
+    );
+    expect(
+      t({ type: "cardDrawn", ...base, effect: { type: "collectFromEachPlayer", amount: 10 } }),
+    ).toBe("Anna zieht eine Karte: Jeder Mitspieler zahlt dir 10 K$.");
+    expect(t({ type: "deckShuffled", deckId: "d" })).toBe("Der Kartenstapel wird neu gemischt.");
+    expect(t({ type: "cardReceived", playerId: "a", amount: 50 })).toBe(
+      "Anna erhält 50 K$ von der Bank.",
+    );
+    expect(t({ type: "cardPaid", playerId: "a", creditorId: null, amount: 50 })).toBe(
+      "Anna zahlt 50 K$ an die Bank.",
+    );
+    expect(t({ type: "cardPaid", playerId: "a", creditorId: "b", amount: 50 })).toBe(
+      "Anna zahlt Ben 50 K$.",
+    );
+    expect(t({ type: "jailCardKept", playerId: "a", cardId: "c" })).toBe(
+      "Anna behält die Freikarte fürs Gefängnis.",
+    );
+    expect(t({ type: "jailCardUsed", playerId: "a", cardId: "c" })).toBe(
+      "Anna setzt die Freikarte ein und kommt frei.",
+    );
+    expect(t({ type: "auctionStarted", square: 1, reason: "declined" })).toBe(
+      `${sq1} wird versteigert.`,
+    );
+    expect(t({ type: "auctionStarted", square: 1, reason: "bankruptcy" })).toBe(
+      `${sq1} wird nach dem Bankrott versteigert.`,
+    );
+    expect(t({ type: "bidPlaced", playerId: "b", amount: 30 })).toBe("Ben bietet 30 K$.");
+    expect(t({ type: "auctionPassed", playerId: "b", auto: false })).toBe("Ben passt.");
+    expect(t({ type: "auctionPassed", playerId: "b", auto: true })).toBe(
+      "Ben scheidet aus der Versteigerung aus.",
+    );
+    expect(t({ type: "auctionWon", playerId: "b", square: 1, amount: 30 })).toBe(
+      `Ben ersteigert ${sq1} für 30 K$.`,
+    );
+    expect(t({ type: "auctionEnded", square: 1, reason: "noBids" })).toBe(
+      `Niemand bietet: ${sq1} bleibt frei.`,
+    );
+    expect(t({ type: "auctionEnded", square: 1, reason: "cancelled" })).toBe(
+      `Die Versteigerung von ${sq1} wird abgebrochen.`,
+    );
+  });
+  it("texts every card effect", () => {
+    expect(cardEffectText({ type: "moveBy", steps: -3 })).toBe("Zieh 3 Felder zurück.");
+    expect(cardEffectText({ type: "moveBy", steps: 1 })).toBe("Zieh 1 Feld vor.");
+    expect(cardEffectText({ type: "moveTo", squareId: testbrett.squares[1]!.id }, testbrett)).toBe(
+      `Zieh zu ${sq1}.`,
+    );
+    expect(cardEffectText({ type: "moveTo", squareId: "x" })).toBe("Zieh zu einem anderen Feld.");
+    expect(cardEffectText({ type: "receive", amount: 5 })).toBe("Du erhältst 5 K$.");
+    expect(cardEffectText({ type: "pay", amount: 5 })).toBe("Du zahlst 5 K$.");
+    expect(cardEffectText({ type: "payPerBuilding", perHouse: 4, perHotel: 11 })).toBe(
+      "Du zahlst 4 K$ pro Haus und 11 K$ pro Hotel.",
+    );
+    expect(cardEffectText({ type: "goToJail" })).toBe("Du gehst ins Gefängnis.");
+    expect(cardEffectText({ type: "jailFree" })).toBe("Du erhältst eine Freikarte fürs Gefängnis.");
   });
 });

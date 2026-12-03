@@ -1,3 +1,4 @@
+import { cancelAuction, passPlayer } from "./auction.js";
 import { getBoard } from "./board-data.js";
 import { alivePlayers, omit } from "./economy.js";
 import { releaseJailCards } from "./cards.js";
@@ -20,7 +21,7 @@ export function applyHostAction(state: GameState, action: HostAction, rng: Rng):
   return result.ok ? { ...result, state: appendLog(result.state, result.events) } : result;
 }
 
-function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): ActionResult {
+function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): ActionResult {
   if (state.winnerIds.length > 0) return fail("GAME_OVER");
   switch (action.type) {
     case "skipTurn": {
@@ -30,7 +31,13 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
         const board = getBoard(state.boardId);
         if (!board) return fail("UNKNOWN_BOARD");
         const bankrupt = bankruptCurrentDebtor(state, board, events);
-        return { ok: true, state: settle(bankrupt, board, events), events };
+        return { ok: true, state: settle(bankrupt, board, events, rng), events };
+      }
+      if (state.turnPhase === "auction" && state.auction) {
+        const board = getBoard(state.boardId);
+        if (!board) return fail("UNKNOWN_BOARD");
+        const passed = passPlayer(state, board, state.auction.bidderId, false, events);
+        return { ok: true, state: settle(passed, board, events, rng), events };
       }
       if (state.turnPhase === "buy") {
         const square = state.positions[state.activePlayerId] ?? 0;
@@ -77,21 +84,48 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
       const alive = alivePlayers(removed);
       if (alive.length < 2) {
         events.push({ type: "gameEnded", winnerIds: alive });
-        return { ok: true, state: { ...removed, winnerIds: alive }, events };
+        return {
+          ok: true,
+          state: {
+            ...removed,
+            winnerIds: alive,
+            auction: null,
+            auctionQueue: [],
+            debts: [],
+            turnPhase: "end",
+          },
+          events,
+        };
       }
       const board = getBoard(state.boardId);
       if (!board) return fail("UNKNOWN_BOARD");
-      if (id === state.activePlayerId) {
-        const next = nextTurn({ ...removed, resume: null }, events);
-        const open = removed.debts.length > 0;
-        const resumed: GameState = open
-          ? { ...next, resume: { type: "phase", phase: "roll" } }
-          : next;
-        return { ok: true, state: open ? settle(resumed, board, events) : resumed, events };
+      let s = removed;
+      // R38: the high bidder leaving cancels the auction; any other bidder counts as passed.
+      const auction = s.auction;
+      if (auction) {
+        if (auction.highBidderId === id) {
+          s = cancelAuction(s, events);
+        } else if (!auction.passedIds.includes(id)) {
+          s = passPlayer(s, board, id, false, events);
+        }
       }
-      if (state.turnPhase === "debt")
-        return { ok: true, state: settle(removed, board, events), events };
-      return { ok: true, state: removed, events };
+      const open =
+        s.debts.length > 0 ||
+        s.auction !== null ||
+        s.auctionQueue.length > 0 ||
+        s.turnPhase === "auction" ||
+        s.turnPhase === "debt";
+      if (id === state.activePlayerId) {
+        const phase = s.turnPhase;
+        const next = nextTurn({ ...s, resume: null }, events);
+        // A running auction or debt goes on; the next player rolls afterwards.
+        const resumed: GameState = open
+          ? { ...next, turnPhase: phase, resume: { type: "phase", phase: "roll" } }
+          : next;
+        return { ok: true, state: open ? settle(resumed, board, events, rng) : resumed, events };
+      }
+      if (open) return { ok: true, state: settle(s, board, events, rng), events };
+      return { ok: true, state: s, events };
     }
     default:
       return fail("UNKNOWN_ACTION");

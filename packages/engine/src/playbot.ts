@@ -37,7 +37,29 @@ export interface PlayOptions {
 
 const ids = ["p1", "p2", "p3", "p4", "p5", "p6"];
 
-const BUILD_RESERVE = 300;
+const BUILD_RESERVE = 100;
+
+/** Whether `playerId` already owns another square of the group of `squareIndex`. */
+function ownsGroupPeer(state: GameState, playerId: string, squareIndex: number): boolean {
+  const board = getBoard(state.boardId)!;
+  const sq = board.squares[squareIndex];
+  if (!sq || sq.kind !== "property") return false;
+  return board.squares.some(
+    (o) => o.kind === "property" && o.groupId === sq.groupId && state.owners[o.id] === playerId,
+  );
+}
+
+/** Whether another player holds a square of the group of `squareIndex` (a monopoly is out of reach). */
+function groupBlocked(state: GameState, playerId: string, squareIndex: number): boolean {
+  const board = getBoard(state.boardId)!;
+  const sq = board.squares[squareIndex];
+  if (!sq || sq.kind !== "property") return false;
+  return board.squares.some((o) => {
+    const owner =
+      o.kind === "property" && o.groupId === sq.groupId ? state.owners[o.id] : undefined;
+    return owner !== undefined && owner !== playerId;
+  });
+}
 
 function pick(list: string[], bot: Rng): string {
   return list[bot.int(list.length)]!;
@@ -46,7 +68,22 @@ function pick(list: string[], bot: Rng): string {
 /** Picks a random legal action for the current actor (`actorOf`). */
 export function chooseAction(state: GameState, bot: Rng): Action {
   const actor = actorOf(state);
-  const a = viewFor(state, actor).allowed;
+  const view = viewFor(state, actor);
+  const a = view.allowed;
+  if (state.turnPhase === "auction") {
+    const auction = view.auction;
+    const wanted = auction !== null && ownsGroupPeer(state, actor, auction.square);
+    if (a.bid && auction && (wanted || bot.int(10) < 3)) {
+      const money = state.money[actor] ?? 0;
+      // Bid up to roughly half the cash, at least the minimum; keep bids on the step grid.
+      const limit = Math.max(auction.minBid, Math.floor(money / 2));
+      const span = Math.max(0, Math.min(limit, money) - auction.minBid);
+      const amount = auction.minBid + (span > 0 ? bot.int(span + 1) : 0);
+      return { type: "bid", amount: Math.min(amount, money) };
+    }
+    if (a.passAuction) return { type: "passAuction" };
+    throw new Error("no allowed action in auction");
+  }
   if (state.turnPhase === "debt") {
     if (a.payDebt) return { type: "payDebt" };
     if (a.sellBuilding.length > 0)
@@ -57,7 +94,7 @@ export function chooseAction(state: GameState, bot: Rng): Action {
   }
   if (a.rollDice || a.endTurn) {
     const money = state.money[actor] ?? 0;
-    if (a.build.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 4)
+    if (a.build.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 8)
       return { type: "build", squareId: pick(a.build, bot) };
     if (a.redeem.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 2)
       return { type: "redeem", squareId: pick(a.redeem, bot) };
@@ -66,13 +103,14 @@ export function chooseAction(state: GameState, bot: Rng): Action {
     if (a.sellBuilding.length > 0 && bot.int(20) === 0)
       return { type: "sellBuilding", squareId: pick(a.sellBuilding, bot) };
   }
+  if (a.useJailCard && bot.int(2) === 0) return { type: "useJailCard" };
   if (a.payJailFee && bot.int(2) === 0) return { type: "payJailFee" };
   if (a.rollDice) return { type: "rollDice" };
   if (a.declineProperty) {
-    const always = state.boardId === "lindenhafen";
-    return a.buyProperty && (always || bot.int(10) < 8)
-      ? { type: "buyProperty" }
-      : { type: "declineProperty" };
+    const offer = view.offerSquare;
+    const blocked = offer !== null && groupBlocked(state, actor, offer);
+    const wanted = state.boardId === "lindenhafen" ? !blocked || bot.int(10) < 3 : bot.int(10) < 8;
+    return a.buyProperty && wanted ? { type: "buyProperty" } : { type: "declineProperty" };
   }
   if (a.endTurn) return { type: "endTurn" };
   throw new Error("no allowed action");

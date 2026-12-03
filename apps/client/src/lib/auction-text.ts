@@ -1,0 +1,57 @@
+import type { GameViewMessage } from "@kapitalist/shared";
+import { formatMoney } from "./money.js";
+
+export type AuctionReason = "declined" | "bankruptcy";
+
+/** The reason of the running auction: the newest `auctionStarted` entry of the log (default: declined). */
+export function auctionReason(log: GameViewMessage["log"]): AuctionReason {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const event = log[i]?.event;
+    if (event?.type === "auctionStarted") return event.reason;
+  }
+  return "declined";
+}
+
+export function auctionTitle(squareName: string, reason: AuctionReason): string {
+  return reason === "bankruptcy" ? `Insolvenz-Auktion: ${squareName}` : `Auktion: ${squareName}`;
+}
+
+export function highBidText(highBid: number, bidderName: string | null): string {
+  if (highBid <= 0 || bidderName === null) return "Noch kein Gebot";
+  return `Höchstgebot: ${formatMoney(highBid)} von ${bidderName}`;
+}
+
+export function auctionTurnText(bidderName: string, mine: boolean): string {
+  return mine ? "Du bist mit Bieten dran" : `${bidderName} ist mit Bieten dran`;
+}
+
+export function queuedText(count: number): string {
+  if (count <= 0) return "";
+  return count === 1
+    ? "Noch 1 Grundstück in der Warteschlange"
+    : `Noch ${count} Grundstücke in der Warteschlange`;
+}
+
+export function minBidLabel(minBid: number): string {
+  return `Mindestgebot ${formatMoney(minBid)}`;
+}
+
+/** Parses the bid field: digits only, positive integer; otherwise null. */
+export function parseBid(input: string): number | null {
+  const trimmed = input.trim();
+  if (!/^\d{1,7}$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return value > 0 ? value : null;
+}
+
+export function bidHint(hasBidderRights: boolean): string {
+  return hasBidderRights ? "" : "Du bist nicht am Zug";
+}
+
+export function declineHint(): string {
+  return "Wer ablehnt, startet eine Auktion für alle.";
+}
+
+export function jailCardText(count: number): string {
+  return count === 1 ? "1 Freibrief" : `${count} Freibriefe`;
+}

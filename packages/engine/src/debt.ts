@@ -11,6 +11,7 @@ import type {
   GameState,
   PlayerId,
   Resume,
+  Rng,
 } from "./types.js";
 
 /** Sum of all shares of a debt. */
@@ -71,6 +72,7 @@ export function charge(
   resume: Resume,
   events: GameEvent[],
   paidEvent?: (debt: Debt) => GameEvent | null,
+  rng?: Rng,
 ): GameState {
   let s: GameState = state;
   const queued: Debt[] = [];
@@ -82,11 +84,11 @@ export function charge(
       if (event) events.push(event);
     } else queued.push(debt);
   }
-  return settle({ ...s, debts: [...s.debts, ...queued], resume }, board, events);
+  return settle({ ...s, debts: [...s.debts, ...queued], resume }, board, events, rng);
 }
 
 /** Pays the current debt in full to all its creditors. */
-export function payDebt(state: GameState, playerId: PlayerId): ActionResult {
+export function payDebt(state: GameState, playerId: PlayerId, rng?: Rng): ActionResult {
   const debt = state.debts[0];
   if (state.turnPhase !== "debt" || !debt) return { ok: false, code: "WRONG_PHASE" };
   if (debt.debtorId !== playerId) return { ok: false, code: "NOT_YOUR_TURN" };
@@ -98,11 +100,15 @@ export function payDebt(state: GameState, playerId: PlayerId): ActionResult {
     return { ok: false, code: "NOT_ENOUGH_MONEY" };
   const events: GameEvent[] = [{ type: "debtPaid", playerId, creditors }];
   const paid = pay({ ...state, debts: state.debts.slice(1) }, paying);
-  return { ok: true, state: settle(paid, board, events), events };
+  return { ok: true, state: settle(paid, board, events, rng), events };
 }
 
 /** The current debtor gives up and goes bankrupt to his creditors. */
-export function declareBankruptcyAction(state: GameState, playerId: PlayerId): ActionResult {
+export function declareBankruptcyAction(
+  state: GameState,
+  playerId: PlayerId,
+  rng?: Rng,
+): ActionResult {
   const debt = state.debts[0];
   if (state.turnPhase !== "debt" || !debt) return { ok: false, code: "WRONG_PHASE" };
   if (debt.debtorId !== playerId) return { ok: false, code: "NOT_YOUR_TURN" };
@@ -110,7 +116,7 @@ export function declareBankruptcyAction(state: GameState, playerId: PlayerId): A
   if (!board) return { ok: false, code: "UNKNOWN_BOARD" };
   const events: GameEvent[] = [];
   const bankrupt = bankruptCurrentDebtor(state, board, events);
-  return { ok: true, state: settle(bankrupt, board, events), events };
+  return { ok: true, state: settle(bankrupt, board, events, rng), events };
 }
 
 /** What the viewer may do about debts right now. */

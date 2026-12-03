@@ -1,9 +1,10 @@
+import { startNextAuction } from "./auction.js";
 import type { BoardDefinition } from "./board/types.js";
 import { liquidationValue, debtTotal, normalizeCreditors } from "./debt.js";
 import { transferBankruptcy } from "./economy.js";
 import { moveAndResolve } from "./movement.js";
 import { nextTurn } from "./turn.js";
-import type { GameEvent, GameState, PlayerId } from "./types.js";
+import type { GameEvent, GameState, PlayerId, Rng } from "./types.js";
 
 /**
  * The current debtor (`debts[0]`) goes bankrupt to the players among his creditors. His other
@@ -25,19 +26,28 @@ export function bankruptCurrentDebtor(
   const wasActive = debtorId === state.activePlayerId;
   let s = transferBankruptcy(state, board, debtorId, creditorIds, events);
   const debts = s.debts.filter((d) => d.debtorId !== debtorId);
-  if (s.winnerIds.length > 0) return { ...s, debts: [], resume: null };
+  if (s.winnerIds.length > 0)
+    return { ...s, debts: [], resume: null, auction: null, auctionQueue: [] };
   s = { ...s, debts };
   if (!wasActive) return s;
   s = nextTurn({ ...s, resume: null }, events);
-  return debts.length > 0 ? { ...s, resume: { type: "phase", phase: "roll" } } : s;
+  return debts.length > 0 || s.auctionQueue.length > 0
+    ? { ...s, resume: { type: "phase", phase: "roll" } }
+    : s;
 }
 
 /**
  * Moves a debt flow forward. With open debts, the current one either bankrupts its debtor at once
  * (cash plus liquidation value is too low, R16) or puts the game into phase `debt`. Without
- * debts the stored `resume` is applied once and cleared.
+ * debts the queued auctions run one after another (R39); a running auction is left alone. After
+ * them the stored `resume` is applied once and cleared.
  */
-export function settle(state: GameState, board: BoardDefinition, events: GameEvent[]): GameState {
+export function settle(
+  state: GameState,
+  board: BoardDefinition,
+  events: GameEvent[],
+  rng?: Rng,
+): GameState {
   let s = state;
   for (;;) {
     if (s.winnerIds.length > 0) return s;
@@ -62,10 +72,15 @@ export function settle(state: GameState, board: BoardDefinition, events: GameEve
         turnPhase: "debt",
       };
     }
+    if (s.auction !== null) return s;
+    if (s.auctionQueue.length > 0) {
+      s = startNextAuction(s, board, events);
+      continue;
+    }
     const resume = s.resume;
-    if (!resume) return s;
+    if (!resume) return s.turnPhase === "auction" ? { ...s, turnPhase: "end" } : s;
     s = { ...s, resume: null };
     if (resume.type === "phase") return { ...s, turnPhase: resume.phase };
-    return moveAndResolve(s, board, s.activePlayerId, resume.steps, events);
+    return moveAndResolve(s, board, s.activePlayerId, resume.steps, events, rng);
   }
 }

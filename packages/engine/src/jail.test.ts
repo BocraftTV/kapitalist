@@ -24,8 +24,8 @@ describe("payJailFee", () => {
     expect(r.events).toEqual([
       { type: "jailFeePaid", playerId: "p1", amount: JAIL_FEE, forced: false },
     ]);
-    const next = ok(roll(r.state, [3, 3]));
-    expect(next.state.positions.p1).toBe(10);
+    const next = ok(roll(r.state, [2, 2]));
+    expect(next.state.positions.p1).toBe(8);
     expect(next.state.turnPhase).toBe("roll");
     expect(next.state.doublesInTurn).toBe(1);
   });
@@ -115,7 +115,10 @@ describe("rolling in jail", () => {
       "jailRollFailed",
       "bankrupt",
       "turnStarted",
+      "auctionStarted",
     ]);
+    expect(r.state.turnPhase).toBe("auction");
+    expect(r.state.resume).toEqual({ type: "phase", phase: "roll" });
     expect(r.events[2]).toMatchObject({
       creditorIds: [],
       money: 0,

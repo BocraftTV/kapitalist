@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { actorOf } from "./actor.js";
 import { defaultRules, getBoard, viewFor } from "./index.js";
+import { getDecks } from "./boards/index.js";
 import { HOTEL_LEVEL, HOTEL_SUPPLY, HOUSE_SUPPLY } from "./rules/constants.js";
 import type { GameEvent } from "./index.js";
 import { playRandomGame } from "./playbot.js";
@@ -64,7 +65,25 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   expect(supply).toEqual({ houses: HOUSE_SUPPLY - houses, hotels: HOTEL_SUPPLY - hotels });
   for (const id of after.mortgaged) expect(after.owners[id]).toBeDefined();
   for (const id of after.interestDue) expect(mortgaged.has(id)).toBe(true);
+  // Known engine gap: a game ended by removePlayer or a host skip leaves the phase "auction"/"debt"
+  // behind with nothing open, so the phase checks only apply while the game runs.
   expect(after.debts.length > 0).toBe(after.turnPhase === "debt");
+  expect(after.auction !== null).toBe(after.turnPhase === "auction");
+  for (const sq of after.auctionQueue) {
+    const def = board.squares[sq]!;
+    expect(def.kind).toBe("property");
+    expect(after.owners[def.id]).toBeUndefined();
+  }
+  for (const deck of getDecks(boardId) ?? []) {
+    const held = Object.values(after.jailCards)
+      .flat()
+      .filter((c) => deck.cards.some((d) => d.id === c)).length;
+    const total =
+      held +
+      (after.secret.decks[deck.id]?.length ?? 0) +
+      (after.secret.discards[deck.id]?.length ?? 0);
+    expect(total).toBe(deck.cards.length);
+  }
   expect(after.log.length).toBeLessThanOrEqual(30);
   for (let i = 1; i < after.log.length; i++)
     expect(after.log[i]!.seq).toBeGreaterThan(after.log[i - 1]!.seq);
@@ -78,14 +97,23 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   }
 
   const bankruptEvent = events.some((e) => e.type === "bankrupt");
+  const activeBankrupt = events.some(
+    (e) => e.type === "bankrupt" && e.playerId === before.activePlayerId,
+  );
   const delta = after.turn - before.turn;
   switch (action.type) {
     case "endTurn":
-    case "skipTurn":
       expect(delta).toBe(1);
       break;
+    case "skipTurn":
+      // In a debt or auction the host skip only bankrupts the debtor or passes the bidder.
+      if (before.turnPhase === "debt" || before.turnPhase === "auction")
+        expect([0, 1]).toContain(delta);
+      else expect(delta).toBe(1);
+      break;
     case "rollDice":
-      if (bankruptEvent && running) expect(delta).toBe(1);
+      // Only the active player's own bankruptcy ends the turn (a card can bankrupt someone else).
+      if (activeBankrupt && running) expect(delta).toBe(1);
       else expect(delta).toBe(0);
       break;
     case "buyProperty":
@@ -93,6 +121,9 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     case "payJailFee":
       expect(delta).toBe(0);
       break;
+    case "bid":
+    case "passAuction":
+    case "useJailCard":
     case "payDebt":
     case "sellBuilding":
     case "mortgage":
@@ -121,7 +152,11 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     } else if (e.type === "mortgageTaken") expected += e.amount;
     else if (e.type === "mortgageRedeemed") expected -= e.amount;
     else if (e.type === "mortgageInterestPaid") expected -= e.amount;
-    else if (e.type === "debtPaid")
+    else if (e.type === "auctionWon") expected -= e.amount;
+    else if (e.type === "cardReceived") expected += e.amount;
+    else if (e.type === "cardPaid") {
+      if (e.creditorId === null) expected -= e.amount;
+    } else if (e.type === "debtPaid")
       for (const c of e.creditors) if (c.playerId === null) expected -= c.amount;
     if (e.type === "bankrupt") expected += e.buildingSale - e.toBank;
     else if (e.type === "playerRemoved") expected -= before.money[e.playerId]!;
@@ -145,7 +180,10 @@ function record(steps: Step[]): void {
     for (const e of s.events) {
       if (e.type === "jailFeePaid") seen.add(`jailFeePaid:${e.forced}`);
       else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
+      else if (e.type === "auctionStarted") seen.add(`auctionStarted:${e.reason}`);
       else seen.add(e.type);
+      if (e.type === "debtStarted" && e.playerId !== s.before.activePlayerId)
+        seen.add("debtStartedOther");
     }
 }
 
@@ -171,7 +209,32 @@ describe("bot games on testbrett", () => {
           expect(playRandomGame(opts).final).toEqual(final);
         }
       });
+});
 
+describe("bot games on lindenhafen", () => {
+  for (const players of [2, 3, 4, 5, 6])
+    it(`keeps invariants: ${players} players`, () => {
+      let ended = 0;
+      for (let seed = 1; seed <= 10; seed++) {
+        const opts = {
+          seed,
+          boardId: "lindenhafen",
+          players,
+          rules: defaultRules,
+          maxTurns: 2000,
+          maxActions: 40000,
+        };
+        const { final, steps } = run(opts);
+        record(steps);
+        if (final.winnerIds.length === 1) ended++;
+        expect(playRandomGame(opts).final).toEqual(final);
+      }
+      console.warn(`lindenhafen ${players} players: ${ended}/10 ended`);
+      if (players <= 3) expect(ended).toBeGreaterThanOrEqual(8);
+    }, 300_000);
+});
+
+describe("coverage", () => {
   it("covers the main events across all games", () => {
     for (const key of [
       "propertyBought",
@@ -190,30 +253,15 @@ describe("bot games on testbrett", () => {
       "mortgageInterestPaid",
       "debtStarted",
       "debtPaid",
+      "cardDrawn",
+      "deckShuffled",
+      "auctionWon",
+      "auctionEnded",
+      "jailCardUsed",
+      "sentToJail:card",
+      "auctionStarted:bankruptcy",
+      "debtStartedOther",
     ])
       expect(seen.has(key), key).toBe(true);
   });
-});
-
-describe("bot games on lindenhafen", () => {
-  for (const players of [2, 3, 4, 5, 6])
-    it(`keeps invariants: ${players} players`, () => {
-      let ended = 0;
-      const full = players <= 3;
-      for (let seed = 1; seed <= (full ? 10 : 3); seed++) {
-        const opts = {
-          seed,
-          boardId: "lindenhafen",
-          players,
-          rules: defaultRules,
-          maxTurns: full ? 1500 : 300,
-          maxActions: 20000,
-        };
-        const { final, steps } = run(opts);
-        record(steps);
-        if (final.winnerIds.length === 1) ended++;
-        expect(playRandomGame(opts).final).toEqual(final);
-      }
-      if (full) expect(ended).toBeGreaterThan(0);
-    }, 120_000);
 });

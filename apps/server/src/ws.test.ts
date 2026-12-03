@@ -196,6 +196,8 @@ describe("start and actions", () => {
   it("plays a roll and an end of turn; the version rises by one per action", async () => {
     const { host, a, b, va } = await startedGame();
     const { me, other } = actorOf(va, a, b, host);
+    const clientA = a;
+    const clientB = b;
 
     other.send({ type: "action", reqId: "x2", action: { type: "rollDice" } });
     await errorWith(other, "NOT_YOUR_TURN", "x2");
@@ -212,6 +214,14 @@ describe("start and actions", () => {
       const before = view.version;
       me.send({ type: "action", action: { type } });
       view = await me.nextView((v) => v.version === before + 1);
+      // A declined offer starts an auction: the bidder passes until it ends (nobody bids).
+      while (view.game!.turnPhase === "auction") {
+        if (++guard > 20) throw new Error("auction does not end");
+        const bidderClient = view.game!.auction!.bidderId === host.playerId ? clientA : clientB;
+        const pv = view.version;
+        bidderClient.send({ type: "action", action: { type: "passAuction" } });
+        view = await me.nextView((v) => v.version > pv);
+      }
       if (type === "rollDice") {
         const roll = view.game!.lastRoll!;
         expect(roll.total).toBe(roll.dice[0] + roll.dice[1]);
