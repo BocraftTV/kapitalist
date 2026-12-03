@@ -1,5 +1,6 @@
 import { getBoard } from "./board-data.js";
 import { alivePlayers, omit } from "./economy.js";
+import { releaseJailCards } from "./cards.js";
 import { bankruptCurrentDebtor, settle } from "./flow.js";
 import { appendLog } from "./log.js";
 import { nextTurn } from "./turn.js";
@@ -52,23 +53,27 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
         Object.fromEntries(
           Object.entries(record).filter(([squareId]) => owners[squareId] !== undefined),
         );
-      const removed: GameState = {
-        ...state,
-        money: { ...state.money, [id]: 0 },
-        owners,
-        buildings: strip(state.buildings),
-        mortgaged: state.mortgaged.filter((squareId) => owners[squareId] !== undefined),
-        interestDue: state.interestDue.filter((squareId) => owners[squareId] !== undefined),
-        // His debts disappear; where he is a creditor his share goes to the bank.
-        debts: state.debts
-          .filter((d) => d.debtorId !== id)
-          .map((d) => ({
-            ...d,
-            creditors: d.creditors.map((c) => (c.playerId === id ? { ...c, playerId: null } : c)),
-          })),
-        jail: omit(state.jail, id),
-        removedPlayerIds: [...state.removedPlayerIds, id],
-      };
+      const removed: GameState = releaseJailCards(
+        {
+          ...state,
+          money: { ...state.money, [id]: 0 },
+          owners,
+          buildings: strip(state.buildings),
+          mortgaged: state.mortgaged.filter((squareId) => owners[squareId] !== undefined),
+          interestDue: state.interestDue.filter((squareId) => owners[squareId] !== undefined),
+          // His debts disappear; where he is a creditor his share goes to the bank.
+          debts: state.debts
+            .filter((d) => d.debtorId !== id)
+            .map((d) => ({
+              ...d,
+              creditors: d.creditors.map((c) => (c.playerId === id ? { ...c, playerId: null } : c)),
+            })),
+          jail: omit(state.jail, id),
+          removedPlayerIds: [...state.removedPlayerIds, id],
+        },
+        id,
+        null,
+      );
       const alive = alivePlayers(removed);
       if (alive.length < 2) {
         events.push({ type: "gameEnded", winnerIds: alive });

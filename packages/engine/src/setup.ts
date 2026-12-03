@@ -57,6 +57,8 @@ export function createGame(input: CreateGameInput): SetupResult {
       deck.cards.map((c) => c.id),
       rng,
     );
+  const discards: Record<DeckId, string[]> = {};
+  for (const deck of decks) discards[deck.id] = [];
   const positions: Record<PlayerId, number> = {};
   const money: Record<PlayerId, number> = {};
   for (const id of playerOrder) {
@@ -86,9 +88,12 @@ export function createGame(input: CreateGameInput): SetupResult {
     interestDue: [],
     debts: [],
     resume: null,
+    auction: null,
+    auctionQueue: [],
+    jailCards: {},
     log: [],
     logSeq: 0,
-    secret: { decks: secretDecks },
+    secret: { decks: secretDecks, discards },
     stateVersion: STATE_VERSION,
   };
   const events: GameEvent[] = [

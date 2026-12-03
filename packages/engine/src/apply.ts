@@ -1,6 +1,8 @@
 import { getBoard } from "./board-data.js";
 import { omit } from "./economy.js";
 import { actorOf } from "./actor.js";
+import { passAuction, placeBid } from "./auction.js";
+import { useJailCard } from "./cards.js";
 import { build, sellBuilding } from "./building.js";
 import { charge, debtTotal, declareBankruptcyAction, liquidationValue, payDebt } from "./debt.js";
 import { appendLog } from "./log.js";
@@ -168,6 +170,12 @@ function applyActionInner(
       return payDebt(state, playerId);
     case "declareBankruptcy":
       return declareBankruptcyAction(state, playerId);
+    case "bid":
+      return placeBid(state, playerId, action.amount);
+    case "passAuction":
+      return passAuction(state, playerId);
+    case "useJailCard":
+      return useJailCard(state, playerId);
     default:
       return fail("UNKNOWN_ACTION");
   }

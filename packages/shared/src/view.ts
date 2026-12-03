@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { roomStatusSchema } from "./http.js";
 
-export const turnPhaseSchema = z.enum(["roll", "buy", "end", "debt"]);
+export const turnPhaseSchema = z.enum(["roll", "buy", "end", "debt", "auction"]);
 
 export const rollRecordSchema = z.object({
   seq: z.number().int().nonnegative(),
@@ -27,6 +27,20 @@ export const debtSchema = z.object({
   creditors: z.array(creditorSchema),
   reason: debtReasonSchema,
 });
+
+/** Mirrors `CardEffect` of the engine; `moveBy` steps may be negative. */
+export const cardEffectSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("moveTo"), squareId: z.string() }),
+  z.object({ type: z.literal("moveBy"), steps: z.number().int() }),
+  z.object({ type: z.literal("receive"), amount: moneySchema }),
+  z.object({ type: z.literal("pay"), amount: moneySchema }),
+  z.object({ type: z.literal("payPerBuilding"), perHouse: moneySchema, perHotel: moneySchema }),
+  z.object({ type: z.literal("goToJail") }),
+  z.object({ type: z.literal("jailFree") }),
+  z.object({ type: z.literal("payEachPlayer"), amount: moneySchema }),
+  z.object({ type: z.literal("collectFromEachPlayer"), amount: moneySchema }),
+]);
+export type CardEffectMessage = z.infer<typeof cardEffectSchema>;
 
 /** Mirrors `GameEvent` of the engine; `protocol.test.ts` checks the two stay equal. */
 export const gameEventSchema = z.discriminatedUnion("type", [
@@ -83,7 +97,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("sentToJail"),
     playerId: playerIdSchema,
-    reason: z.enum(["square", "doubles"]),
+    reason: z.enum(["square", "doubles", "card"]),
   }),
   z.object({
     type: z.literal("jailFeePaid"),
@@ -155,6 +169,49 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     playerId: playerIdSchema,
     creditors: z.array(creditorSchema),
   }),
+  z.object({
+    type: z.literal("cardDrawn"),
+    playerId: playerIdSchema,
+    deckId: z.string(),
+    cardId: z.string(),
+    effect: cardEffectSchema,
+  }),
+  z.object({ type: z.literal("deckShuffled"), deckId: z.string() }),
+  z.object({ type: z.literal("cardReceived"), playerId: playerIdSchema, amount: moneySchema }),
+  z.object({
+    type: z.literal("cardPaid"),
+    playerId: playerIdSchema,
+    creditorId: playerIdSchema.nullable(),
+    amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("jailCardKept"),
+    playerId: playerIdSchema,
+    cardId: z.string(),
+  }),
+  z.object({
+    type: z.literal("jailCardUsed"),
+    playerId: playerIdSchema,
+    cardId: z.string(),
+  }),
+  z.object({
+    type: z.literal("auctionStarted"),
+    square: squareIndexSchema,
+    reason: z.enum(["declined", "bankruptcy"]),
+  }),
+  z.object({ type: z.literal("bidPlaced"), playerId: playerIdSchema, amount: moneySchema }),
+  z.object({ type: z.literal("auctionPassed"), playerId: playerIdSchema, auto: z.boolean() }),
+  z.object({
+    type: z.literal("auctionWon"),
+    playerId: playerIdSchema,
+    square: squareIndexSchema,
+    amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("auctionEnded"),
+    square: squareIndexSchema,
+    reason: z.enum(["noBids", "cancelled"]),
+  }),
   z.object({ type: z.literal("turnEnded"), playerId: playerIdSchema, turn: z.number().int() }),
   z.object({ type: z.literal("turnSkipped"), playerId: playerIdSchema, turn: z.number().int() }),
   z.object({ type: z.literal("playerRemoved"), playerId: playerIdSchema }),
@@ -209,6 +266,21 @@ export const gameViewSchema = z.object({
   rents: z.record(z.string(), moneySchema),
   /** Mortgage, redeem and sale amounts per owned square ID. */
   terms: z.record(z.string(), termsSchema),
+  /** The running auction (phase "auction"), else null. `highBid` 0 = no bid yet. */
+  auction: z
+    .object({
+      square: squareIndexSchema,
+      highBid: moneySchema,
+      highBidderId: playerIdSchema.nullable(),
+      bidderId: playerIdSchema,
+      passedIds: z.array(playerIdSchema),
+      minBid: moneySchema,
+    })
+    .nullable(),
+  /** Squares still waiting for an auction (bankruptcy), in order. */
+  auctionQueue: z.array(squareIndexSchema),
+  /** Number of kept jail-free cards per player. */
+  jailCards: z.record(z.string(), z.number().int().nonnegative()),
   /** The last events, oldest first. */
   log: z.array(logEntrySchema),
   /** What the viewer may do right now; the client works out no rules. */
@@ -224,6 +296,9 @@ export const gameViewSchema = z.object({
     redeem: z.array(z.string()),
     payDebt: z.boolean(),
     declareBankruptcy: z.boolean(),
+    bid: z.boolean(),
+    passAuction: z.boolean(),
+    useJailCard: z.boolean(),
   }),
 });
 export type GameViewMessage = z.infer<typeof gameViewSchema>;

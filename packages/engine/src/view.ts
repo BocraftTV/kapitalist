@@ -1,6 +1,8 @@
 import { getBoard } from "./board-data.js";
 import { actorOf } from "./actor.js";
 import { buildingOptions, supplyLeft } from "./building.js";
+import { auctionOptions } from "./auction.js";
+import { jailCardOptions } from "./cards.js";
 import { debtOptions } from "./debt.js";
 import { alivePlayers } from "./economy.js";
 import { mortgageOptions } from "./mortgage.js";
@@ -25,6 +27,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
       if (state.owners[sq.id] !== undefined) rents[sq.id] = rentFor(board, state, index);
     });
   const debt = debtOptions(state, playerId);
+  const auction = auctionOptions(state, playerId);
   const offerSquare = phase === "buy" ? (state.positions[state.activePlayerId] ?? 0) : null;
   const offered = offerSquare === null ? undefined : board?.squares[offerSquare];
   const price = offered?.kind === "property" ? offered.price : Infinity;
@@ -59,6 +62,20 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
     offerSquare,
     jailFee: JAIL_FEE,
     deckCounts,
+    auction: state.auction
+      ? {
+          square: state.auction.square,
+          highBid: state.auction.highBid,
+          highBidderId: state.auction.highBidderId,
+          bidderId: state.auction.bidderId,
+          passedIds: [...state.auction.passedIds],
+          minBid: auction.minBid ?? 0,
+        }
+      : null,
+    auctionQueue: [...state.auctionQueue],
+    jailCards: Object.fromEntries(
+      Object.entries(state.jailCards).map(([id, cards]) => [id, cards.length]),
+    ),
     allowed: {
       rollDice: canAct && phase === "roll",
       endTurn: canAct && phase === "end",
@@ -72,6 +89,9 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
       ...buildingOptions(state, playerId),
       ...mortgageOptions(state, playerId),
       ...debt,
+      bid: auction.bid,
+      passAuction: auction.passAuction,
+      useJailCard: jailCardOptions(state, playerId),
     },
   };
 }

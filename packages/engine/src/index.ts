@@ -7,6 +7,7 @@ export type {
   Rng,
   RuleConfig,
   TurnPhase,
+  Auction,
   DebtReason,
   Creditor,
   Debt,
@@ -41,6 +42,8 @@ export {
   MORTGAGE_INTEREST_PERCENT,
   BUILDING_REFUND_PERCENT,
   EVENT_LOG_SIZE,
+  AUCTION_MIN_BID,
+  AUCTION_STEP,
 } from "./rules/constants.js";
 export { defaultRules } from "./rules/defaults.js";
 export { acceptStoredState } from "./state-check.js";

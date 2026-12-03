@@ -117,9 +117,32 @@ describe("lindenhafen", () => {
     expect(sq[31]!.id).toBe("fundbuero-2");
   });
 
-  it("has two empty decks", () => {
+  it("has two valid decks of 16 cards with one Freibrief each", () => {
     const decks = getDecks("lindenhafen")!;
     expect(decks.map((d) => d.id)).toEqual(["stadtanzeiger", "fundbuero"]);
-    expect(decks.every((d) => d.cards.length === 0)).toBe(true);
+    for (const d of decks) {
+      expect(d.cards).toHaveLength(16);
+      expect(d.cards.filter((c) => c.effect.type === "jailFree")).toHaveLength(1);
+    }
+    expect(validateDecks(lindenhafen, decks)).toEqual({ ok: true });
+  });
+
+  it("uses every card effect type", () => {
+    const types = new Set(
+      getDecks("lindenhafen")!.flatMap((d) => d.cards.map((c) => c.effect.type)),
+    );
+    expect([...types].sort()).toEqual(
+      [
+        "collectFromEachPlayer",
+        "goToJail",
+        "jailFree",
+        "moveBy",
+        "moveTo",
+        "pay",
+        "payEachPlayer",
+        "payPerBuilding",
+        "receive",
+      ].sort(),
+    );
   });
 });

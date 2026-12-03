@@ -15,6 +15,12 @@ export const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("redeem"), squareId: squareIdSchema }),
   z.strictObject({ type: z.literal("payDebt") }),
   z.strictObject({ type: z.literal("declareBankruptcy") }),
+  z.strictObject({
+    type: z.literal("bid"),
+    amount: z.number().int().min(1).max(1_000_000),
+  }),
+  z.strictObject({ type: z.literal("passAuction") }),
+  z.strictObject({ type: z.literal("useJailCard") }),
 ]);
 export type ActionMessage = z.infer<typeof actionSchema>;
 
@@ -107,6 +113,8 @@ export const wsErrorCodeSchema = z.enum([
   "HAS_BUILDINGS",
   "ALREADY_MORTGAGED",
   "NOT_MORTGAGED",
+  "BID_TOO_LOW",
+  "NO_JAIL_CARD",
 ]);
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
 

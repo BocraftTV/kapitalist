@@ -14,6 +14,24 @@ function keys(v: unknown, out: string[] = []): string[] {
   return out;
 }
 
+describe("viewFor auction fields", () => {
+  it("never exposes discards", () => {
+    const s = makeState();
+    s.secret.discards.testkarten = ["x"];
+    expect(keys(viewFor(s, "p1"))).not.toContain("discards");
+  });
+  it("copies the auction and counts jail cards", () => {
+    const s = makeState({
+      turnPhase: "auction",
+      auction: { square: 1, highBid: 0, highBidderId: null, bidderId: "p2", passedIds: [] },
+      jailCards: { p1: ["a"] },
+    });
+    const v = viewFor(s, "p1");
+    expect(v.auction).toMatchObject({ square: 1, bidderId: "p2" });
+    expect(v.jailCards).toEqual({ p1: 1 });
+  });
+});
+
 describe("viewFor", () => {
   it("has no secret and no stateVersion key", () => {
     const all = keys(viewFor(makeState(), "p1"));
@@ -46,6 +64,9 @@ describe("viewFor", () => {
       redeem: [],
       payDebt: false,
       declareBankruptcy: false,
+      bid: false,
+      passAuction: false,
+      useJailCard: false,
     };
     expect(viewFor(makeState(), "p1").allowed).toEqual({ ...none, rollDice: true });
     expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({
@@ -71,6 +92,9 @@ describe("viewFor", () => {
       redeem: [],
       payDebt: false,
       declareBankruptcy: false,
+      bid: false,
+      passAuction: false,
+      useJailCard: false,
     });
     const poor = viewFor(makeState({ ...spec, money: { p1: 10 } }), "p1");
     expect(poor.allowed.buyProperty).toBe(false);

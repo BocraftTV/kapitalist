@@ -22,3 +22,7 @@ export const MORTGAGE_INTEREST_PERCENT = 10;
 export const BUILDING_REFUND_PERCENT = 50;
 /** Number of events kept in the state log. */
 export const EVENT_LOG_SIZE = 30;
+/** Lowest bid in an auction, in K$. */
+export const AUCTION_MIN_BID = 10;
+/** Bids rise in multiples of this step, in K$. */
+export const AUCTION_STEP = 10;

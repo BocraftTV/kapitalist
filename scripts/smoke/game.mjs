@@ -129,6 +129,14 @@ export async function gameSection({ port, post }) {
     turnsEnded >= 6 && declined >= 1 && bought >= 1,
     `played ${turnsEnded} turns, ${declined} declined, ${bought} bought`,
   );
+  const log = clients[0].view.game.log;
+  check(
+    Array.isArray(log) &&
+      log.length > 0 &&
+      log.every((e, i) => i === 0 || e.seq > log[i - 1].seq) &&
+      log.some((e) => e.event.type === "diceRolled"),
+    "the view carries a log with increasing seq and dice events",
+  );
   const wire = clients.flatMap((c) => c.raw).join("\n");
   check(!wire.includes('"secret"'), 'no raw message contains "secret"');
   check(

@@ -45,4 +45,38 @@ describe("validateDecks", () => {
       );
     }
   });
+  it("rejects moves onto card squares or the goToJail square", () => {
+    expect(errorsOf(deck([{ id: "a", effect: { type: "moveTo", squareId: "feld-2" } }]))).toContain(
+      "forbidden square",
+    );
+    expect(
+      errorsOf(deck([{ id: "a", effect: { type: "moveTo", squareId: "feld-12" } }])),
+    ).toContain("forbidden square");
+  });
+  it("rejects moveBy from a card square onto a card square", () => {
+    for (const steps of [8, -8]) {
+      expect(errorsOf(deck([{ id: "a", effect: { type: "moveBy", steps } }]))).toContain(
+        "card square onto a card square",
+      );
+    }
+  });
+  it("rejects amounts that are not positive integers", () => {
+    const bad = [0, -5, 1.5];
+    for (const amount of bad) {
+      for (const type of ["receive", "pay", "payEachPlayer", "collectFromEachPlayer"] as const) {
+        expect(errorsOf(deck([{ id: "a", effect: { type, amount } }]))).toContain("invalid amount");
+      }
+    }
+    expect(
+      errorsOf(deck([{ id: "a", effect: { type: "payPerBuilding", perHouse: 0, perHotel: 10 } }])),
+    ).toContain("invalid amount");
+    expect(
+      errorsOf(deck([{ id: "a", effect: { type: "payPerBuilding", perHouse: 10, perHotel: -1 } }])),
+    ).toContain("invalid amount");
+  });
+  it("has one card per effect type and one Freibrief on the testbrett", () => {
+    const cards = getDecks("testbrett")![0]!.cards;
+    expect(new Set(cards.map((c) => c.effect.type)).size).toBe(9);
+    expect(cards.filter((c) => c.effect.type === "jailFree")).toHaveLength(1);
+  });
 });

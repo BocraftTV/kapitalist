@@ -50,4 +50,6 @@ export const wsErrorText: Record<WsErrorCode, string> = {
   HAS_BUILDINGS: "In der Farbgruppe stehen noch Gebäude.",
   ALREADY_MORTGAGED: "Dieses Grundstück ist schon beliehen.",
   NOT_MORTGAGED: "Dieses Grundstück ist nicht beliehen.",
+  BID_TOO_LOW: "Das Gebot ist zu niedrig.",
+  NO_JAIL_CARD: "Du hast keine Freikarte.",
 };

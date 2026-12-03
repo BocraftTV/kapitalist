@@ -67,6 +67,9 @@ function view(o: {
           debts: [],
           rents: {},
           terms: {},
+          auction: null,
+          auctionQueue: [],
+          jailCards: {},
           log: [],
           allowed: {
             rollDice: false,
@@ -80,6 +83,9 @@ function view(o: {
             redeem: [],
             payDebt: false,
             declareBankruptcy: false,
+            bid: false,
+            passAuction: false,
+            useJailCard: false,
           },
         };
   return {

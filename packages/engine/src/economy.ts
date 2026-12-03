@@ -1,4 +1,5 @@
 import type { BoardDefinition } from "./board/types.js";
+import { releaseJailCards } from "./cards.js";
 import { propertyTerms } from "./terms.js";
 import { nextTurn } from "./turn.js";
 import type { GameEvent, GameState, PlayerId } from "./types.js";
@@ -107,16 +108,20 @@ export function transferBankruptcy(
     toBank: heir !== null ? 0 : cash - passed,
   });
   events.push(...interestEvents);
-  const next: GameState = {
-    ...state,
-    money,
-    owners,
-    buildings,
-    mortgaged,
-    interestDue,
-    jail: omit(state.jail, debtorId),
-    bankruptPlayerIds: [...state.bankruptPlayerIds, debtorId],
-  };
+  const next: GameState = releaseJailCards(
+    {
+      ...state,
+      money,
+      owners,
+      buildings,
+      mortgaged,
+      interestDue,
+      jail: omit(state.jail, debtorId),
+      bankruptPlayerIds: [...state.bankruptPlayerIds, debtorId],
+    },
+    debtorId,
+    heir,
+  );
   const alive = alivePlayers(next);
   if (alive.length < 2) {
     events.push({ type: "gameEnded", winnerIds: alive });

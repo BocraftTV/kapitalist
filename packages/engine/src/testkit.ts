@@ -4,6 +4,8 @@ import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
 import { STATE_VERSION } from "./state-version.js";
 import type {
+  Auction,
+  CardId,
   Debt,
   GameState,
   LogEntry,
@@ -32,6 +34,9 @@ export interface StateSpec {
   interestDue?: string[];
   debts?: Debt[];
   resume?: Resume | null;
+  auction?: Auction | null;
+  auctionQueue?: SquareIndex[];
+  jailCards?: Record<PlayerId, CardId[]>;
   log?: LogEntry[];
 }
 
@@ -65,10 +70,14 @@ export function makeState(spec: StateSpec = {}): GameState {
     interestDue: [...(spec.interestDue ?? [])],
     debts: [...(spec.debts ?? [])],
     resume: spec.resume ?? null,
+    auction: spec.auction ?? null,
+    auctionQueue: [...(spec.auctionQueue ?? [])],
+    jailCards: { ...spec.jailCards },
     log: [...(spec.log ?? [])],
     logSeq: spec.log?.at(-1)?.seq ?? 0,
     secret: {
       decks: Object.fromEntries(testbrettDecks.map((d) => [d.id, d.cards.map((c) => c.id)])),
+      discards: Object.fromEntries(testbrettDecks.map((d) => [d.id, []])),
     },
     stateVersion: STATE_VERSION,
   };

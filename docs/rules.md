@@ -129,12 +129,51 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 
 ## 7. Karten [Phase 3]
 
-Das Datenmodell existiert (Stapel mit Karten, Karteneffekte `moveTo` und `moveBy`). Die Effekte werden noch nicht
-ausgeführt; die Stapel der Bretter sind leer.
+Ziel ein Kartenfeld (Feldart `card`), zieht der Spieler die oberste Karte des Stapels dieses Feldes und die Wirkung
+tritt sofort ein (Frage 25). Karten sind Daten: Stapel mit je einer Karten-ID und einer Wirkung. Die deutschen
+Kartentexte sind reine Anzeigedaten auf der Brettdatenseite (`<brett>.card-texts.ts`, abrufbar über
+`getCardText(brettId, kartenId)`); die Regelmodule kennen sie nicht. Das Ereignis `cardDrawn` trägt die Wirkung,
+der Client schreibt die Wirkungszeile selbst, Beträge stehen nur an einer Stelle.
 
-Datenprüfung (Format): Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind eindeutig. `moveTo`
-braucht ein vorhandenes Zielfeld; bei `moveBy` ist `steps` eine ganze Zahl ungleich 0 mit |steps| kleiner als
-die Feldanzahl.
+### 7.1 Wirkungen
+
+- `moveTo`: zieht immer vorwärts zum Zielfeld; bei Passieren oder Erreichen des Starts gibt es das Startgeld. Das
+  Zielfeld wird normal behandelt (Kauf, Miete, Gebühr).
+- `moveBy`: Felder vor (positiv) oder zurück (negativ). Rückwärts gibt es nie Startgeld. Das Zielfeld wird normal
+  behandelt.
+- `receive`: der Spieler bekommt den Betrag von der Bank.
+- `pay`: der Spieler zahlt den Betrag an die Bank. Reicht das Geld nicht, entsteht eine Schuld (Abschnitt 10.1).
+- `payPerBuilding`: je Haus `perHouse`, je Hotel `perHotel` an die Bank; ein Hotel zählt nur als Hotel (Standard-
+  Annahme). Ohne Gebäude kostet es nichts.
+- `goToJail`: der Spieler geht ins Gefängnis, ohne Startgeld (Ereignis `sentToJail`, Grund `card`).
+- `jailFree` (Freibrief): bleibt beim Spieler und fehlt im Stapel, solange er ihn hält. Es gibt höchstens einen
+  Freibrief je Stapel.
+- `payEachPlayer`: der Spieler zahlt jedem Mitspieler den Betrag; Gläubiger sind mehrere Spieler (Abschnitt 10.2).
+- `collectFromEachPlayer`: jeder Mitspieler zahlt dem Spieler den Betrag; jeder Zahler schuldet nur ihm.
+
+Es gibt keine Karten wie „nächster Bahnhof“.
+
+### 7.2 Stapel und Ziehen
+
+- Je Brett zwei Stapel zu 16 Karten (Lindenhafen: Stadtanzeiger und Fundbüro, Texte in eigenen Worten), in jedem
+  genau ein Freibrief. Das Testbrett hat einen Stapel mit je einer Karte pro Wirkung.
+- Gezogen wird die oberste Karte. Eine normale Karte kommt auf den Ablagestapel (im `secret`). Ist der
+  Nachziehstapel leer, wird der Ablagestapel mit dem injizierten Rng gemischt (Ereignis `deckShuffled`).
+- Ein gezogener Freibrief bleibt beim Spieler (Ereignis `jailCardKept`). Nach dem Einsatz kommt er unter den
+  Nachziehstapel (`jailCardUsed`). `deckCounts` im View ist die Größe des Nachziehstapels; wer welche Freibriefe
+  hält, ist öffentlich (Anzahl je Spieler).
+- Einen Freibrief setzt der Spieler vor dem Würfeln im Gefängnis ein (Phase `roll`, Aktion `useJailCard`, Standard-
+  Annahme): er ist frei und würfelt ganz normal. Ohne Freibrief liefert die Aktion `NO_JAIL_CARD`.
+- Verlässt ein Spieler das Spiel, gehen seine Freibriefe an den Gläubiger (Bankrott an einen Spieler) oder unter
+  den Nachziehstapel (Bank, mehrere Gläubiger, Entfernung durch den Host).
+
+### 7.3 Datenprüfung
+
+Stapel haben eindeutige IDs und nicht leere Namen, Karten-IDs sind eindeutig. `moveTo` braucht ein vorhandenes
+Zielfeld, das weder ein Kartenfeld noch das Feld „Festgenommen!“ (`goToJail`) ist. `moveBy` hat eine ganze Zahl
+ungleich 0 mit |steps| kleiner als die Feldanzahl, und von keinem Kartenfeld darf der Zug auf ein Kartenfeld
+führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verketten. Beträge (`receive`, `pay`,
+`payPerBuilding`, `payEachPlayer`, `collectFromEachPlayer`) sind positive ganze Zahlen.
 
 ## 8. Gebäude, Hypotheken, Auktionen [Phase 3]
 
@@ -178,8 +217,24 @@ die Feldanzahl.
 
 ### 8.3 Auktionen
 
-Die Auktion nach einer abgelehnten Kaufoption und die Versteigerung der Grundstücke eines bankrotten Spielers an
-die Bank folgen in Phase 3 (Wellen 3 und 4); die Regeln stehen dann in einem eigenen Kapitel.
+Auktionen laufen rundenbasiert, ohne Zeitgrenze (Fragen 22 bis 25).
+
+- **Start:** Lehnt der Spieler eine Kaufoption ab (`declineProperty`), wird das Feld versteigert. Ein Bankrott an
+  die Bank oder an mehrere Gläubiger legt alle Grundstücke des Bankrotten in die Auktionsschlange
+  (`auctionQueue`, Brettreihenfolge); sie werden nacheinander versteigert (Abschnitt 10.2). Verfällt ein Angebot
+  durch Überspringen des Hosts oder durch Entfernen, startet keine Auktion.
+- **Teilnehmer und Reihenfolge:** Alle verbleibenden Spieler, auch der Ablehnende und Spieler im Gefängnis. Es wird
+  in Sitzreihenfolge geboten, beginnend nach dem aktiven Spieler (Standard-Annahme).
+- **Gebote:** Mindestgebot 10 K$, Schritt 10 K$, höchstens das eigene Geld. Ein Passen (`passAuction`) ist endgültig.
+  Wer das nächste Mindestgebot nicht zahlen kann, passt automatisch (Standard-Annahme). Während einer Auktion
+  kann niemand verkaufen oder beleihen. Am Zug ist nur der aktuelle Bieter (Phase `auction`).
+- **Ende:** Bleibt einer mit dem Höchstgebot übrig, gewinnt er und zahlt an die Bank. Passen alle ohne Gebot, bleibt
+  das Feld frei. Ist der letzte Verbleibende noch ohne Gebot, ist er am Zug (Standard-Annahme).
+- **Host:** `skipTurn` lässt den aktuellen Bieter passen. Wird ein Spieler mit dem Höchstgebot entfernt, wird die
+  Auktion abgebrochen und das Feld bleibt frei; war ein anderer entfernter Spieler Bieter, gilt er als gepasst.
+- **Reihenfolge der Arbeit:** erst die Schuldenschlange, dann die Auktionsschlange, dann der Fortgang des Zuges des
+  aktiven Spielers (Standard-Annahme).
+- Ereignisse: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`.
 
 ## 9. Handel [Phase 4]
 
@@ -214,7 +269,7 @@ Noch nicht gebaut.
   (`interestDue`, Abschnitt 8.2). Das erzeugt nie eine neue Schuld. (5) Freibriefkarten gehen an den Gläubiger.
 - **An die Bank** (Frage 23): Das Geld geht an die Bank, Gebäude kehren in den Vorrat zurück, Hypotheken und
   `interestDue` werden gelöscht. Alle Grundstücke werden nacheinander in Brettreihenfolge versteigert; alle
-  verbleibenden Spieler nehmen teil (ab Welle 4, vorher werden sie einfach frei). Freibriefkarten kommen unter den
+  verbleibenden Spieler nehmen teil (Abschnitt 8.3). Freibriefkarten kommen unter den
   Nachziehstapel.
 - **Mehrere Gläubiger** (`payEachPlayer`): Das Geld wird gleichmäßig auf die Spieler-Gläubiger verteilt (abgerundet),
   der Rest geht an die Bank. Gebäude kehren ohne Auszahlung in den Vorrat zurück, die Grundstücke werden wie bei der
@@ -332,7 +387,7 @@ Entschieden zu Phase 3 (Antworten des Projektinhabers, Frage 18 bis 25):
 - **25 Mehrere Gläubiger und Karten:** Kartenwirkungen `moveTo`, `moveBy`, `receive`, `pay`, `payPerBuilding`,
   `goToJail`, `jailFree`, `payEachPlayer`, `collectFromEachPlayer`; bei mehreren Gläubigern wird das Geld gleich
   verteilt, der Rest geht an die Bank; zwei Stapel zu je 16 Karten mit je einem Freibrief; Auktionen rundenbasiert
-  mit Mindestgebot 10 K$ und Schritt 10 K$. Die Kapitel zu Karten und Auktionen folgen mit Welle 3.
+  mit Mindestgebot 10 K$ und Schritt 10 K$. Karten stehen in Abschnitt 7, Auktionen in 8.3.
 
 Als Standard-Annahmen (Umsetzungsentscheidungen, vom Projektinhaber änderbar) gelten: gleichmäßiges Bauen, Vorrat
 nur abgeleitet, Bau und Verkauf in den Phasen `roll` und `end`, Fortgang des Zuges nach den Schulden (10.1), kein

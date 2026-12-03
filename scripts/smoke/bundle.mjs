@@ -77,6 +77,9 @@ export function buildSection() {
     "liquidationValue",
     "HOUSE_SUPPLY",
     "MORTGAGE_INTEREST_PERCENT",
+    "startNextAuction",
+    "releaseJailCards",
+    "AUCTION_MIN_BID",
     // String literals survive minification, unlike the names above.
     "dice rng: sequence exhausted",
     // The board names its deck id, so the id alone is fine; the deck definition is not.

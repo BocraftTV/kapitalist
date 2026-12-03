@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { actorOf } from "./actor.js";
 import { applyAction, getBoard, START_BONUS } from "./index.js";
 import { createDiceRng } from "./test-rng.js";
 import type { Action, GameState } from "./index.js";
@@ -222,5 +223,17 @@ describe("applyAction misc", () => {
       createDiceRng([]),
     );
     expect(r).toEqual({ ok: false, code: "UNKNOWN_ACTION" });
+  });
+});
+
+describe("auction actor", () => {
+  it("only the bidder acts in phase auction", () => {
+    const s = makeState({
+      turnPhase: "auction",
+      auction: { square: 1, highBid: 0, highBidderId: null, bidderId: "p2", passedIds: [] },
+    });
+    expect(actorOf(s)).toBe("p2");
+    const r = applyAction(s, "p1", { type: "passAuction" }, createDiceRng([]));
+    expect(r).toEqual({ ok: false, code: "NOT_YOUR_TURN" });
   });
 });

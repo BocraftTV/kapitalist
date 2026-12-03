@@ -55,6 +55,9 @@ const game = {
   debts: [],
   rents: { kranufer: 16 },
   terms: { kranufer: { mortgage: 80, redeem: 88, sell: 25 } },
+  auction: null,
+  auctionQueue: [],
+  jailCards: {},
   log: [{ seq: 1, event: { type: "gameStarted", firstPlayerId: "p1" } }],
   allowed: {
     rollDice: false,
@@ -68,6 +71,9 @@ const game = {
     redeem: [],
     payDebt: false,
     declareBankruptcy: false,
+    bid: false,
+    passAuction: false,
+    useJailCard: false,
   },
 };
 
@@ -135,6 +141,53 @@ describe("protocol", () => {
     expect(gameViewSchema.parse(debt)).toEqual(debt);
   });
 
+  it("parses an auction view", () => {
+    const auction = {
+      ...game,
+      turnPhase: "auction",
+      auction: {
+        square: 7,
+        highBid: 0,
+        highBidderId: null,
+        bidderId: "p2",
+        passedIds: ["p1"],
+        minBid: 10,
+      },
+      auctionQueue: [9],
+      jailCards: { p1: 1 },
+      allowed: { ...game.allowed, bid: true, passAuction: true },
+    };
+    expect(gameViewSchema.parse(auction)).toEqual(auction);
+  });
+
+  it("parses card and auction events, including moveBy -3 and payEachPlayer", () => {
+    const events = [
+      {
+        type: "cardDrawn",
+        playerId: "p1",
+        deckId: "testkarten",
+        cardId: "c1",
+        effect: { type: "moveBy", steps: -3 },
+      },
+      {
+        type: "cardDrawn",
+        playerId: "p1",
+        deckId: "testkarten",
+        cardId: "c2",
+        effect: { type: "payEachPlayer", amount: 20 },
+      },
+      { type: "deckShuffled", deckId: "testkarten" },
+      { type: "cardPaid", playerId: "p1", creditorId: null, amount: 20 },
+      { type: "sentToJail", playerId: "p1", reason: "card" },
+      { type: "auctionStarted", square: 7, reason: "declined" },
+      { type: "auctionEnded", square: 7, reason: "noBids" },
+    ];
+    for (const event of events) {
+      const v = { ...game, log: [{ seq: 1, event }] };
+      expect(gameViewSchema.safeParse(v).success, JSON.stringify(event)).toBe(true);
+    }
+  });
+
   it("rejects building level 6 and negative amounts", () => {
     expect(gameViewSchema.safeParse({ ...game, buildings: { kranufer: 6 } }).success).toBe(false);
     const debt = (amount: number) => ({
@@ -176,6 +229,9 @@ describe("protocol", () => {
       { type: "action", action: { type: "redeem", squareId: "kranufer" } },
       { type: "action", action: { type: "payDebt" } },
       { type: "action", action: { type: "declareBankruptcy" } },
+      { type: "action", action: { type: "bid", amount: 40 } },
+      { type: "action", action: { type: "passAuction" } },
+      { type: "action", action: { type: "useJailCard" } },
       { type: "host", reqId: "h1", action: { type: "skipTurn", turn: 2 } },
       { type: "host", action: { type: "removePlayer", playerId: "p2" } },
       { type: "host", action: { type: "transferHost", playerId: "p2" } },
@@ -199,6 +255,12 @@ describe("protocol", () => {
       { type: "action", action: { type: "mortgage", squareId: 3 } },
       { type: "action", action: { type: "payDebt", squareId: "kranufer" } },
       { type: "action", action: { type: "declareBankruptcy", extra: 1 } },
+      { type: "action", action: { type: "bid" } },
+      { type: "action", action: { type: "bid", amount: 0 } },
+      { type: "action", action: { type: "bid", amount: 1.5 } },
+      { type: "action", action: { type: "bid", amount: 1_000_001 } },
+      { type: "action", action: { type: "passAuction", extra: 1 } },
+      { type: "action", action: { type: "useJailCard", extra: 1 } },
       { type: "host", action: { type: "skipTurn", turn: 0 } },
       { type: "host", action: { type: "removePlayer" } },
       { type: "start", extra: true },
@@ -222,6 +284,8 @@ describe("protocol", () => {
       "NOT_ENOUGH_MONEY",
       "UNKNOWN_SQUARE",
       "NOT_MORTGAGED",
+      "BID_TOO_LOW",
+      "NO_JAIL_CARD",
     ]) {
       expect(wsErrorCodeSchema.safeParse(code).success).toBe(true);
     }
