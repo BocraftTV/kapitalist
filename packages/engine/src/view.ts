@@ -9,6 +9,7 @@ import { alivePlayers } from "./economy.js";
 import { mortgageOptions } from "./mortgage.js";
 import { rentFor, utilityFactor } from "./rent.js";
 import { allPropertyTerms } from "./terms.js";
+import { tradeInterest, tradeOptions, tradeableSquares } from "./trade.js";
 import { FERRY_RENTS, JAIL_FEE, UTILITY_MULTIPLIERS } from "./rules/constants.js";
 import type { GameState, GameView, PlayerId } from "./types.js";
 
@@ -80,6 +81,17 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
         }
       : null,
     auctionQueue: [...state.auctionQueue],
+    trade: state.trade
+      ? {
+          id: state.trade.id,
+          fromId: state.trade.fromId,
+          toId: state.trade.toId,
+          offer: { ...state.trade.offer, squares: [...state.trade.offer.squares] },
+          request: { ...state.trade.request, squares: [...state.trade.request.squares] },
+          interest: board ? tradeInterest(state, board, state.trade) : { from: 0, to: 0 },
+        }
+      : null,
+    tradeable: board ? tradeableSquares(state, board) : [],
     jailCards: Object.fromEntries(
       Object.entries(state.jailCards).map(([id, cards]) => [id, cards.length]),
     ),
@@ -99,6 +111,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
       bid: auction.bid,
       passAuction: auction.passAuction,
       useJailCard: jailCardOptions(state, playerId),
+      ...tradeOptions(state, playerId),
     },
   };
 }

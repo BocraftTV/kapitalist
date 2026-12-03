@@ -72,6 +72,8 @@ function view(o: {
           terms: {},
           auction: null,
           auctionQueue: [],
+          trade: null,
+          tradeable: [],
           jailCards: {},
           log: [],
           allowed: {
@@ -89,6 +91,10 @@ function view(o: {
             bid: false,
             passAuction: false,
             useJailCard: false,
+            proposeTrade: [],
+            acceptTrade: false,
+            declineTrade: false,
+            withdrawTrade: false,
           },
         };
   return {

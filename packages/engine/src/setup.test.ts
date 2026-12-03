@@ -26,6 +26,8 @@ describe("createGame cards and auctions", () => {
     expect(r.state.auction).toBeNull();
     expect(r.state.auctionQueue).toEqual([]);
     expect(r.state.jailCards).toEqual({});
+    expect(r.state.trade).toBeNull();
+    expect(r.state.tradeSeq).toBe(0);
     expect(Object.values(r.state.secret.discards).every((d) => d.length === 0)).toBe(true);
   });
 });
@@ -86,7 +88,7 @@ describe("createGame", () => {
       resume: null,
       stateVersion: STATE_VERSION,
     });
-    expect(s.stateVersion).toBe(4);
+    expect(s.stateVersion).toBe(5);
     expect(s.log.map((e) => e.event.type)).toEqual(["gameStarted", "turnStarted"]);
     expect(s.logSeq).toBe(2);
     expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);

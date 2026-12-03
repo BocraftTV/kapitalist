@@ -3,6 +3,12 @@ import { lobbySettingsSchema, roomViewSchema } from "./view.js";
 
 const squareIdSchema = z.string().min(1).max(64);
 
+const tradeSideInputSchema = z.strictObject({
+  money: z.number().int().min(0).max(1_000_000),
+  squares: z.array(squareIdSchema).max(40),
+  jailCards: z.number().int().min(0).max(16),
+});
+
 export const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("rollDice") }),
   z.strictObject({ type: z.literal("endTurn") }),
@@ -21,6 +27,15 @@ export const actionSchema = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("passAuction") }),
   z.strictObject({ type: z.literal("useJailCard") }),
+  z.strictObject({
+    type: z.literal("proposeTrade"),
+    partnerId: z.string().min(1).max(64),
+    offer: tradeSideInputSchema,
+    request: tradeSideInputSchema,
+  }),
+  z.strictObject({ type: z.literal("acceptTrade"), tradeId: z.number().int().min(1) }),
+  z.strictObject({ type: z.literal("declineTrade"), tradeId: z.number().int().min(1) }),
+  z.strictObject({ type: z.literal("withdrawTrade") }),
 ]);
 export type ActionMessage = z.infer<typeof actionSchema>;
 
@@ -115,6 +130,11 @@ export const wsErrorCodeSchema = z.enum([
   "NOT_MORTGAGED",
   "BID_TOO_LOW",
   "NO_JAIL_CARD",
+  "TRADE_PENDING",
+  "INVALID_PARTNER",
+  "INVALID_TRADE",
+  "EMPTY_TRADE",
+  "STALE_TRADE",
 ]);
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
 

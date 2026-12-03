@@ -52,4 +52,9 @@ export const wsErrorText: Record<WsErrorCode, string> = {
   NOT_MORTGAGED: "Dieses Grundstück ist nicht beliehen.",
   BID_TOO_LOW: "Das Gebot ist zu niedrig.",
   NO_JAIL_CARD: "Du hast keine Freikarte.",
+  TRADE_PENDING: "Erst das offene Handelsangebot abschließen.",
+  INVALID_PARTNER: "Mit diesem Spieler kannst du nicht handeln.",
+  INVALID_TRADE: "Dieses Angebot ist ungültig.",
+  EMPTY_TRADE: "Ein Angebot braucht mindestens einen Posten.",
+  STALE_TRADE: "Das Angebot gilt nicht mehr.",
 };

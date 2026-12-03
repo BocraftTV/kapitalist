@@ -11,6 +11,7 @@ import type {
   LogEntry,
   PlayerId,
   Resume,
+  Trade,
   SquareIndex,
   TurnPhase,
 } from "./types.js";
@@ -37,6 +38,8 @@ export interface StateSpec {
   resume?: Resume | null;
   auction?: Auction | null;
   auctionQueue?: SquareIndex[];
+  trade?: Trade | null;
+  tradeSeq?: number;
   jailCards?: Record<PlayerId, CardId[]>;
   log?: LogEntry[];
 }
@@ -75,6 +78,8 @@ export function makeState(spec: StateSpec = {}): GameState {
     resume: spec.resume ?? null,
     auction: spec.auction ?? null,
     auctionQueue: [...(spec.auctionQueue ?? [])],
+    trade: spec.trade ?? null,
+    tradeSeq: spec.tradeSeq ?? spec.trade?.id ?? 0,
     jailCards: { ...spec.jailCards },
     log: [...(spec.log ?? [])],
     logSeq: spec.log?.at(-1)?.seq ?? 0,

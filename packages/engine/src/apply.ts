@@ -11,6 +11,7 @@ import { appendLog } from "./log.js";
 import { mortgage, redeem } from "./mortgage.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
 import { JAIL_FEE, MAX_DOUBLES, MAX_JAIL_ATTEMPTS } from "./rules/constants.js";
+import { acceptTrade, declineTrade, proposeTrade, withdrawTrade } from "./trade.js";
 import { nextTurn } from "./turn.js";
 import type { Action, ActionResult, GameEvent, GameState, PlayerId, Rng } from "./types.js";
 
@@ -46,6 +47,19 @@ function applyActionInner(
   rng: Rng,
 ): ActionResult {
   if (state.winnerIds.length > 0) return fail("GAME_OVER");
+  const trade = state.trade;
+  if (trade !== null) {
+    if (playerId === trade.fromId)
+      return action.type === "withdrawTrade"
+        ? withdrawTrade(state, playerId)
+        : fail("TRADE_PENDING");
+    if (playerId === trade.toId) {
+      if (action.type === "acceptTrade") return acceptTrade(state, playerId, action.tradeId);
+      if (action.type === "declineTrade") return declineTrade(state, playerId, action.tradeId);
+      return fail("TRADE_PENDING");
+    }
+    return fail("NOT_YOUR_TURN");
+  }
   if (playerId !== actorOf(state)) return fail("NOT_YOUR_TURN");
   switch (action.type) {
     case "rollDice": {
@@ -190,6 +204,12 @@ function applyActionInner(
       return passAuction(state, playerId, rng);
     case "useJailCard":
       return useJailCard(state, playerId);
+    case "proposeTrade":
+      return proposeTrade(state, playerId, action.partnerId, action.offer, action.request);
+    case "acceptTrade":
+    case "declineTrade":
+    case "withdrawTrade":
+      return fail("WRONG_PHASE");
     default:
       return fail("UNKNOWN_ACTION");
   }

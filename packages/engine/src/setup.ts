@@ -90,6 +90,8 @@ export function createGame(input: CreateGameInput): SetupResult {
     resume: null,
     auction: null,
     auctionQueue: [],
+    trade: null,
+    tradeSeq: 0,
     jailCards: {},
     log: [],
     logSeq: 0,

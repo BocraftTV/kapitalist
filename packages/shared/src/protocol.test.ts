@@ -60,6 +60,8 @@ const game = {
   terms: { kranufer: { mortgage: 80, redeem: 88, sell: 25 } },
   auction: null,
   auctionQueue: [],
+  trade: null,
+  tradeable: [],
   jailCards: {},
   log: [{ seq: 1, event: { type: "gameStarted", firstPlayerId: "p1" } }],
   allowed: {
@@ -77,6 +79,10 @@ const game = {
     bid: false,
     passAuction: false,
     useJailCard: false,
+    proposeTrade: [],
+    acceptTrade: false,
+    declineTrade: false,
+    withdrawTrade: false,
   },
 };
 
@@ -161,6 +167,55 @@ describe("protocol", () => {
       allowed: { ...game.allowed, bid: true, passAuction: true },
     };
     expect(gameViewSchema.parse(auction)).toEqual(auction);
+  });
+
+  it("parses a trade-phase view and the trade events", () => {
+    const side = { money: 50, squares: ["kranufer"], jailCards: 0 };
+    const empty = { money: 0, squares: [], jailCards: 1 };
+    const trade = {
+      ...game,
+      turnPhase: "trade",
+      trade: {
+        id: 1,
+        fromId: "p1",
+        toId: "p2",
+        offer: side,
+        request: empty,
+        interest: { from: 0, to: 9 },
+      },
+      tradeable: ["kranufer"],
+      allowed: { ...game.allowed, endTurn: false, acceptTrade: true, declineTrade: true },
+    };
+    expect(gameViewSchema.parse(trade)).toEqual(trade);
+    const events = [
+      {
+        type: "tradeProposed",
+        tradeId: 1,
+        playerId: "p1",
+        partnerId: "p2",
+        offer: side,
+        request: empty,
+      },
+      {
+        type: "tradeAccepted",
+        tradeId: 1,
+        playerId: "p2",
+        partnerId: "p1",
+        offer: side,
+        request: empty,
+      },
+      { type: "tradeDeclined", tradeId: 1, playerId: "p2", partnerId: "p1" },
+      { type: "tradeWithdrawn", tradeId: 1, playerId: "p1", partnerId: "p2" },
+      { type: "tradeLapsed", tradeId: 1, playerId: "p1", partnerId: "p2", reason: "skipped" },
+    ];
+    for (const event of events) {
+      const v = { ...game, log: [{ seq: 1, event }] };
+      expect(gameViewSchema.safeParse(v).success, JSON.stringify(event)).toBe(true);
+    }
+    const bad = { ...events[4], reason: "other" };
+    expect(gameViewSchema.safeParse({ ...game, log: [{ seq: 1, event: bad }] }).success).toBe(
+      false,
+    );
   });
 
   it("parses card and auction events, including moveBy -3 and payEachPlayer", () => {
@@ -282,6 +337,7 @@ describe("protocol", () => {
   });
 
   it("accepts valid client messages", () => {
+    const tside = { money: 100, squares: ["kranufer"], jailCards: 1 };
     const ok = [
       { type: "hello", roomId: "K7M2XQ", token: "t" },
       { type: "start" },
@@ -299,6 +355,13 @@ describe("protocol", () => {
       { type: "action", action: { type: "bid", amount: 40 } },
       { type: "action", action: { type: "passAuction" } },
       { type: "action", action: { type: "useJailCard" } },
+      {
+        type: "action",
+        action: { type: "proposeTrade", partnerId: "p2", offer: tside, request: tside },
+      },
+      { type: "action", action: { type: "acceptTrade", tradeId: 1 } },
+      { type: "action", action: { type: "declineTrade", tradeId: 1 } },
+      { type: "action", action: { type: "withdrawTrade" } },
       { type: "host", reqId: "h1", action: { type: "skipTurn", turn: 2 } },
       { type: "host", action: { type: "removePlayer", playerId: "p2" } },
       { type: "host", action: { type: "transferHost", playerId: "p2" } },
@@ -309,6 +372,11 @@ describe("protocol", () => {
   });
 
   it("rejects invalid client messages", () => {
+    const tside = { money: 100, squares: ["kranufer"], jailCards: 0 };
+    const propose = (extra: object) => ({
+      type: "action",
+      action: { type: "proposeTrade", partnerId: "p2", offer: tside, request: tside, ...extra },
+    });
     const bad = [
       { type: "hello", roomId: "K7M2XQ" },
       { type: "action", action: { type: "attack" } },
@@ -328,6 +396,17 @@ describe("protocol", () => {
       { type: "action", action: { type: "bid", amount: 1_000_001 } },
       { type: "action", action: { type: "passAuction", extra: 1 } },
       { type: "action", action: { type: "useJailCard", extra: 1 } },
+      propose({ extra: 1 }),
+      propose({ partnerId: undefined }),
+      propose({ offer: { ...tside, money: -1 } }),
+      propose({ offer: { ...tside, money: 1.5 } }),
+      propose({ request: { ...tside, money: 1_000_001 } }),
+      propose({ request: { ...tside, jailCards: -1 } }),
+      propose({ offer: { ...tside, extra: 1 } }),
+      { type: "action", action: { type: "acceptTrade", tradeId: 0 } },
+      { type: "action", action: { type: "declineTrade", tradeId: 1.5 } },
+      { type: "action", action: { type: "acceptTrade" } },
+      { type: "action", action: { type: "withdrawTrade", extra: 1 } },
       { type: "host", action: { type: "skipTurn", turn: 0 } },
       { type: "host", action: { type: "removePlayer" } },
       { type: "start", extra: true },
@@ -353,6 +432,11 @@ describe("protocol", () => {
       "NOT_MORTGAGED",
       "BID_TOO_LOW",
       "NO_JAIL_CARD",
+      "TRADE_PENDING",
+      "INVALID_PARTNER",
+      "INVALID_TRADE",
+      "EMPTY_TRADE",
+      "STALE_TRADE",
     ]) {
       expect(wsErrorCodeSchema.safeParse(code).success).toBe(true);
     }

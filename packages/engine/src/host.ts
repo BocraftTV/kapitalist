@@ -4,6 +4,7 @@ import { alivePlayers, omit } from "./economy.js";
 import { releaseJailCards } from "./cards.js";
 import { bankruptCurrentDebtor, settle } from "./flow.js";
 import { appendLog } from "./log.js";
+import { lapseTrade } from "./trade.js";
 import { nextTurn } from "./turn.js";
 import type { ActionResult, GameEvent, GameState, HostAction, Rng } from "./types.js";
 
@@ -27,6 +28,9 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
     case "skipTurn": {
       if (action.turn !== state.turn) return fail("STALE_TURN");
       const events: GameEvent[] = [];
+      // An open offer only ends; the turn stays as it is.
+      if (state.trade !== null)
+        return { ok: true, state: lapseTrade(state, "skipped", events), events };
       if (state.turnPhase === "debt" && state.debts.length > 0) {
         const board = getBoard(state.boardId);
         if (!board) return fail("UNKNOWN_BOARD");
@@ -48,13 +52,20 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
     }
     case "removePlayer": {
       const id = action.playerId;
+      const pending = state.trade;
       if (!state.playerOrder.includes(id)) return fail("UNKNOWN_PLAYER");
       if (state.removedPlayerIds.includes(id) || state.bankruptPlayerIds.includes(id))
         return fail("PLAYER_REMOVED");
-      const events: GameEvent[] = [{ type: "playerRemoved", playerId: id }];
+      const events: GameEvent[] = [];
+      // An offer that involves him lapses first; any other offer stays open.
+      const base =
+        pending !== null && (pending.fromId === id || pending.toId === id)
+          ? lapseTrade(state, "removed", events)
+          : state;
+      events.push({ type: "playerRemoved", playerId: id });
       // The money goes to the bank and the properties become free.
       const owners: Record<string, string> = {};
-      for (const [squareId, owner] of Object.entries(state.owners))
+      for (const [squareId, owner] of Object.entries(base.owners))
         if (owner !== id) owners[squareId] = owner;
       const strip = (record: Record<string, number>) =>
         Object.fromEntries(
@@ -62,21 +73,21 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
         );
       const removed: GameState = releaseJailCards(
         {
-          ...state,
-          money: { ...state.money, [id]: 0 },
+          ...base,
+          money: { ...base.money, [id]: 0 },
           owners,
-          buildings: strip(state.buildings),
-          mortgaged: state.mortgaged.filter((squareId) => owners[squareId] !== undefined),
-          interestDue: state.interestDue.filter((squareId) => owners[squareId] !== undefined),
+          buildings: strip(base.buildings),
+          mortgaged: base.mortgaged.filter((squareId) => owners[squareId] !== undefined),
+          interestDue: base.interestDue.filter((squareId) => owners[squareId] !== undefined),
           // His debts disappear; where he is a creditor his share goes to the bank.
-          debts: state.debts
+          debts: base.debts
             .filter((d) => d.debtorId !== id)
             .map((d) => ({
               ...d,
               creditors: d.creditors.map((c) => (c.playerId === id ? { ...c, playerId: null } : c)),
             })),
-          jail: omit(state.jail, id),
-          removedPlayerIds: [...state.removedPlayerIds, id],
+          jail: omit(base.jail, id),
+          removedPlayerIds: [...base.removedPlayerIds, id],
         },
         id,
         null,
@@ -89,6 +100,7 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
           state: {
             ...removed,
             winnerIds: alive,
+            trade: null,
             auction: null,
             auctionQueue: [],
             debts: [],
@@ -98,7 +110,7 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
           events,
         };
       }
-      const board = getBoard(state.boardId);
+      const board = getBoard(base.boardId);
       if (!board) return fail("UNKNOWN_BOARD");
       let s = removed;
       // R38: the high bidder leaving cancels the auction; any other bidder counts as passed.
@@ -116,16 +128,23 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
         s.auctionQueue.length > 0 ||
         s.turnPhase === "auction" ||
         s.turnPhase === "debt";
-      if (id === state.activePlayerId) {
+      const tradeOpen = s.trade !== null;
+      if (id === base.activePlayerId) {
         const phase = s.turnPhase;
         const next = nextTurn({ ...s, resume: null }, events);
         // A running auction or debt goes on; the next player rolls afterwards.
-        const resumed: GameState = open
-          ? { ...next, turnPhase: phase, resume: { type: "phase", phase: "roll" } }
-          : next;
-        return { ok: true, state: open ? settle(resumed, board, events, rng) : resumed, events };
+        const resumed: GameState =
+          open || tradeOpen
+            ? { ...next, turnPhase: phase, resume: { type: "phase", phase: "roll" } }
+            : next;
+        // An open offer keeps the phase; settling waits until it closes.
+        return {
+          ok: true,
+          state: open && !tradeOpen ? settle(resumed, board, events, rng) : resumed,
+          events,
+        };
       }
-      if (open) return { ok: true, state: settle(s, board, events, rng), events };
+      if (open && !tradeOpen) return { ok: true, state: settle(s, board, events, rng), events };
       return { ok: true, state: s, events };
     }
     default:

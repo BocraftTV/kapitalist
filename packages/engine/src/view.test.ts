@@ -32,6 +32,67 @@ describe("viewFor auction fields", () => {
   });
 });
 
+describe("viewFor trade fields", () => {
+  const side = (money: number, squares: string[] = []) => ({ money, squares, jailCards: 0 });
+  const open = (extra = {}) =>
+    makeState({
+      turnPhase: "trade",
+      owners: { "feld-1": "p1", "feld-3": "p2", "feld-5": "p2" },
+      mortgaged: ["feld-3"],
+      trade: {
+        id: 1,
+        fromId: "p1",
+        toId: "p2",
+        offer: side(50, ["feld-1"]),
+        request: side(0, ["feld-3"]),
+        resumePhase: "roll",
+      },
+      ...extra,
+    });
+  it("shows the offer with interest to every viewer and lists tradeable squares", () => {
+    for (const id of ["p1", "p2", "p3"]) {
+      const v = viewFor(open(), id);
+      expect(v.trade).toMatchObject({
+        id: 1,
+        fromId: "p1",
+        toId: "p2",
+        interest: { from: 5, to: 0 },
+      });
+      expect(v.tradeable).toEqual(["feld-1", "feld-3", "feld-5"]);
+    }
+    expect(viewFor(makeState(), "p1").trade).toBeNull();
+    expect(JSON.stringify(viewFor(open(), "p3"))).not.toContain("resumePhase");
+  });
+  it("hides squares of groups with buildings from tradeable", () => {
+    const s = makeState({ owners: { "feld-1": "p1", "feld-3": "p2" }, buildings: { "feld-1": 1 } });
+    expect(viewFor(s, "p1").tradeable).toEqual([]);
+  });
+  it("gives accept and decline to the recipient, withdraw to the proposer", () => {
+    const a = viewFor(open(), "p1").allowed;
+    const b = viewFor(open(), "p2").allowed;
+    const c = viewFor(open(), "p3").allowed;
+    expect([a.acceptTrade, a.declineTrade, a.withdrawTrade]).toEqual([false, false, true]);
+    expect([b.acceptTrade, b.declineTrade, b.withdrawTrade]).toEqual([true, true, false]);
+    expect([c.acceptTrade, c.declineTrade, c.withdrawTrade]).toEqual([false, false, false]);
+    for (const x of [a, b, c]) expect(x.proposeTrade).toEqual([]);
+  });
+  it("disables accept when the interest is unaffordable", () => {
+    const b = viewFor(open({ money: { p1: 1500, p2: 1500 } }), "p2").allowed;
+    expect(b.acceptTrade).toBe(true);
+    const poor = open({ money: { p1: 0, p2: 1500 } });
+    poor.trade!.offer = side(0, ["feld-1"]);
+    const v = viewFor(poor, "p2").allowed;
+    expect([v.acceptTrade, v.declineTrade]).toEqual([false, true]);
+  });
+  it("offers trading only to the actor and skips dead players", () => {
+    const s = makeState({ bankrupt: ["p3"] });
+    expect(viewFor(s, "p1").allowed.proposeTrade).toEqual(["p2"]);
+    expect(viewFor(s, "p2").allowed.proposeTrade).toEqual([]);
+    expect(viewFor(makeState({ turnPhase: "buy" }), "p1").allowed.proposeTrade).toEqual([]);
+    expect(viewFor(makeState({ winners: ["p1"] }), "p1").allowed.proposeTrade).toEqual([]);
+  });
+});
+
 describe("viewFor", () => {
   it("has no secret and no stateVersion key", () => {
     const all = keys(viewFor(makeState(), "p1"));
@@ -67,11 +128,20 @@ describe("viewFor", () => {
       bid: false,
       passAuction: false,
       useJailCard: false,
+      proposeTrade: [],
+      acceptTrade: false,
+      declineTrade: false,
+      withdrawTrade: false,
     };
-    expect(viewFor(makeState(), "p1").allowed).toEqual({ ...none, rollDice: true });
+    expect(viewFor(makeState(), "p1").allowed).toEqual({
+      ...none,
+      rollDice: true,
+      proposeTrade: ["p2", "p3"],
+    });
     expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({
       ...none,
       endTurn: true,
+      proposeTrade: ["p2", "p3"],
     });
     expect(viewFor(makeState(), "p2").allowed).toEqual(none);
     expect(viewFor(makeState({ removed: ["p1"] }), "p1").allowed).toEqual(none);
@@ -95,6 +165,10 @@ describe("viewFor", () => {
       bid: false,
       passAuction: false,
       useJailCard: false,
+      proposeTrade: [],
+      acceptTrade: false,
+      declineTrade: false,
+      withdrawTrade: false,
     });
     const poor = viewFor(makeState({ ...spec, money: { p1: 10 } }), "p1");
     expect(poor.allowed.buyProperty).toBe(false);
