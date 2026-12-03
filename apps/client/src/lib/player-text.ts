@@ -4,10 +4,12 @@ import type { BoardDefinition } from "@kapitalist/engine/board-data";
 export interface OwnedSquare {
   index: number;
   name: string;
-  groupId: string;
+  kind: "property" | "ferry" | "utility";
+  /** `null` for ferries and utilities. */
+  groupId: string | null;
 }
 
-/** The properties a player owns, in board order. `owners` maps property square IDs to player IDs. */
+/** The squares (properties, ferries, utilities) a player owns, in board order. `owners` maps property square IDs to player IDs. */
 export function ownedSquares(
   board: BoardDefinition,
   owners: Record<string, string>,
@@ -15,8 +17,11 @@ export function ownedSquares(
 ): OwnedSquare[] {
   const out: OwnedSquare[] = [];
   board.squares.forEach((sq, index) => {
-    if (sq.kind === "property" && owners[sq.id] === playerId) {
-      out.push({ index, name: sq.name, groupId: sq.groupId });
+    if (owners[sq.id] !== playerId) return;
+    if (sq.kind === "property")
+      out.push({ index, name: sq.name, kind: "property", groupId: sq.groupId });
+    else if (sq.kind === "ferry" || sq.kind === "utility") {
+      out.push({ index, name: sq.name, kind: sq.kind, groupId: null });
     }
   });
   return out;

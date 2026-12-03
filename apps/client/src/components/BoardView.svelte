@@ -1,6 +1,6 @@
 <script lang="ts">
   // The board as a CSS grid ring (or a list when the square count does not fit a ring). Display only.
-  import type { BoardDefinition } from "@kapitalist/engine/board-data";
+  import { isOwnable, type BoardDefinition } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
   import { groupColor } from "../boards/styles.js";
   import { ownerOf, squareLabel } from "../lib/board-text.js";
@@ -60,15 +60,17 @@
 {#snippet info(index: number)}
   {@const sq = board.squares[index]}
   {@const owner = ownerOf(board, index, game.owners)}
-  {#if sq?.kind === "property"}
+  {#if isOwnable(sq)}
     <span class="price">
       {formatMoney(sq.price)}
       {#if owner !== undefined}<span class="owner" style:background={colorOf(owner)}></span>{/if}
-      {#if (game.buildings[sq.id] ?? 0) > 0}
+      {#if sq.kind === "property" && (game.buildings[sq.id] ?? 0) > 0}
         <span class="level" aria-hidden="true">{game.buildings[sq.id] === 5 ? "H" : game.buildings[sq.id]}</span>
       {/if}
       {#if game.mortgaged.includes(sq.id)}<span class="mortgage" aria-hidden="true">Hyp.</span>{/if}
     </span>
+  {:else if sq?.kind === "tax"}
+    <span class="price">{formatMoney(sq.amount)}</span>
   {/if}
 {/snippet}
 
@@ -87,7 +89,9 @@
 {/snippet}
 
 {#if layout}
-  <div class="ring" style:--side={side} aria-label={`Spielbrett ${board.name}`}>
+  <div class="ring"
+    class:dense={side >= 11}
+    style:--side={side} aria-label={`Spielbrett ${board.name}`}>
     {#each board.squares as sq, i (sq.id)}
       <div
         class="square {sq.kind}"
@@ -127,12 +131,21 @@
   .jail { background: var(--board-jail); }
   .goToJail { background: var(--board-go-to-jail); }
   .card { background: var(--board-card); }
+  .ferry { background: var(--board-ferry); }
+  .utility { background: var(--board-utility); }
+  .tax { background: var(--board-tax); }
   .band { display: block; height: 0.4rem; margin: -0.2rem -0.3rem 0; }
   .name { overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
   .price { display: flex; align-items: center; gap: 0.25rem; font-size: 0.7rem; }
   .owner { width: 0.7rem; height: 0.7rem; border-radius: 2px; border: 2px solid var(--owner-ring); box-sizing: border-box; }
   .level { min-width: 1rem; padding: 0 0.2rem; text-align: center; font-weight: 700; border: 1px solid var(--board-line); border-radius: 2px; }
   .mortgage { font-size: 0.65rem; padding: 0 0.2rem; border: 1px dashed var(--board-line); border-radius: 2px; }
+  .dense { width: min(100%, 52rem); grid-template-rows: repeat(var(--side), minmax(3.6rem, 1fr)); }
+  .dense .square { padding: 0.15rem 0.2rem; }
+  .dense .band { margin: -0.15rem -0.2rem 0; }
+  .dense .name { font-size: 0.7rem; line-height: 1.1; }
+  .dense .price { font-size: 0.65rem; }
+  .dense .token { width: 0.75rem; height: 0.75rem; }
   .tokens { display: flex; flex-wrap: wrap; gap: 0.2rem; }
   .token { width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 2px solid var(--token-outline); }
   .token.jailed { border-style: dashed; }

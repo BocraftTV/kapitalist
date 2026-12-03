@@ -3,15 +3,18 @@ export const lindenhafenCardTexts: Record<string, string> = {
   "sa-hafenfest": "Das Hafenfest wird am Start eröffnet. Zieh dorthin.",
   "sa-messe": "Die Frühjahrsmesse öffnet ihre Tore. Zieh zum Hallenring.",
   "sa-empfang": "Einladung zum Sommerempfang. Zieh zum Palais am Teich.",
-  "sa-konzert": "Sonntagskonzert im Stadtpark. Zieh dorthin.",
   "sa-vorlesung": "Öffentliche Vorlesung zur Stadtgeschichte. Zieh zur Hörsaalgasse.",
   "sa-seilbahn": "Die neue Seilbahn fährt zur Probe. Zieh zum Seilbahnweg.",
-  "sa-umleitung": "Baustelle am Hafen! Umleitung, drei Felder zurück.",
-  "sa-rueckenwind": "Rückenwind auf der Uferpromenade: vier Felder vor.",
+  "sa-faehrfahrt":
+    "Die Fähre legt gleich ab! Rück vor zum nächsten Anleger. Gehört er einem Mitspieler, zahlst du ihm die doppelte Miete; ist er frei, darfst du ihn kaufen.",
+  "sa-hafenrundfahrt":
+    "Freikarte für die Hafenrundfahrt: Rück vor zum nächsten Anleger. Gehört er einem Mitspieler, zahlst du ihm die doppelte Miete; ist er frei, darfst du ihn kaufen.",
+  "sa-stromausfall":
+    "Stromausfall in deiner Straße! Rück vor zum nächsten Werk. Gehört es einem Mitspieler, würfelst du neu und zahlst ihm das Zehnfache der Augensumme; ist es frei, darfst du es kaufen.",
+  "sa-umleitung": "Baustelle am Hafen! Umleitung, vier Felder zurück.",
   "sa-verwechslung":
     "Verwechslung bei der Hafenkontrolle. Du verbringst die Nacht im Stadtgefängnis.",
   "sa-leserpreis": "Dein Hafenfoto gewinnt den Leserpreis.",
-  "sa-treuegeld": "Jubiläumsausgabe: Die Redaktion schenkt Abonnenten ein Treuegeld.",
   "sa-strassenreinigung": "Gebühr für die Straßenreinigung nach dem Hafenfest.",
   "sa-fassaden": "Fassadenpflicht in der Innenstadt: Deine Gebäude brauchen einen neuen Anstrich.",
   "sa-stadtfest": "Du lädst zum Stadtfest ein und spendierst jedem Mitspieler eine Runde.",

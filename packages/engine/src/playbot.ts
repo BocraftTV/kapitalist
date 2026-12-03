@@ -9,6 +9,7 @@ import {
 } from "./index.js";
 import { actorOf } from "./actor.js";
 import { getBoard } from "./boards/registry.js";
+import type { Square } from "./board/types.js";
 import type { Action, GameEvent, GameState, HostAction, Rng, RuleConfig } from "./index.js";
 
 export interface Step {
@@ -39,24 +40,30 @@ const ids = ["p1", "p2", "p3", "p4", "p5", "p6"];
 
 const BUILD_RESERVE = 100;
 
-/** Whether `playerId` already owns another square of the group of `squareIndex`. */
-function ownsGroupPeer(state: GameState, playerId: string, squareIndex: number): boolean {
-  const board = getBoard(state.boardId)!;
-  const sq = board.squares[squareIndex];
-  if (!sq || sq.kind !== "property") return false;
-  return board.squares.some(
-    (o) => o.kind === "property" && o.groupId === sq.groupId && state.owners[o.id] === playerId,
-  );
+/** Key of the set a square belongs to (street group, all ferries, all utilities), or undefined. */
+function setKey(sq: Square | undefined): string | undefined {
+  if (!sq) return undefined;
+  if (sq.kind === "property") return `group:${sq.groupId}`;
+  if (sq.kind === "ferry") return "ferry";
+  if (sq.kind === "utility") return "utility";
+  return undefined;
 }
 
-/** Whether another player holds a square of the group of `squareIndex` (the full group is out of reach). */
+/** Whether `playerId` already owns another square of the set of `squareIndex`. */
+function ownsGroupPeer(state: GameState, playerId: string, squareIndex: number): boolean {
+  const board = getBoard(state.boardId)!;
+  const key = setKey(board.squares[squareIndex]);
+  if (key === undefined) return false;
+  return board.squares.some((o) => setKey(o) === key && state.owners[o.id] === playerId);
+}
+
+/** Whether another player holds a square of the set of `squareIndex` (the full set is out of reach). */
 function groupBlocked(state: GameState, playerId: string, squareIndex: number): boolean {
   const board = getBoard(state.boardId)!;
-  const sq = board.squares[squareIndex];
-  if (!sq || sq.kind !== "property") return false;
+  const key = setKey(board.squares[squareIndex]);
+  if (key === undefined) return false;
   return board.squares.some((o) => {
-    const owner =
-      o.kind === "property" && o.groupId === sq.groupId ? state.owners[o.id] : undefined;
+    const owner = setKey(o) === key ? state.owners[o.id] : undefined;
     return owner !== undefined && owner !== playerId;
   });
 }

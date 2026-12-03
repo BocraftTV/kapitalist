@@ -14,6 +14,19 @@ describe("ownedSquares", () => {
   });
 });
 
+describe("ownedSquares with ferries and utilities", () => {
+  it("includes them with null group", () => {
+    const owners: Record<string, string> = {};
+    for (const s of testbrett.squares)
+      if (s.kind === "ferry" || s.kind === "utility") owners[s.id] = "a";
+    const got = ownedSquares(testbrett, owners, "a");
+    for (const o of got) {
+      expect(o.groupId).toBeNull();
+      expect(["ferry", "utility"]).toContain(o.kind);
+    }
+  });
+});
+
 describe("jailText", () => {
   it("covers the states", () => {
     expect(jailText(undefined)).toBeNull();

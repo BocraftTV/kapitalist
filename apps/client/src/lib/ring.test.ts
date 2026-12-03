@@ -17,6 +17,19 @@ describe("ringLayout", () => {
     }
   });
 
+  it("lays 40 squares on the perimeter of an 11x11 grid", () => {
+    const cells = ringLayout(40)!;
+    expect(cells).toHaveLength(40);
+    expect(new Set(cells.map((c) => `${c.row},${c.col}`)).size).toBe(40);
+    expect(cells[0]).toEqual({ row: 1, col: 1 });
+    expect(cells[10]).toEqual({ row: 1, col: 11 });
+    expect(cells[20]).toEqual({ row: 11, col: 11 });
+    expect(cells[30]).toEqual({ row: 11, col: 1 });
+    for (const c of cells) {
+      expect(c.row === 1 || c.row === 11 || c.col === 1 || c.col === 11).toBe(true);
+    }
+  });
+
   it("lays 4 squares on a 2x2 grid", () => {
     expect(ringLayout(4)).toEqual([
       { row: 1, col: 1 },

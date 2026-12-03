@@ -5,6 +5,7 @@
   import { declineHint } from "../lib/auction-text.js";
   import { offerText, squareName } from "../lib/game-text.js";
   import { formatMoney } from "../lib/money.js";
+  import { ferryRentText, utilityRentText } from "../lib/square-text.js";
 
   let {
     board,
@@ -25,21 +26,29 @@
   const square = $derived(game.offerSquare === null ? undefined : board.squares[game.offerSquare]);
   const property = $derived(square?.kind === "property" ? square : undefined);
   const groupName = $derived(board.groups.find((g) => g.id === property?.groupId)?.name ?? "");
+  const other = $derived(square?.kind === "ferry" || square?.kind === "utility" ? square : undefined);
   const mine = $derived(game.allowed.declineProperty);
   const label = $derived(game.offerSquare === null ? "" : squareName(board, game.offerSquare));
 </script>
 
 {#if game.offerSquare !== null}
   <section class="offer" aria-label="Kaufangebot">
-    {#if mine && property}
-      <h2>{property.name}</h2>
+    {#if mine && (property || other)}
+      {@const offer = property ?? other!}
+      <h2>{offer.name}</h2>
       <p class="facts">
-        {groupName} · Preis {formatMoney(property.price)} · Grundmiete {formatMoney(property.rent)}
+        {#if property}
+          {groupName} · Preis {formatMoney(property.price)} · Grundmiete {formatMoney(property.rent)}
+        {:else if other?.kind === "ferry"}
+          Fähranleger · Preis {formatMoney(other.price)} · {ferryRentText(game.ferryRents)}
+        {:else if other}
+          Werk · Preis {formatMoney(other.price)} · {utilityRentText(game.utilityMultipliers)}
+        {/if}
         · Du hast {formatMoney(game.money[me] ?? 0)}
       </p>
       <div class="buttons">
         <button disabled={!game.allowed.buyProperty} onclick={onbuy}>
-          Kaufen für {formatMoney(property.price)}
+          Kaufen für {formatMoney(offer.price)}
         </button>
         <button class="secondary" onclick={ondecline}>Ablehnen</button>
       </div>

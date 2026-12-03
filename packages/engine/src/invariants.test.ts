@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { actorOf } from "./actor.js";
 import { defaultRules, getBoard, viewFor } from "./index.js";
 import { getDecks } from "./boards/index.js";
+import { isOwnable } from "./board/types.js";
 import { HOTEL_LEVEL, HOTEL_SUPPLY, HOUSE_SUPPLY } from "./rules/constants.js";
 import type { GameEvent } from "./index.js";
 import { playRandomGame } from "./playbot.js";
@@ -15,7 +16,7 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   const { before, after, action, events } = step;
   const board = getBoard(boardId)!;
   const size = board.squares.length;
-  const propertyIds = new Set(board.squares.filter((s) => s.kind === "property").map((s) => s.id));
+  const ownableIds = new Set(board.squares.filter((s) => isOwnable(s)).map((s) => s.id));
   const gone = new Set([...after.removedPlayerIds, ...after.bankruptPlayerIds]);
   const running = after.winnerIds.length === 0;
 
@@ -29,7 +30,7 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   }
   for (const id of gone) expect(after.money[id]).toBe(0);
   for (const [squareId, owner] of Object.entries(after.owners)) {
-    expect(propertyIds.has(squareId)).toBe(true);
+    expect(ownableIds.has(squareId)).toBe(true);
     expect(after.playerOrder).toContain(owner);
     expect(gone.has(owner)).toBe(false);
   }
@@ -71,7 +72,7 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   expect(after.auction !== null).toBe(after.turnPhase === "auction");
   for (const sq of after.auctionQueue) {
     const def = board.squares[sq]!;
-    expect(def.kind).toBe("property");
+    expect(isOwnable(def)).toBe(true);
     expect(after.owners[def.id]).toBeUndefined();
   }
   for (const deck of getDecks(boardId) ?? []) {
@@ -156,7 +157,8 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     else if (e.type === "cardReceived") expected += e.amount;
     else if (e.type === "cardPaid") {
       if (e.creditorId === null) expected -= e.amount;
-    } else if (e.type === "debtPaid")
+    } else if (e.type === "taxPaid") expected -= e.amount;
+    else if (e.type === "debtPaid")
       for (const c of e.creditors) if (c.playerId === null) expected -= c.amount;
     if (e.type === "bankrupt") expected += e.buildingSale - e.toBank;
     else if (e.type === "playerRemoved") expected -= before.money[e.playerId]!;
@@ -182,6 +184,7 @@ function record(steps: Step[]): void {
       else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
       else if (e.type === "auctionStarted") seen.add(`auctionStarted:${e.reason}`);
       else seen.add(e.type);
+      if (e.type === "ferryRent" && e.multiplier > 1) seen.add("ferryRent:card");
       if (e.type === "debtStarted" && e.playerId !== s.before.activePlayerId)
         seen.add("debtStartedOther");
     }
@@ -234,6 +237,25 @@ describe("bot games on lindenhafen", () => {
     }, 300_000);
 });
 
+describe("bot games on testhafen", () => {
+  for (const players of [2, 3, 4])
+    it(`keeps invariants: ${players} players`, () => {
+      for (let seed = 1; seed <= 5; seed++) {
+        const opts = {
+          seed,
+          boardId: "testhafen",
+          players,
+          rules: defaultRules,
+          maxTurns: 300,
+          maxActions: 5000,
+        };
+        const { final, steps } = run(opts);
+        record(steps);
+        expect(playRandomGame(opts).final).toEqual(final);
+      }
+    }, 120_000);
+});
+
 describe("coverage", () => {
   it("covers the main events across all games", () => {
     for (const key of [
@@ -261,6 +283,11 @@ describe("coverage", () => {
       "sentToJail:card",
       "auctionStarted:bankruptcy",
       "debtStartedOther",
+      "taxPaid",
+      "ferryRent",
+      "utilityRent",
+      "utilityDiceRolled",
+      "ferryRent:card",
     ])
       expect(seen.has(key), key).toBe(true);
   });

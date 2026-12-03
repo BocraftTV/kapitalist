@@ -12,77 +12,83 @@ describe("lindenhafen", () => {
     expect(validateDecks(lindenhafen, getDecks("lindenhafen")!)).toEqual({ ok: true });
   });
 
-  it("has the corners and card squares of the layout", () => {
-    expect(sq).toHaveLength(36);
+  it("has the corners, card squares, ferries, utilities and taxes of the layout", () => {
+    expect(sq).toHaveLength(40);
+    const count = (k: string) => sq.filter((s) => s.kind === k).length;
+    expect(count("property")).toBe(22);
+    expect(count("ferry")).toBe(4);
+    expect(count("utility")).toBe(2);
+    expect(count("tax")).toBe(2);
+    expect(count("card")).toBe(6);
+    expect(count("start") + count("jail") + count("blank") + count("goToJail")).toBe(4);
     expect(sq[0]).toMatchObject({ kind: "start", name: "Start" });
-    expect(sq[9]).toMatchObject({ kind: "jail", name: "Stadtgefängnis" });
-    expect(sq[18]).toMatchObject({ kind: "blank", name: "Stadtpark" });
-    expect(sq[27]).toMatchObject({ kind: "goToJail", name: "Festgenommen!" });
-    for (const i of [4, 22]) {
+    expect(sq[10]).toMatchObject({ kind: "jail", name: "Stadtgefängnis" });
+    expect(sq[20]).toMatchObject({ kind: "blank", name: "Stadtpark" });
+    expect(sq[30]).toMatchObject({ kind: "goToJail", name: "Festgenommen!" });
+    for (const i of [7, 22, 36]) {
       expect(sq[i]).toMatchObject({ kind: "card", name: "Stadtanzeiger", deckId: "stadtanzeiger" });
     }
-    for (const i of [13, 31]) {
+    for (const i of [2, 17, 33]) {
       expect(sq[i]).toMatchObject({ kind: "card", name: "Fundbüro", deckId: "fundbuero" });
     }
+    for (const i of [5, 15, 25, 35]) expect(sq[i]).toMatchObject({ kind: "ferry", price: 200 });
+    expect(
+      sq.map((s, i) => (s.kind === "ferry" ? s.name : i)).filter((v) => typeof v === "string"),
+    ).toEqual(["Anleger Süd", "Anleger West", "Anleger Nord", "Anleger Ost"]);
+    expect(sq[12]).toMatchObject({ kind: "utility", id: "kraftwerk-am-kai", price: 150 });
+    expect(sq[28]).toMatchObject({ kind: "utility", id: "wasserturm", price: 150 });
+    expect(sq[4]).toMatchObject({ kind: "tax", id: "hafengebuehr", amount: 200 });
+    expect(sq[38]).toMatchObject({ kind: "tax", id: "kurtaxe", amount: 100 });
   });
 
   it("lists the groups with their squares and names", () => {
-    const expected: [string, string, number, number, string[]][] = [
-      ["altstadt", "Altstadt", 1, 3, ["Gerbergasse", "Kantorweg", "Brunnenhof"]],
-      [
-        "hafenviertel",
-        "Hafenviertel",
-        5,
-        8,
-        ["Kranufer", "Speicherzeile", "Lotsenplatz", "Fischmarkt"],
-      ],
-      ["gartenstadt", "Gartenstadt", 10, 12, ["Fliederweg", "Rosenbogen", "Am Gewächshaus"]],
+    const expected: [string, string, number[], string[]][] = [
+      ["altstadt", "Altstadt", [1, 3], ["Gerbergasse", "Brunnenhof"]],
+      ["hafenviertel", "Hafenviertel", [6, 8, 9], ["Kranufer", "Lotsenplatz", "Fischmarkt"]],
+      ["gartenstadt", "Gartenstadt", [11, 13, 14], ["Fliederweg", "Rosenbogen", "Am Gewächshaus"]],
       [
         "universitaetsviertel",
         "Universitätsviertel",
-        14,
-        17,
-        ["Hörsaalgasse", "Bibliotheksplatz", "Mensaweg", "Laborstraße"],
+        [16, 18, 19],
+        ["Hörsaalgasse", "Bibliotheksplatz", "Laborstraße"],
       ],
-      ["messeviertel", "Messeviertel", 19, 21, ["Hallenring", "Ausstellerweg", "Messeturm"]],
+      ["messeviertel", "Messeviertel", [21, 23, 24], ["Hallenring", "Ausstellerweg", "Messeturm"]],
+      ["bergviertel", "Bergviertel", [26, 27, 29], ["Seilbahnweg", "Aussichtsplatz", "Sternwarte"]],
       [
-        "bergviertel",
-        "Bergviertel",
-        23,
-        26,
-        ["Seilbahnweg", "Aussichtsplatz", "Gipfelstraße", "Sternwarte"],
+        "bankenviertel",
+        "Bankenviertel",
+        [31, 32, 34],
+        ["Börsenplatz", "Tresorgasse", "Kontorhaus"],
       ],
-      ["bankenviertel", "Bankenviertel", 28, 30, ["Börsenplatz", "Tresorgasse", "Kontorhaus"]],
-      [
-        "villenviertel",
-        "Villenviertel",
-        32,
-        35,
-        ["Ahornhöhe", "Zedernhang", "Weinbergterrasse", "Palais am Teich"],
-      ],
+      ["villenviertel", "Villenviertel", [37, 39], ["Zedernhang", "Palais am Teich"]],
     ];
     expect(lindenhafen.groups.map((g) => g.id)).toEqual(expected.map((e) => e[0]));
-    for (const [id, name, from, to, names] of expected) {
+    for (const [id, name, indices, names] of expected) {
       expect(lindenhafen.groups.find((g) => g.id === id)?.name).toBe(name);
       const inGroup = sq
         .map((s, i) => ({ s, i }))
         .filter(({ s }) => s.kind === "property" && s.groupId === id);
-      expect(inGroup.map((x) => x.i)).toEqual(
-        Array.from({ length: to - from + 1 }, (_, n) => from + n),
-      );
+      expect(inGroup.map((x) => x.i)).toEqual(indices);
       expect(inGroup.map((x) => x.s.name)).toEqual(names);
     }
+    const old = ["Kantorweg", "Speicherzeile", "Mensaweg", "Gipfelstraße", "Ahornhöhe"];
+    for (const n of [...old, "Weinbergterrasse"]) expect(sq.some((s) => s.name === n)).toBe(false);
   });
 
   it("follows the price formula", () => {
     const props = sq.filter((s) => s.kind === "property");
-    expect(props).toHaveLength(28);
+    expect(props).toHaveLength(22);
+    const prices = [
+      60, 80, 90, 110, 120, 140, 160, 170, 190, 210, 220, 240, 250, 270, 290, 300, 320, 340, 350,
+      370, 380, 400,
+    ];
     props.forEach((p, k) => {
-      expect(p.price).toBe(60 + 20 * k);
+      expect(p.price).toBe(prices[k]);
       expect(p.rent).toBe(p.price / 10 + 4);
+      if (k > 0) expect(p.price).toBeGreaterThan(props[k - 1]!.price);
     });
     expect(props[0]).toMatchObject({ price: 60, rent: 10 });
-    expect(props[27]).toMatchObject({ price: 600, rent: 64 });
+    expect(props[21]).toMatchObject({ price: 400, rent: 44 });
   });
 
   it("sets the house cost by board side", () => {
@@ -99,22 +105,21 @@ describe("lindenhafen", () => {
     }
     const byName = (n: string) => sq.find((s) => s.name === n);
     expect(byName("Gerbergasse")).toMatchObject({ buildRents: [50, 150, 450, 620, 750] });
-    expect(byName("Kranufer")).toMatchObject({ buildRents: [80, 240, 720, 990, 1200] });
-    expect(byName("Palais am Teich")).toMatchObject({ buildRents: [320, 960, 2880, 3970, 4800] });
+    expect(byName("Kranufer")).toMatchObject({ buildRents: [65, 195, 585, 805, 975] });
+    expect(byName("Palais am Teich")).toMatchObject({ buildRents: [220, 660, 1980, 2730, 3300] });
   });
 
   it("has unique lowercase ASCII ids", () => {
     const ids = sq.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(id).toMatch(/^[a-z0-9-]+$/);
-    expect(sq[10]!.id).toBe("fliederweg");
-    expect(sq[12]!.id).toBe("am-gewaechshaus");
-    expect(sq[14]!.id).toBe("hoersaalgasse");
-    expect(sq[16]!.id).toBe("mensaweg");
-    expect(sq[17]!.id).toBe("laborstrasse");
-    expect(sq[9]!.id).toBe("stadtgefaengnis");
-    expect(sq[4]!.id).toBe("stadtanzeiger-1");
-    expect(sq[31]!.id).toBe("fundbuero-2");
+    expect(sq[11]!.id).toBe("fliederweg");
+    expect(sq[14]!.id).toBe("am-gewaechshaus");
+    expect(sq[16]!.id).toBe("hoersaalgasse");
+    expect(sq[19]!.id).toBe("laborstrasse");
+    expect(sq[10]!.id).toBe("stadtgefaengnis");
+    expect(sq[7]!.id).toBe("stadtanzeiger-1");
+    expect(sq[33]!.id).toBe("fundbuero-3");
   });
 
   it("has two valid decks of 16 cards with one Freibrief each", () => {
@@ -138,6 +143,7 @@ describe("lindenhafen", () => {
         "jailFree",
         "moveBy",
         "moveTo",
+        "moveToNearest",
         "pay",
         "payEachPlayer",
         "payPerBuilding",

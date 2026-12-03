@@ -13,6 +13,7 @@
     sellLabel,
   } from "../lib/estate-text.js";
   import { formatMoney } from "../lib/money.js";
+  import { utilityFactorText } from "../lib/square-text.js";
 
   type Game = NonNullable<RoomView["game"]>;
   let {
@@ -32,10 +33,55 @@
       }))
       .filter((x) => x.squares.length > 0),
   );
+  const ferries = $derived(
+    board.squares.flatMap((sq) => (sq.kind === "ferry" && game.owners[sq.id] === me ? [sq] : [])),
+  );
+  const utilities = $derived(
+    board.squares.flatMap((sq) => (sq.kind === "utility" && game.owners[sq.id] === me ? [sq] : [])),
+  );
   const a = $derived(game.allowed);
 </script>
 
-{#if groups.length > 0}
+{#snippet mortgageButtons(id: string)}
+  {@const terms = game.terms[id]}
+  {#if a.mortgage.includes(id) && terms}
+    <button class="secondary" onclick={() => onaction({ type: "mortgage", squareId: id })}>
+      {mortgageLabel(terms.mortgage)}
+    </button>
+  {/if}
+  {#if a.redeem.includes(id) && terms}
+    <button class="secondary" onclick={() => onaction({ type: "redeem", squareId: id })}>
+      {redeemLabel(terms.redeem)}
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet extraSection(title: string, squares: { id: string; name: string; kind: string }[])}
+  {#if squares.length > 0}
+    <div class="group">
+      <h3>{title}</h3>
+      <ul>
+        {#each squares as sq (sq.id)}
+          <li>
+            <div class="info">
+              <strong>{sq.name}</strong>
+              {#if game.mortgaged.includes(sq.id)}<span class="tag">{MORTGAGED_TEXT}</span>{/if}
+              {#if game.interestDue.includes(sq.id)}<span class="tag">{INTEREST_DUE_TEXT}</span>{/if}
+              <span class="rent">
+                {sq.kind === "ferry"
+                  ? `Miete ${formatMoney(game.rents[sq.id] ?? 0)}`
+                  : utilityFactorText(game.utilityFactors[sq.id] ?? 0)}
+              </span>
+            </div>
+            <div class="buttons">{@render mortgageButtons(sq.id)}</div>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+{/snippet}
+
+{#if groups.length > 0 || ferries.length > 0 || utilities.length > 0}
   <details class="estate">
     <summary>Meine Grundstücke</summary>
     {#each groups as { group, squares } (group.id)}
@@ -63,22 +109,15 @@
                     {sellLabel(terms.sell)}
                   </button>
                 {/if}
-                {#if a.mortgage.includes(sq.id) && terms}
-                  <button class="secondary" onclick={() => onaction({ type: "mortgage", squareId: sq.id })}>
-                    {mortgageLabel(terms.mortgage)}
-                  </button>
-                {/if}
-                {#if a.redeem.includes(sq.id) && terms}
-                  <button class="secondary" onclick={() => onaction({ type: "redeem", squareId: sq.id })}>
-                    {redeemLabel(terms.redeem)}
-                  </button>
-                {/if}
+                {@render mortgageButtons(sq.id)}
               </div>
             </li>
           {/each}
         </ul>
       </div>
     {/each}
+    {@render extraSection("Anleger", ferries)}
+    {@render extraSection("Werke", utilities)}
   </details>
 {/if}
 
@@ -123,6 +162,9 @@
   }
   .rent {
     opacity: 0.8;
+  }
+  .buttons button {
+    min-height: var(--tap);
   }
   .buttons {
     display: flex;
