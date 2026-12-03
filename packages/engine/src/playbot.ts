@@ -49,7 +49,7 @@ function ownsGroupPeer(state: GameState, playerId: string, squareIndex: number):
   );
 }
 
-/** Whether another player holds a square of the group of `squareIndex` (a monopoly is out of reach). */
+/** Whether another player holds a square of the group of `squareIndex` (the full group is out of reach). */
 function groupBlocked(state: GameState, playerId: string, squareIndex: number): boolean {
   const board = getBoard(state.boardId)!;
   const sq = board.squares[squareIndex];
