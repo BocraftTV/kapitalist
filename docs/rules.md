@@ -1,6 +1,6 @@
 # Regelwerk
 
-Stand: Phase 3b umgesetzt (Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll; Brett mit 40 Feldern, Fähranleger, Werke, Steuerfelder); Handel folgt in Phase 4. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+Stand: Phase 4 (Handel, Hotelverkauf in der Schuldenphase) beschrieben; davor umgesetzt: Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll, Brett mit 40 Feldern, Fähranleger, Werke, Steuerfelder. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
 stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
 Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
@@ -257,6 +257,12 @@ führen (Lindenhafen: verboten sind alle Schritte mit n mod 40 ∈ {3, 5, 6, 9, 
 - **Verkaufen** (`sellBuilding`): Die Bank zahlt 50 % der Baukosten je Stufe zurück (Frage 18). Aus einem Hotel
   wieder 4 Häuser zu machen braucht 4 Häuser im Vorrat, sonst `NO_SUPPLY`; ein teilweiser Rückbau ist nicht
   möglich.
+- **Hotel in der Schuldenphase** (Frage 26, 41): Liegen dort weniger als 4 Häuser im Vorrat, wird das Hotel ganz an
+  die Bank verkauft: alle 5 Stufen zu je 50 % der Baukosten (`5 · Verkaufswert`), keine Häuser zurück in den
+  Vorrat, das Hotel kehrt in den Hotelvorrat zurück, die Stufe ist danach 0 (`buildingSold` mit `from` 5 und
+  `level` 0). Mit mindestens 4 Häusern im Vorrat gilt der normale Rückbau auf 4 Häuser. Außerhalb der
+  Schuldenphase bleibt es bei `NO_SUPPLY`. Gleichmäßiges Verkaufen gilt weiter (`UNEVEN_BUILDING`). `buildingSold`
+  trägt immer `from` (Stufe vorher, 1 bis 5) und `level` (Stufe nachher, 0 bis 4).
 - **Vorrat:** wird nicht gespeichert, sondern abgeleitet: 32 minus stehende Häuser, 12 minus stehende Hotels.
 - **Wann:** Der Spieler am Zug darf in den Phasen `roll` und `end` bauen und verkaufen, auch im Gefängnis und
   zwischen Pasch-Würfen. In der Schuldenphase darf der aktuelle Schuldner nur Gebäude verkaufen und Hypotheken
@@ -304,9 +310,60 @@ Auktionen laufen rundenbasiert, ohne Zeitgrenze (Fragen 22 bis 25).
 - Fehler: `WRONG_PHASE` (keine Auktion), `NOT_YOUR_TURN` (nicht der Bieter), `BID_TOO_LOW`, `NOT_ENOUGH_MONEY`.
 - Ereignisse: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`.
 
-## 9. Handel [Phase 4]
+## 9. Handel [umgesetzt]
 
-Noch nicht gebaut.
+Spieler tauschen untereinander Geld, Grundstücke, Anleger, Werke und Freibriefe (Fragen 34 bis 44). Handel ist eine
+eigene Zugphase `trade`; Schulden, Auktionen und Zugfolge bleiben unberührt.
+
+- **Wer und wann** (Frage 34): Anbieten darf nur der Spieler, den `actorOf(state)` liefert, in den Phasen `roll` und
+  `end` sowie in der Schuldenphase (dort der aktuelle Schuldner, auch wenn er nicht am Zug ist). In `buy` und
+  `auction` ist es `WRONG_PHASE`. Höchstens ein Angebot ist offen. Das Angebot merkt sich die vorherige Phase
+  (`resumePhase`: `roll`, `end` oder `debt`); nach dem Schließen kehrt das Spiel dorthin zurück, alles andere
+  (`doublesInTurn`, `resume`, `debts`, `auctionQueue`) bleibt unverändert.
+- **Partner** (Frage 35): `partnerId` ist ein anderer Spieler, weder entfernt noch bankrott (sonst `INVALID_PARTNER`).
+- **Inhalt** (Frage 36): `offer` (Anbieter an Empfänger) und `request` (Empfänger an Anbieter) bestehen je aus
+  `money` (ganze K$, mindestens 0), `squares` (Feld-IDs) und `jailCards` (Anzahl der Freibriefe, ganz, mindestens 0).
+  Mindestens eine Seite ist nicht leer. Ungleiche Deals und Geschenke sind erlaubt. Ein Feld darf nicht doppelt
+  vorkommen und nicht auf beiden Seiten stehen. Gebäude sind nicht handelbar: Ein Grundstück ist nur handelbar, wenn
+  in seiner ganzen Gruppe kein Gebäude steht; Anleger und Werke sind immer handelbar.
+- **Prüfreihenfolge von `proposeTrade`:** (1) Phase, `WRONG_PHASE`; (2) Partner, `INVALID_PARTNER`; (3) Beträge,
+  Doppelungen, `INVALID_TRADE`; (4) beide Seiten leer, `EMPTY_TRADE`; (5) je Feld, erst die Angebotsseite:
+  kein Grundstück `UNKNOWN_SQUARE`, nicht im Besitz des Gebers `NOT_OWNER`, Gebäude in der Gruppe `HAS_BUILDINGS`;
+  (6) Geld über dem eigenen Geld des Gebers, `NOT_ENOUGH_MONEY`; (7) mehr Freibriefe als gehalten, `NO_JAIL_CARD`;
+  (8) Zinsen nach dem Tausch nicht zahlbar, `NOT_ENOUGH_MONEY` (Frage 43). Ein gültiges Angebot setzt `trade` mit
+  fortlaufender `id` (`tradeSeq + 1`), `resumePhase` und `turnPhase = trade`.
+- **Hypotheken** (Frage 37): Die Hypothek bleibt auf dem Feld. Wer ein belastetes Feld erhält, zahlt bei der Annahme
+  je Feld sofort `⌈Wert · TRADE_INTEREST_PERCENT / 100⌉` an die Bank (`TRADE_INTEREST_PERCENT` = 10, in
+  `rules/constants.ts`; ein Ereignis `mortgageInterestPaid` je Feld, in Brettreihenfolge). Ein vorhandener Vermerk
+  `interestDue` auf einem getauschten Feld entfällt; Auslösen kostet danach den normalen Wert + 10 % (8.2). Der
+  View nennt die Zinsen je Seite (`trade.interest`).
+- **Freibriefe:** Sie werden nur als Anzahl gehandelt; es wandern die ersten N Karten der Liste des Gebers an die
+  Liste des Empfängers.
+- **Ablauf** (Frage 38): `proposeTrade` (`partnerId`, `offer`, `request`), dann `acceptTrade` oder `declineTrade`
+  (jeweils mit `tradeId`) durch den Empfänger, oder `withdrawTrade` durch den Anbieter. Keine Gegenangebote. Bei
+  offenem Angebot: der Anbieter darf nur `withdrawTrade`, der Empfänger nur Annehmen oder Ablehnen, jede andere
+  Action der beiden ist `TRADE_PENDING`, Dritte bekommen `NOT_YOUR_TURN`. Ohne offenes Angebot sind `acceptTrade`,
+  `declineTrade` und `withdrawTrade` `WRONG_PHASE`. Passt `tradeId` nicht, ist es `STALE_TRADE`. `actorOf` liefert
+  in der Phase `trade` den Empfänger.
+- **Annahme** (Frage 39): Alles wird erneut geprüft (Partner, Besitz, Gebäudefreiheit, Geld, Freibriefe). Schlägt
+  das fehl, ist die Action trotzdem angenommen: Das Angebot verfällt (`tradeLapsed`, Grund `invalid`), nichts wird
+  bewegt, die Phase kehrt zurück. Sind nur die Zinsen nicht zahlbar, kommt `NOT_ENOUGH_MONEY` und das Angebot
+  bleibt offen. Sonst werden Geld, Besitzer und Freibriefe getauscht, die Zinsen gezahlt und die Phase
+  wiederhergestellt.
+- **Host** (Frage 42): `skipTurn` mit offenem Angebot beendet nur das Angebot (`tradeLapsed`, Grund `skipped`); die
+  Phase kehrt zurück, `turn` bleibt gleich. Entfernt der Host einen beteiligten Spieler, verfällt das Angebot zuerst
+  (Grund `removed`), dann läuft das Entfernen wie gewohnt. Wird ein Unbeteiligter entfernt, bleibt das Angebot und
+  die Phase `trade` offen; war er am Zug, geht der Zug nach dem Schließen weiter. Endet das Spiel, ist `trade`
+  leer.
+- **Bankrott** (Frage 38): Geht ein Beteiligter bankrott, verfällt das Angebot (Grund `bankrupt`). In der
+  Schuldenphase löst ein angenommener Handel keine neue Prüfung aus (Frage 44).
+- **Sichtbarkeit** (Frage 40): Der View enthält `trade` (`id`, `fromId`, `toId`, `offer`, `request`, `interest` mit
+  den Zinsen `from` und `to`) für alle Spieler, `tradeable` (eigene Felder in Brettreihenfolge, deren Gruppe
+  gebäudefrei ist) und in `allowed`: `proposeTrade` (Liste möglicher Partner, leer heißt nicht erlaubt),
+  `acceptTrade`, `declineTrade` (nur Empfänger) und `withdrawTrade` (nur Anbieter).
+- **Ereignisse:** `tradeProposed`, `tradeAccepted`, `tradeDeclined`, `tradeWithdrawn`, `tradeLapsed` (Gründe
+  `invalid`, `skipped`, `removed`, `bankrupt`), dazu `mortgageInterestPaid` für die Zinsen. Die Texte schreibt der
+  Client.
 
 ## 10. Schulden, Bankrott und Spielende [umgesetzt]
 
@@ -323,7 +380,12 @@ Noch nicht gebaut.
   Verkaufspreis, ohne Rücksicht auf den Vorrat, plus die Hypothekenwerte der unbelasteten Grundstücke) mit dem
   Gesamtbetrag. Ist die Summe kleiner, ist der Spieler sofort bankrott. Sonst beginnt die Schuldenphase (`debt`).
 - **In der Schuldenphase** (Frage 21): `sellBuilding`, `mortgage`, `payDebt` (nur der volle Gesamtbetrag, keine
-  Teilzahlung) und `declareBankruptcy` jederzeit.
+  Teilzahlung) und `declareBankruptcy` jederzeit. Seit Phase 4 kann der Schuldner außerdem Handel anbieten
+  (`proposeTrade`, `withdrawTrade`) und als Empfänger antworten (Abschnitt 9, Frage 44). Ein angenommener Handel
+  löst keine neue Sofort-Bankrott-Prüfung aus; der Schuldner bleibt in der Schuldenphase.
+- **Liquidationswert und Hotels** (Frage 26, 41): Der Liquidationswert entspricht jetzt dem, was tatsächlich
+  verkauft werden kann, auch bei leerem Vorrat, weil ein Hotel in der Schuldenphase ganz an die Bank gehen darf
+  (8.1).
 - **Danach:** Der Zug des aktiven Spielers geht weiter. Nach Miete oder Karte würfelt er nach einem Pasch noch
   einmal, sonst folgt `end`. Nach der erzwungenen Gefängnisgebühr ist er frei und zieht mit seinem Wurf
   (Standard-Annahme).
@@ -366,11 +428,13 @@ Noch nicht gebaut.
 Der Host hat im laufenden Spiel Zusatzfunktionen:
 
 - **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`. Der
-  Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei, keine Auktion), der
+  Zug endet in jeder Phase; ein offenes Handelsangebot wird dagegen nur beendet (Abschnitt 9, Frage 42, der Zug
+  bleibt); ein offenes Kaufangebot verfällt (das Grundstück bleibt frei, keine Auktion), der
   nächste Spieler folgt. In der Schuldenphase geht der aktuelle Schuldner bankrott (Abschnitt 10.2, Frage 24). Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch (entschieden, Frage 17).
 - **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei,
   Gebäude, Hypotheken und Zinsvermerke verschwinden, seine Schulden verfallen (entschieden, Frage 15; Details
-  Abschnitt 10.2). War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
+  Abschnitt 10.2). War der entfernte Spieler am Zug, geht der Zug weiter. Ein Handelsangebot, an dem er beteiligt
+  ist, verfällt (Abschnitt 9); ein fremdes Angebot bleibt offen. Bleiben weniger als 2 Spieler
   übrig (weder bankrott noch entfernt), endet das Spiel und der Rest gewinnt. Fehler: `UNKNOWN_PLAYER`,
   `PLAYER_REMOVED` (auch für bankrotte Spieler), `GAME_OVER`.
 - **Host übergeben:** der Host-Status geht an einen anwesenden anderen Spieler.
@@ -390,6 +454,12 @@ Gruppe), `UNEVEN_BUILDING` (nicht gleichmäßig), `MAX_LEVEL` (schon Hotel), `NO
 `NO_BUILDING` (nichts zu verkaufen), `HAS_BUILDINGS` (Hypothek bei Gebäuden in der Gruppe), `ALREADY_MORTGAGED`,
 `NOT_MORTGAGED`, `BID_TOO_LOW` (Gebot unter `minBid`), `NO_JAIL_CARD` (kein Freibrief gehalten oder nicht im
 Gefängnis). `NOT_ENOUGH_MONEY` gilt auch für Bauen, Auslösen, `payDebt` und Gebote.
+
+Neu in Phase 4: `TRADE_PENDING` (ein Angebot ist offen und die Action ist für diesen Beteiligten nicht erlaubt),
+`INVALID_PARTNER` (Partner ist man selbst, unbekannt, entfernt oder bankrott), `INVALID_TRADE` (Betrag oder
+Freibriefzahl nicht ganz und mindestens 0, Feld doppelt aufgeführt oder auf beiden Seiten), `EMPTY_TRADE` (beide
+Seiten leer), `STALE_TRADE` (`tradeId` passt nicht zum offenen Angebot). `NOT_ENOUGH_MONEY`, `HAS_BUILDINGS`,
+`NOT_OWNER`, `UNKNOWN_SQUARE` und `NO_JAIL_CARD` gelten auch für Angebote (Abschnitt 9).
 
 ### Testspezifikation
 
@@ -451,14 +521,31 @@ Gefängnis). `NOT_ENOUGH_MONEY` gilt auch für Bauen, Auslösen, `payDebt` und G
 - Invarianten in Bot-Spielen (Testbrett, Lindenhafen, 2–6 Spieler): Geld nie negativ; Summe der Häuser und
   Hotels plus Vorrat konstant; Gebäude nur auf vollständigen Gruppen und nie auf belasteten Gruppen; Spielende
   mit genau einem Gewinner, leere Schuldenschlange und Auktion; jede Aktion des Bots ist regelkonform.
+- Handel: jede Prüfstufe von `proposeTrade` erreicht ihren Fehlercode (`WRONG_PHASE`, `INVALID_PARTNER`,
+  `INVALID_TRADE`, `EMPTY_TRADE`, `UNKNOWN_SQUARE`, `NOT_OWNER`, `HAS_BUILDINGS`, `NOT_ENOUGH_MONEY`,
+  `NO_JAIL_CARD`); Geschenke, ungleiche Deals, nur Geld, nur Freibrief, Anleger und Werke; `TRADE_PENDING` für
+  Anbieter und Empfänger, `NOT_YOUR_TURN` für Dritte; `STALE_TRADE` bei Annahme und Ablehnung; nach Annahme,
+  Ablehnung und Zurückziehen ist die Phase wieder die vorherige und `doublesInTurn`, `resume`, `debts` und
+  `auctionQueue` sind unverändert; belastete Felder zahlen `ceil(Wert · 10 %)` je Feld (`mortgageInterestPaid`),
+  Hypothek bleibt, `interestDue` verschwindet, Auslösen kostet danach Wert + 10 %; nicht zahlbarer Zins bei
+  Annahme `NOT_ENOUGH_MONEY` und das Angebot bleibt offen; ungültig bei Annahme verfällt mit `tradeLapsed`
+  (`invalid`) ohne Bewegung; Handel in der Schuldenphase kehrt in `debt` zurück; Host `skipTurn` (Frage 42) und
+  `removePlayer` (Angebot verfällt oder bleibt offen); Spielende leert `trade`; `viewFor` zeigt `trade` mit Zinsen,
+  `tradeable` und `allowed` je Betrachter, nie `secret`.
+- Hotelverkauf in der Schuldenphase (Frage 26, 41): bei weniger als 4 Häusern im Vorrat geht das Hotel ganz an die
+  Bank (5 · 50 % der Baukosten, keine Häuser zurück, Hotel zurück in den Vorrat); ab 4 Häusern normaler Rückbau;
+  außerhalb der Schuldenphase `NO_SUPPLY`; gleichmäßiges Verkaufen gilt; Liquidationswert und tatsächlich Verkaufbares
+  stimmen überein; `buildingSold` trägt `from` (Stufe vorher) und `level` (Stufe nachher, 0 bis 4).
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
-Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 4). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
+Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 5). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
 nicht geladen, der Raum wird beendet (`STATE_UNSUPPORTED`) und im UI erscheint ein Hinweis. Es gibt keine
 Migration; die Datenbank darf zurückgesetzt werden.
 
 ## 13. Sichtbarkeit [umgesetzt]
+
+Neu in Phase 4: `trade` (das offene Angebot samt Zinsen) und `tradeable` (Abschnitt 9) sind für alle öffentlich.
 
 Der Server sendet nie den rohen Zustand, nur `viewFor(state, playerId)`. Die Reihenfolge der Kartenstapel
 (`secret.decks`) verlässt den Server nie; Clients sehen nur die Anzahl (`deckCounts`). Geld, Besitz,
@@ -532,11 +619,40 @@ Als Standard-Annahmen (Umsetzungsentscheidungen, vom Projektinhaber änderbar) g
 nur abgeleitet, Bau und Verkauf in den Phasen `roll` und `end`, Fortgang des Zuges nach den Schulden (10.1), kein
 Zinsvermerk-Aufsummieren, Teilungsregel im gemischten Fall und Größe des Ereignisprotokolls (30 Einträge).
 
-Offen:
+Entschieden zu Phase 4 (Handel und Hotelverkauf, Fragen 26 sowie 34 bis 44):
 
-26. **Hotel bei leerem Häuservorrat in der Schuldenphase**: Ein Hotel lässt sich nur verkaufen, wenn 4 Häuser im
-    Vorrat liegen (kein Teilabbau, Frage 18). Hat ein Schuldner nur Hotels in einer Gruppe und der Vorrat ist leer,
-    kann er weder verkaufen noch (wegen der Gruppensperre) eine Hypothek aufnehmen. Für die Prüfung auf sofortigen
-    Bankrott zählt der Verkaufswert aber ohne Rücksicht auf den Vorrat; ihm bleibt dann nur `declareBankruptcy`. Soll
-    das so bleiben, oder soll ein Hotel in der Schuldenphase auch ohne Häuser im Vorrat ganz an die Bank gehen (alle
-    5 Stufen zum Verkaufswert)? Blockiert nichts.
+- **26 Hotel in der Schuldenphase:** Ein Hotel darf in der Schuldenphase auch bei knappem Häuservorrat verkauft
+  werden (präzisiert durch 41). Es geht ganz an die Bank: alle 5 Stufen zu je 50 % der Baukosten, keine Häuser
+  zurück, das Hotel kehrt in den Hotelvorrat zurück. Außerhalb der Schuldenphase bleibt `NO_SUPPLY`. Gleichmäßiges
+  Verkaufen gilt weiter (8.1).
+- **34 Anbieten:** Nur der Spieler, den `actorOf(state)` liefert, in den Phasen `roll` und `end` sowie in der
+  Schuldenphase (dort der aktuelle Schuldner). Während einer Auktion gibt es keinen Handel. Höchstens ein offenes
+  Angebot im Spiel (9).
+- **35 Partner:** Genau ein anderer, noch nicht ausgeschiedener Spieler (9).
+- **36 Inhalt:** Auf beiden Seiten beliebig Geld (ganze K$, mindestens 0, höchstens das eigene Geld), Grundstücke,
+  Anleger, Werke und Freibriefe; mindestens eine Seite ist nicht leer. Ungleiche Deals und Geschenke sind erlaubt.
+  Gebäude sind nicht handelbar: Ein Grundstück ist nur handelbar, wenn seine ganze Gruppe gebäudefrei ist (9).
+- **37 Hypotheken im Handel:** Wer ein belastetes Feld erhält, zahlt bei der Annahme sofort 10 % Zins (aufgerundet
+  wie in 8.2) an die Bank. Danach gilt fürs Auslösen der normale Wert + 10 %, ohne Zinsvermerk. Kann eine Seite die
+  Zinsen nach dem Tausch nicht zahlen, wird die Annahme mit `NOT_ENOUGH_MONEY` abgelehnt (9).
+- **38 Ablauf:** `proposeTrade`, dann `acceptTrade` oder `declineTrade` des Empfängers; der Anbieter kann
+  `withdrawTrade`. Keine Gegenangebote. Solange das Angebot offen ist, antwortet nur der Empfänger und der Anbieter
+  darf nur zurückziehen; andere Actions der beiden ergeben `TRADE_PENDING`. `skipTurn` des Hosts bricht ein offenes
+  Angebot ab. Wird ein beteiligter Spieler entfernt oder geht bankrott, verfällt das Angebot (9, 11).
+- **39 Gültigkeit:** Bei der Annahme wird alles erneut geprüft (Besitz, Geld, Gebäudefreiheit); ist etwas ungültig,
+  verfällt das Angebot mit einem Ereignis (9).
+- **40 Sichtbarkeit:** Ein offenes Angebot steht im View aller Spieler; Angebot, Annahme, Ablehnung, Zurückziehen und
+  Verfall erscheinen als Ereignisse im Protokoll, die Texte schreibt der Client (9, 13).
+- **41 Wann das ganze Hotel verkauft wird:** In der Schuldenphase gilt der Verkauf des ganzen Hotels immer dann, wenn
+  im Häuservorrat weniger als 4 Häuser liegen. Liegen mindestens 4 im Vorrat, gilt der normale Rückbau auf 4 Häuser
+  (8.1).
+- **42 Host überspringt bei offenem Angebot:** `skipTurn` beendet nur das Angebot (`tradeLapsed`, Grund `skipped`),
+  die Phase kehrt zurück, der Zug wird nicht übersprungen und `turn` bleibt gleich. Erst ein zweites `skipTurn`
+  wirkt wie gewohnt (9, 11).
+- **43 Zinsprüfung beim Anbieten:** Schon `proposeTrade` prüft, ob die Zinsen nach dem Tausch bezahlbar wären, und
+  lehnt sonst mit `NOT_ENOUGH_MONEY` ab; die Annahme prüft erneut (9).
+- **44 Handel in der Schuldenphase:** Handel ist dort erlaubt, auch Geschenke. Nach einem angenommenen Handel gibt es
+  keine neue Sofort-Bankrott-Prüfung; der Schuldner bleibt in der Schuldenphase. Das erlaubt, vor einem Bankrott
+  Werte zu verschenken (9, 10.1).
+
+Offen: keine.

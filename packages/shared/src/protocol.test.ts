@@ -258,6 +258,24 @@ describe("protocol", () => {
     ).toBe(false);
   });
 
+  it("validates buildingSold from and level", () => {
+    const sold = (from: number, level: number) =>
+      gameViewSchema.safeParse({
+        ...game,
+        log: [
+          {
+            seq: 1,
+            event: { type: "buildingSold", playerId: "p1", square: 1, from, level, refund: 5 },
+          },
+        ],
+      }).success;
+    expect(sold(1, 0)).toBe(true);
+    expect(sold(5, 0)).toBe(true);
+    expect(sold(5, 4)).toBe(true);
+    expect(sold(5, 5)).toBe(false);
+    expect(sold(0, 0)).toBe(false);
+  });
+
   it("rejects negative money and a jail value of 3", () => {
     expect(gameViewSchema.safeParse({ ...game, money: { p1: -1, p2: 0 } }).success).toBe(false);
     expect(gameViewSchema.safeParse({ ...game, jail: { p2: 3 } }).success).toBe(false);

@@ -116,8 +116,15 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
     }
     case "buildingBought":
       return `${n(event.playerId)} baut ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (${formatMoney(event.cost)}).`;
-    case "buildingSold":
-      return `${n(event.playerId)} verkauft ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (+${formatMoney(event.refund)}).`;
+    case "buildingSold": {
+      const gain = `(+${formatMoney(event.refund)})`;
+      if (event.from === 5 && event.level === 0) {
+        return `${n(event.playerId)} verkauft das Hotel auf ${sq(event.square)} ganz an die Bank ${gain}.`;
+      }
+      const count = event.from - event.level;
+      const what = event.from === 5 ? "ein Hotel" : count === 1 ? "ein Haus" : `${count} Häuser`;
+      return `${n(event.playerId)} verkauft ${what} auf ${sq(event.square)} ${gain}.`;
+    }
     case "mortgageTaken":
       return `${n(event.playerId)} nimmt eine Hypothek auf ${sq(event.square)} auf (+${formatMoney(event.amount)}).`;
     case "mortgageRedeemed":

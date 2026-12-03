@@ -38,9 +38,18 @@ describe("eventText", () => {
     expect(t({ type: "buildingBought", playerId: "b", square: 1, level: 5, cost: 50 })).toBe(
       `Ben baut ein Hotel auf ${sq1} (50 K$).`,
     );
-    expect(t({ type: "buildingSold", playerId: "b", square: 1, level: 2, refund: 25 })).toBe(
-      `Ben verkauft ein Haus auf ${sq1} (+25 K$).`,
-    );
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 3, level: 2, refund: 25 }),
+    ).toBe(`Ben verkauft ein Haus auf ${sq1} (+25 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 5, level: 4, refund: 25 }),
+    ).toBe(`Ben verkauft ein Hotel auf ${sq1} (+25 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 5, level: 0, refund: 125 }),
+    ).toBe(`Ben verkauft das Hotel auf ${sq1} ganz an die Bank (+125 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 3, level: 0, refund: 75 }),
+    ).toBe(`Ben verkauft 3 Häuser auf ${sq1} (+75 K$).`);
     expect(t({ type: "mortgageTaken", playerId: "a", square: 1, amount: 50 })).toBe(
       `Anna nimmt eine Hypothek auf ${sq1} auf (+50 K$).`,
     );

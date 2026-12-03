@@ -164,7 +164,8 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     type: z.literal("buildingSold"),
     playerId: playerIdSchema,
     square: squareIndexSchema,
-    level: z.number().int().min(1).max(5),
+    from: z.number().int().min(1).max(5),
+    level: z.number().int().min(0).max(4),
     refund: moneySchema,
   }),
   z.object({

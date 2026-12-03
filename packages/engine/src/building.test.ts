@@ -104,7 +104,7 @@ describe("sellBuilding", () => {
     if (!r.ok) throw new Error(r.code);
     expect(r.state.buildings["feld-5"]).toBe(1);
     expect(r.state.money.p1).toBe(1500 + cost / 2);
-    expect(r.events[0]).toMatchObject({ type: "buildingSold", square: 5, level: 1 });
+    expect(r.events[0]).toMatchObject({ type: "buildingSold", square: 5, from: 2, level: 1 });
   });
 
   it("removes the entry at level 0 and reports NO_BUILDING and NOT_OWNER", () => {

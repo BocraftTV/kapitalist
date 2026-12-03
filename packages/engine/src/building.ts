@@ -62,9 +62,20 @@ function sellBlock(state: GameState, playerId: PlayerId, f: Found): ActionErrorC
   const level = levelOf(state, f.square.id);
   if (level < 1) return "NO_BUILDING";
   if (f.group.some((s) => levelOf(state, s.id) > level)) return "UNEVEN_BUILDING";
-  // A hotel turns back into 4 houses; there is no partial breakdown.
-  if (level === HOTEL_LEVEL && supplyLeft(state).houses < HOTEL_LEVEL - 1) return "NO_SUPPLY";
+  // A hotel turns back into 4 houses; without them it is only sold whole in the debt phase.
+  if (level === HOTEL_LEVEL && supplyLeft(state).houses < HOTEL_LEVEL - 1) {
+    return state.turnPhase === "debt" ? null : "NO_SUPPLY";
+  }
   return null;
+}
+
+/** True if selling this hotel removes it entirely (debt phase, fewer than 4 houses in supply). */
+function wholeHotelSale(state: GameState, level: number): boolean {
+  return (
+    level === HOTEL_LEVEL &&
+    state.turnPhase === "debt" &&
+    supplyLeft(state).houses < HOTEL_LEVEL - 1
+  );
 }
 
 function setLevel(state: GameState, squareId: string, level: number): Record<string, number> {
@@ -105,9 +116,14 @@ export function sellBuilding(state: GameState, playerId: PlayerId, squareId: str
   if (typeof f === "string") return { ok: false, code: f };
   const block = sellBlock(state, playerId, f);
   if (block) return { ok: false, code: block };
-  const refund = propertyTerms(f.board, state, squareId)?.sell ?? 0;
-  const level = levelOf(state, squareId) - 1;
-  const events: GameEvent[] = [{ type: "buildingSold", playerId, square: f.index, level, refund }];
+  const sell = propertyTerms(f.board, state, squareId)?.sell ?? 0;
+  const from = levelOf(state, squareId);
+  const whole = wholeHotelSale(state, from);
+  const level = whole ? 0 : from - 1;
+  const refund = whole ? from * sell : sell;
+  const events: GameEvent[] = [
+    { type: "buildingSold", playerId, square: f.index, from, level, refund },
+  ];
   return {
     ok: true,
     state: {

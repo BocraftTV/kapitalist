@@ -64,7 +64,8 @@ export function transferBankruptcy(
       type: "buildingSold",
       playerId: debtorId,
       square: board.squares.findIndex((q) => q.id === squareId),
-      level,
+      from: level,
+      level: 0,
       refund,
     });
   }

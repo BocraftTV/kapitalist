@@ -223,6 +223,9 @@ export type GameEvent =
       type: "buildingSold";
       playerId: PlayerId;
       square: SquareIndex;
+      /** Level before the sale (1-5). */
+      from: number;
+      /** Level after the sale (0-4). */
       level: number;
       refund: number;
     }
