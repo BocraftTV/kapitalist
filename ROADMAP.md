@@ -5,7 +5,7 @@
 | 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung |
 | 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung |
 | 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                       | gemergt (PR #3); „erledigt“ erst nach iPad-Prüfung |
-| 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern             | PR offen; „erledigt“ erst nach iPad-Prüfung        |
+| 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern             | gemergt (PR #4); „erledigt“ erst nach iPad-Prüfung |
 | 4     | Handeln                                                                                                              | offen                                              |
 | 5     | Modi und Feinschliff                                                                                                 | offen                                              |
 
