@@ -62,9 +62,16 @@ describe("createGame", () => {
       owners: {},
       jail: {},
       doublesInTurn: 0,
+      buildings: {},
+      mortgaged: [],
+      interestDue: [],
+      debts: [],
+      resume: null,
       stateVersion: STATE_VERSION,
     });
-    expect(s.stateVersion).toBe(2);
+    expect(s.stateVersion).toBe(3);
+    expect(s.log.map((e) => e.event.type)).toEqual(["gameStarted", "turnStarted"]);
+    expect(s.logSeq).toBe(2);
     expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);
     expect(s.secret.decks).toEqual({ testkarten: [] });
     expect(r.events).toEqual([

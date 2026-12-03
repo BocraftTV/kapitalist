@@ -1,5 +1,10 @@
 import { getBoard } from "./board-data.js";
-import { declareBankruptcy, omit } from "./economy.js";
+import { bankruptAndPass, omit } from "./economy.js";
+import { actorOf } from "./actor.js";
+import { build, sellBuilding } from "./building.js";
+import { declareBankruptcyAction, payDebt } from "./debt.js";
+import { appendLog } from "./log.js";
+import { mortgage, redeem } from "./mortgage.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
 import { JAIL_FEE, MAX_DOUBLES, MAX_JAIL_ATTEMPTS } from "./rules/constants.js";
 import { nextTurn } from "./turn.js";
@@ -16,15 +21,28 @@ const afterDecision = (state: GameState): GameState => ({
   turnPhase: state.doublesInTurn > 0 ? "roll" : "end",
 });
 
-/** Applies one player's action. Rule violations are returned, never thrown. The input state is not changed. */
+/**
+ * Applies one player's action. Rule violations are returned, never thrown. The input state is not
+ * changed. Accepted results carry their events in the state log.
+ */
 export function applyAction(
   state: GameState,
   playerId: PlayerId,
   action: Action,
   rng: Rng,
 ): ActionResult {
+  const result = applyActionInner(state, playerId, action, rng);
+  return result.ok ? { ...result, state: appendLog(result.state, result.events) } : result;
+}
+
+function applyActionInner(
+  state: GameState,
+  playerId: PlayerId,
+  action: Action,
+  rng: Rng,
+): ActionResult {
   if (state.winnerIds.length > 0) return fail("GAME_OVER");
-  if (playerId !== state.activePlayerId) return fail("NOT_YOUR_TURN");
+  if (playerId !== actorOf(state)) return fail("NOT_YOUR_TURN");
   switch (action.type) {
     case "rollDice": {
       if (state.turnPhase !== "roll") return fail("WRONG_PHASE");
@@ -67,7 +85,11 @@ export function applyAction(
         } else {
           events.push({ type: "jailRollFailed", playerId, attempts: MAX_JAIL_ATTEMPTS });
           if (money < JAIL_FEE)
-            return { ok: true, state: declareBankruptcy(s, playerId, null, events), events };
+            return {
+              ok: true,
+              state: bankruptAndPass(s, board, playerId, [], events),
+              events,
+            };
           events.push({ type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: true });
           s = {
             ...s,
@@ -126,6 +148,18 @@ export function applyAction(
       const events: GameEvent[] = [{ type: "turnEnded", playerId, turn: state.turn }];
       return { ok: true, state: nextTurn(state, events), events };
     }
+    case "build":
+      return build(state, playerId, action.squareId);
+    case "sellBuilding":
+      return sellBuilding(state, playerId, action.squareId);
+    case "mortgage":
+      return mortgage(state, playerId, action.squareId);
+    case "redeem":
+      return redeem(state, playerId, action.squareId);
+    case "payDebt":
+      return payDebt(state, playerId);
+    case "declareBankruptcy":
+      return declareBankruptcyAction(state, playerId);
     default:
       return fail("UNKNOWN_ACTION");
   }

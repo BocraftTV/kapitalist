@@ -112,7 +112,11 @@ describe("rolling in jail", () => {
       "bankrupt",
       "turnStarted",
     ]);
-    expect(r.events[2]).toMatchObject({ creditorId: null, money: JAIL_FEE - 1 });
+    expect(r.events[2]).toMatchObject({
+      creditorIds: [],
+      money: 0,
+      toBank: JAIL_FEE - 1,
+    });
   });
   it("resets attempts when leaving", () => {
     const paid = ok(act(jailed(2), { type: "payJailFee" }));

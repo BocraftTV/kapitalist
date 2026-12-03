@@ -3,7 +3,15 @@ import { testbrettDecks } from "./boards/testbrett.cards.js";
 import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
 import { STATE_VERSION } from "./state-version.js";
-import type { GameState, PlayerId, SquareIndex, TurnPhase } from "./types.js";
+import type {
+  Debt,
+  GameState,
+  LogEntry,
+  PlayerId,
+  Resume,
+  SquareIndex,
+  TurnPhase,
+} from "./types.js";
 
 export interface StateSpec {
   players?: PlayerId[];
@@ -19,6 +27,12 @@ export interface StateSpec {
   jail?: Record<PlayerId, number>;
   bankrupt?: PlayerId[];
   doublesInTurn?: number;
+  buildings?: Record<string, number>;
+  mortgaged?: string[];
+  interestDue?: string[];
+  debts?: Debt[];
+  resume?: Resume | null;
+  log?: LogEntry[];
 }
 
 export function makeState(spec: StateSpec = {}): GameState {
@@ -46,6 +60,13 @@ export function makeState(spec: StateSpec = {}): GameState {
     owners: { ...spec.owners },
     jail: { ...spec.jail },
     doublesInTurn: spec.doublesInTurn ?? 0,
+    buildings: { ...spec.buildings },
+    mortgaged: [...(spec.mortgaged ?? [])],
+    interestDue: [...(spec.interestDue ?? [])],
+    debts: [...(spec.debts ?? [])],
+    resume: spec.resume ?? null,
+    log: [...(spec.log ?? [])],
+    logSeq: spec.log?.at(-1)?.seq ?? 0,
     secret: {
       decks: Object.fromEntries(testbrettDecks.map((d) => [d.id, d.cards.map((c) => c.id)])),
     },

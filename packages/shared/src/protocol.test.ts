@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Action, ActionErrorCode, GameView, HostAction } from "@kapitalist/engine";
+import type { Action, ActionErrorCode, GameEvent, GameView, HostAction } from "@kapitalist/engine";
 import {
   clientMessageSchema,
   gameViewSchema,
@@ -7,11 +7,18 @@ import {
   serverMessageSchema,
   wsErrorCodeSchema,
 } from "./index.js";
-import type { ActionMessage, GameViewMessage, HostActionMessage, WsErrorCode } from "./index.js";
+import type {
+  ActionMessage,
+  GameEventMessage,
+  GameViewMessage,
+  HostActionMessage,
+  WsErrorCode,
+} from "./index.js";
 
 // Compile-time checks: the wire schema and the engine types must not drift apart.
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const eventsMatchEngine: Equal<GameEventMessage, GameEvent> = true;
 const viewMatchesEngine: Equal<GameViewMessage, GameView> = true;
 const engineErrorsCovered: ActionErrorCode extends WsErrorCode ? true : false = true;
 const actionsMatchEngine: ActionMessage extends Action ? true : false = true;
@@ -41,12 +48,26 @@ const game = {
   offerSquare: null,
   jailFee: 50,
   deckCounts: { testkarten: 0 },
+  buildings: {},
+  mortgaged: [],
+  interestDue: [],
+  supply: { houses: 32, hotels: 12 },
+  debts: [],
+  rents: { kranufer: 16 },
+  terms: { kranufer: { mortgage: 80, redeem: 88, sell: 25 } },
+  log: [{ seq: 1, event: { type: "gameStarted", firstPlayerId: "p1" } }],
   allowed: {
     rollDice: false,
     endTurn: true,
     buyProperty: false,
     declineProperty: false,
     payJailFee: false,
+    build: [],
+    sellBuilding: [],
+    mortgage: [],
+    redeem: [],
+    payDebt: false,
+    declareBankruptcy: false,
   },
 };
 
@@ -69,11 +90,12 @@ const room = {
 describe("protocol", () => {
   it("keeps the compile-time checks", () => {
     expect([
+      eventsMatchEngine,
       viewMatchesEngine,
       engineErrorsCovered,
       actionsMatchEngine,
       hostActionsMatchEngine,
-    ]).toEqual([true, true, true, true]);
+    ]).toEqual([true, true, true, true, true]);
   });
 
   it("parses game and room views", () => {
@@ -93,6 +115,47 @@ describe("protocol", () => {
     expect(gameViewSchema.parse(buy)).toEqual(buy);
   });
 
+  it("parses a debt view with two creditors, one of them the bank", () => {
+    const debt = {
+      ...game,
+      turnPhase: "debt",
+      buildings: { kranufer: 5 },
+      debts: [
+        {
+          debtorId: "p2",
+          reason: "card",
+          creditors: [
+            { playerId: "p1", amount: 20 },
+            { playerId: null, amount: 40 },
+          ],
+        },
+      ],
+      allowed: { ...game.allowed, payDebt: true, declareBankruptcy: true },
+    };
+    expect(gameViewSchema.parse(debt)).toEqual(debt);
+  });
+
+  it("rejects building level 6 and negative amounts", () => {
+    expect(gameViewSchema.safeParse({ ...game, buildings: { kranufer: 6 } }).success).toBe(false);
+    const debt = (amount: number) => ({
+      ...game,
+      debts: [{ debtorId: "p2", reason: "rent", creditors: [{ playerId: null, amount }] }],
+    });
+    expect(gameViewSchema.safeParse(debt(10)).success).toBe(true);
+    expect(gameViewSchema.safeParse(debt(-10)).success).toBe(false);
+    expect(
+      gameViewSchema.safeParse({
+        ...game,
+        log: [
+          {
+            seq: 1,
+            event: { type: "buildingBought", playerId: "p1", square: 1, level: 6, cost: 5 },
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects negative money and a jail value of 3", () => {
     expect(gameViewSchema.safeParse({ ...game, money: { p1: -1, p2: 0 } }).success).toBe(false);
     expect(gameViewSchema.safeParse({ ...game, jail: { p2: 3 } }).success).toBe(false);
@@ -107,6 +170,12 @@ describe("protocol", () => {
       { type: "action", action: { type: "buyProperty" } },
       { type: "action", reqId: "c3", action: { type: "declineProperty" } },
       { type: "action", action: { type: "payJailFee" } },
+      { type: "action", action: { type: "build", squareId: "kranufer" } },
+      { type: "action", action: { type: "sellBuilding", squareId: "kranufer" } },
+      { type: "action", action: { type: "mortgage", squareId: "kranufer" } },
+      { type: "action", action: { type: "redeem", squareId: "kranufer" } },
+      { type: "action", action: { type: "payDebt" } },
+      { type: "action", action: { type: "declareBankruptcy" } },
       { type: "host", reqId: "h1", action: { type: "skipTurn", turn: 2 } },
       { type: "host", action: { type: "removePlayer", playerId: "p2" } },
       { type: "host", action: { type: "transferHost", playerId: "p2" } },
@@ -124,6 +193,12 @@ describe("protocol", () => {
       { type: "action", action: { type: "buyProperty", extra: 1 } },
       { type: "action", action: { type: "declineProperty", extra: 1 } },
       { type: "action", action: { type: "payJailFee", extra: 1 } },
+      { type: "action", action: { type: "build" } },
+      { type: "action", action: { type: "build", squareId: "" } },
+      { type: "action", action: { type: "build", squareId: "x".repeat(65) } },
+      { type: "action", action: { type: "mortgage", squareId: 3 } },
+      { type: "action", action: { type: "payDebt", squareId: "kranufer" } },
+      { type: "action", action: { type: "declareBankruptcy", extra: 1 } },
       { type: "host", action: { type: "skipTurn", turn: 0 } },
       { type: "host", action: { type: "removePlayer" } },
       { type: "start", extra: true },
@@ -145,6 +220,8 @@ describe("protocol", () => {
       "STALE_TURN",
       "NOT_PRESENT",
       "NOT_ENOUGH_MONEY",
+      "UNKNOWN_SQUARE",
+      "NOT_MORTGAGED",
     ]) {
       expect(wsErrorCodeSchema.safeParse(code).success).toBe(true);
     }

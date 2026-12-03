@@ -4,9 +4,18 @@ import { getDecks } from "./boards/index.js";
 import { validateDecks } from "./cards/validate.js";
 import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
+import { appendLog } from "./log.js";
 import { shuffle } from "./shuffle.js";
 import { STATE_VERSION } from "./state-version.js";
-import type { DeckId, GameState, PlayerId, Rng, RuleConfig, SetupResult } from "./types.js";
+import type {
+  DeckId,
+  GameEvent,
+  GameState,
+  PlayerId,
+  Rng,
+  RuleConfig,
+  SetupResult,
+} from "./types.js";
 
 function isPlainObject(v: unknown): boolean {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return false;
@@ -72,15 +81,19 @@ export function createGame(input: CreateGameInput): SetupResult {
     owners: {},
     jail: {},
     doublesInTurn: 0,
+    buildings: {},
+    mortgaged: [],
+    interestDue: [],
+    debts: [],
+    resume: null,
+    log: [],
+    logSeq: 0,
     secret: { decks: secretDecks },
     stateVersion: STATE_VERSION,
   };
-  return {
-    ok: true,
-    state,
-    events: [
-      { type: "gameStarted", firstPlayerId: first },
-      { type: "turnStarted", playerId: first, turn: 1 },
-    ],
-  };
+  const events: GameEvent[] = [
+    { type: "gameStarted", firstPlayerId: first },
+    { type: "turnStarted", playerId: first, turn: 1 },
+  ];
+  return { ok: true, state: appendLog(state, events), events };
 }

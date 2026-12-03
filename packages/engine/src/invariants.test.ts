@@ -68,7 +68,7 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     if (e.type === "passedStart") expected += e.amount;
     else if (e.type === "propertyBought") expected -= e.price;
     else if (e.type === "jailFeePaid") expected -= e.amount;
-    else if (e.type === "bankrupt" && e.creditorId === null) expected -= e.money;
+    else if (e.type === "bankrupt") expected += e.buildingSale - e.toBank;
     else if (e.type === "playerRemoved") expected -= before.money[e.playerId]!;
   }
   expect(sum(after.money) - sum(before.money)).toBe(expected);

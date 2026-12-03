@@ -1,5 +1,6 @@
 import type { BoardDefinition } from "./board/types.js";
-import { declareBankruptcy, rentFor } from "./economy.js";
+import { bankruptAndPass } from "./economy.js";
+import { rentFor } from "./rent.js";
 import { START_BONUS } from "./rules/constants.js";
 import type { GameEvent, GameState, PlayerId } from "./types.js";
 
@@ -55,7 +56,7 @@ export function moveAndResolve(
     if (owner !== playerId) {
       const amount = rentFor(board, s, to);
       const balance = s.money[playerId] ?? 0;
-      if (balance < amount) return declareBankruptcy(s, playerId, owner, events);
+      if (balance < amount) return bankruptAndPass(s, board, playerId, [owner], events);
       s = {
         ...s,
         money: {

@@ -1,6 +1,6 @@
 # Regelwerk
 
-Stand: Phase 2 (Kernspiel). Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+Stand: Phase 3 in Arbeit (Gebäude, Hypotheken, Schulden, Ereignisprotokoll; Karten und Auktionen folgen). Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
 stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
 Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
@@ -30,7 +30,9 @@ Ein Brett ist Daten (eine Datei pro Brett, mit Validierung). Feldarten:
 
 Datenprüfung (Format): mindestens 4 Felder, eindeutige Feld-IDs, nicht leere Namen, Feld 0 ist der Start, genau
 ein Start und genau ein Gefängnis, jede Gruppe wird benutzt, jedes Kartenfeld verweist auf einen bekannten Stapel.
-Kaufpreis und Grundmiete sind positive ganze Zahlen.
+Kaufpreis und Grundmiete sind positive ganze Zahlen. Jede Gruppe hat positive, ganzzahlige Baukosten
+(`houseCost`); jedes Grundstück hat eine Mietleiter `buildRents` mit 5 positiven, streng steigenden ganzen
+Zahlen, deren erster Wert über der Grundmiete liegt.
 
 ### 2.1 Standardbrett „Lindenhafen“
 
@@ -59,12 +61,14 @@ Kartenfelder: 4 und 22 „Stadtanzeiger“, 13 und 31 „Fundbüro“ (beide Sta
 
 **Preisformel:** Die Grundstücke werden in Brettreihenfolge von 0 bis 27 durchgezählt (`k`).
 Kaufpreis = 60 + 20 · k (60 bis 600 K$), Grundmiete = Kaufpreis / 10 + 4 (10 bis 64 K$). Die Formel steht
-dokumentiert in der Brettdatei; die Zahlen werden daraus erzeugt.
+dokumentiert in der Brettdatei; die Zahlen werden daraus erzeugt. Baukosten und Mietleiter stehen in
+Abschnitt 8.1.
 
 ### 2.2 Testbrett
 
 `testbrett` (16 Felder, „Start“, „Feld N“, Gefängnis, „Geh ins Gefängnis“, Ruhefelder, vier Gruppen, ein leerer
-Stapel) bleibt für Tests. Seine Preise und Mieten sind absichtlich hoch, damit Bot-Partien schnell enden.
+Stapel) bleibt für Tests. Seine Preise, Mieten und Baukosten sind von Hand gesetzt und absichtlich hart, damit Bot-Partien schnell enden;
+Gruppe 2 hat bewusst günstige Häuser und eine mäßige Mietleiter, damit in Bot-Partien Schuldenphasen vorkommen.
 
 ## 3. Spielablauf [umgesetzt]
 
@@ -92,19 +96,23 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - **Start passieren oder betreten:** 200 K$ von der Bank. Kein Bonus fürs genaue Betreten. Wer ins Gefängnis
   geschickt wird, bekommt kein Geld, auch wenn er dabei am Start vorbeikäme.
 - Geld, Besitz und Gefängnisstatus aller Spieler sind für alle sichtbar.
-- Kontostände werden nie negativ: wer nicht zahlen kann, ist bankrott (Abschnitt 10).
+- Kontostände werden nie negativ. Wer eine Pflichtzahlung nicht sofort leisten kann, gerät in Schulden und muss
+  Gebäude verkaufen oder Hypotheken aufnehmen; reicht auch das nicht, ist er bankrott (Abschnitt 10).
 
-## 5. Grundstücke und Miete [umgesetzt]
+## 5. Grundstücke und Miete [Phase 3]
 
 - **Kauf:** Landet ein Spieler auf einem freien Grundstück, bekommt er ein Kaufangebot zum Kaufpreis. Er nimmt an
   (`buyProperty`, nur wenn sein Geld reicht) oder lehnt ab (`declineProperty`). Abgelehnt bleibt das Grundstück
-  frei; eine Auktion gibt es erst in Phase 3.
-- **Miete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Grundmiete. Gehören
-  dem Besitzer alle Grundstücke der Gruppe, verdoppelt sich die Miete. Auf eigenen Grundstücken passiert nichts.
+  vorerst frei; die Auktion nach einer Ablehnung kommt später in Phase 3 (Abschnitt 8.3).
+- **Grundmiete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Miete. Ohne
+  Gebäude ist das die Grundmiete; gehören dem Besitzer alle Grundstücke der Gruppe und ist keines davon mit einer
+  Hypothek belastet, verdoppelt sie sich (R4). Auf eigenen Grundstücken passiert nichts.
+- **Mit Gebäuden:** Die Miete steht auf der Mietleiter des Grundstücks, siehe Abschnitt 8.1.
+- **Hypothek:** Ein Grundstück mit Hypothek kassiert keine Miete (Ereignis `rentWaived`).
 - Wer im Gefängnis sitzt, kassiert weiter Miete.
-- Kann der Spieler die Miete nicht zahlen, ist er sofort bankrott gegenüber dem Besitzer (Abschnitt 10).
+- Kann der Spieler die Miete nicht sofort zahlen, gerät er in Schulden (Abschnitt 10).
 - **Ruhefeld** (Stadtpark): keine Wirkung. Eine Topf-Variante kommt frühestens in Phase 5.
-- **Kartenfelder:** in Phase 2 ohne Wirkung; Karteneffekte kommen in Phase 3.
+- **Kartenfelder:** noch ohne Wirkung; Karteneffekte kommen in Phase 3 (Abschnitt 7).
 
 ## 6. Gefängnis [umgesetzt]
 
@@ -128,37 +136,114 @@ Datenprüfung (Format): Stapel haben eindeutige IDs und nicht leere Namen, Karte
 braucht ein vorhandenes Zielfeld; bei `moveBy` ist `steps` eine ganze Zahl ungleich 0 mit |steps| kleiner als
 die Feldanzahl.
 
-## 8. Häuser, Hypotheken, Auktionen [Phase 3]
+## 8. Gebäude, Hypotheken, Auktionen [Phase 3]
 
-- Häuser und Hotels haben einen begrenzten Vorrat: 32 Häuser und 12 Hotels (entschieden, Frage 16).
-- Hypotheken und der Verkauf von Besitz zur Schuldentilgung kommen in Phase 3. Bis dahin ist ein Spieler, der eine
-  Zahlung nicht leisten kann, sofort bankrott.
+### 8.1 Gebäude
+
+- **Stufen:** Stufe 1 bis 4 sind Häuser, Stufe 5 ist das Hotel. Ein Hotel kostet einen weiteren Baukostenbetrag
+  und gibt die 4 Häuser an den Vorrat zurück (entschieden, Frage 18).
+- **Baukosten** je Gruppe nach der Brettseite ihres ersten Feldes: Seite 1 (Felder 0–8) 50 K$, Seite 2 (9–17)
+  100 K$, Seite 3 (18–26) 150 K$, Seite 4 (27–35) 200 K$. Formel: `houseCost = 50 · (⌊erstes Feld / 9⌋ + 1)`.
+  Damit kosten Altstadt und Hafenviertel 50, Gartenstadt und Universitätsviertel 100, Messeviertel und Bergviertel
+  150, Bankenviertel und Villenviertel 200 K$.
+- **Mietleiter:** Mit Grundmiete `r = Kaufpreis / 10 + 4` zahlen die Stufen 1 bis 5 jeweils `r · 5`, `r · 15`,
+  `r · 45`, `r · 62` und `r · 75`, gerundet auf volle 5 K$ (ab 2,5 aufwärts: `round5(x) = 5 · ⌊(x + 2,5) / 5⌋`).
+  Beispiele: Gerbergasse (r = 10) 50 / 150 / 450 / 620 / 750; Kranufer (r = 16) 80 / 240 / 720 / 990 / 1200;
+  Palais am Teich (r = 64) 320 / 960 / 2880 / 3970 / 4800 K$. Die Formel steht in der Brettdatei, die Zahlen
+  werden erzeugt (entschieden, Frage 18).
+- **Bauen** (`build`): Dem Spieler gehört die ganze Gruppe, kein Grundstück der Gruppe hat eine Hypothek, die
+  Stufe ist unter 5, das Geld reicht für die Baukosten, und der Vorrat hat ein Haus (Stufen 0 bis 3) bzw. ein
+  Hotel (Stufe 4).
+- **Gleichmäßig bauen:** Gebaut wird nur auf einem Grundstück mit der niedrigsten Stufe der Gruppe, verkauft nur
+  von einem mit der höchsten Stufe (Standard-Annahme zu Frage 18; änderbar).
+- **Verkaufen** (`sellBuilding`): Die Bank zahlt 50 % der Baukosten je Stufe zurück (Frage 18). Aus einem Hotel
+  wieder 4 Häuser zu machen braucht 4 Häuser im Vorrat, sonst `NO_SUPPLY`; ein teilweiser Rückbau ist nicht
+  möglich.
+- **Vorrat:** wird nicht gespeichert, sondern abgeleitet: 32 minus stehende Häuser, 12 minus stehende Hotels.
+- **Wann:** Der Spieler am Zug darf in den Phasen `roll` und `end` bauen und verkaufen, auch im Gefängnis und
+  zwischen Pasch-Würfen. In der Schuldenphase darf der aktuelle Schuldner nur Gebäude verkaufen und Hypotheken
+  aufnehmen, auch wenn er nicht am Zug ist.
+
+### 8.2 Hypotheken
+
+- Eine Hypothek zahlt 50 % des Kaufpreises (`mortgage`). Der Zins beträgt `i = ⌈Wert / 10⌉`; Auslösen
+  (`redeem`) kostet Wert + `i` (entschieden, Frage 19). Beispiel: Wert 30 K$, Auslösen 33 K$.
+- **Offene Zinsen nach einer Übernahme** (Abschnitt 10): Das Grundstück ist in `interestDue` vermerkt. Auslösen
+  kostet dann Wert + 2 · `i`; bei Lindenhafen-Werten sind das 20 %. Der Vermerk summiert sich nicht, es bleibt bei
+  höchstens +20 %. Beim Auslösen verschwindet der Vermerk.
+- **Gruppensperre:** Keine Hypothek, solange ein Grundstück der Gruppe Gebäude hat. Kein Bauen, solange ein
+  Grundstück der Gruppe eine Hypothek hat. In der Schuldenphase kann nicht ausgelöst werden.
+- Ein Grundstück mit Hypothek kassiert keine Miete.
+- Aufnehmen darf, wer am Zug ist (Phasen `roll`, `end`) sowie der aktuelle Schuldner in der Schuldenphase.
+
+### 8.3 Auktionen
+
+Die Auktion nach einer abgelehnten Kaufoption und die Versteigerung der Grundstücke eines bankrotten Spielers an
+die Bank folgen in Phase 3 (Wellen 3 und 4); die Regeln stehen dann in einem eigenen Kapitel.
 
 ## 9. Handel [Phase 4]
 
 Noch nicht gebaut.
 
-## 10. Bankrott und Spielende [umgesetzt]
+## 10. Schulden, Bankrott und Spielende [Phase 3]
 
-- Ein Spieler ist bankrott, sobald er eine Pflichtzahlung (Miete, Gefängnisgebühr nach dem dritten Fehlversuch)
-  nicht voll leisten kann.
-- **Schulden bei einem Spieler (Miete):** Sein gesamtes Restgeld und alle seine Grundstücke gehen an diesen
-  Spieler.
-- **Schulden bei der Bank:** Sein Restgeld geht an die Bank, seine Grundstücke werden wieder frei (eine Auktion
-  gibt es erst in Phase 3).
-- Der bankrotte Spieler scheidet aus, sein Kontostand ist 0, seine Figur verschwindet vom Brett. War er am Zug,
-  ist der nächste Spieler dran.
-- Bleibt danach nur noch ein Spieler übrig, endet die Partie und er gewinnt (`winnerIds`).
+### 10.1 Schulden
+
+- **Ursachen** (Frage 20): Miete (Gläubiger ist der Besitzer), die erzwungene Gefängnisgebühr (Bank), die
+  Karteneffekte `pay` und `payPerBuilding` (Bank), `payEachPlayer` (jeder andere verbleibende Spieler bekommt den
+  Betrag) und `collectFromEachPlayer` (jeder andere verbleibende Spieler schuldet dem aktiven Spieler den Betrag).
+- **Warteschlange:** Schulden, die nicht sofort bezahlt werden können, warten in einer Schlange (`debts`, der erste
+  Eintrag ist die aktuelle Schuld). Zahlen mehrere Spieler an eine Person, kommen die Zahler in Sitzreihenfolge
+  nach dem aktiven Spieler dran. Wer zahlen kann, zahlt sofort. Der aktuelle Schuldner handelt auch dann, wenn er
+  nicht am Zug ist (wie der Bietende in einer Auktion).
+- **Eintritt:** Wird eine Schuld aktuell, vergleicht die Engine Geld plus Liquidationswert (alle Gebäude zum
+  Verkaufspreis, ohne Rücksicht auf den Vorrat, plus die Hypothekenwerte der unbelasteten Grundstücke) mit dem
+  Gesamtbetrag. Ist die Summe kleiner, ist der Spieler sofort bankrott. Sonst beginnt die Schuldenphase (`debt`).
+- **In der Schuldenphase** (Frage 21): `sellBuilding`, `mortgage`, `payDebt` (nur der volle Gesamtbetrag, keine
+  Teilzahlung) und `declareBankruptcy` jederzeit.
+- **Danach:** Der Zug des aktiven Spielers geht weiter. Nach Miete oder Karte würfelt er nach einem Pasch noch
+  einmal, sonst folgt `end`. Nach der erzwungenen Gefängnisgebühr ist er frei und zieht mit seinem Wurf
+  (Standard-Annahme).
+
+### 10.2 Bankrott
+
+- **An einen Spieler** (Frage 22): (1) Alle Gebäude gehen zum Verkaufspreis an die Bank, die Häuser kehren in den
+  Vorrat zurück. (2) Das Geld des Schuldners plus der Verkaufserlös geht an den Gläubiger. (3) Alle Grundstücke
+  gehen an den Gläubiger; Hypotheken bleiben bestehen. (4) Für jede übernommene Hypothek zahlt der Gläubiger sofort
+  10 % Zins an die Bank, in Brettreihenfolge, soweit sein Geld reicht. Für den Rest wird der Zins fällig
+  (`interestDue`, Abschnitt 8.2). Das erzeugt nie eine neue Schuld. (5) Freibriefkarten gehen an den Gläubiger.
+- **An die Bank** (Frage 23): Das Geld geht an die Bank, Gebäude kehren in den Vorrat zurück, Hypotheken und
+  `interestDue` werden gelöscht. Alle Grundstücke werden nacheinander in Brettreihenfolge versteigert; alle
+  verbleibenden Spieler nehmen teil (ab Welle 4, vorher werden sie einfach frei). Freibriefkarten kommen unter den
+  Nachziehstapel.
+- **Mehrere Gläubiger** (`payEachPlayer`): Das Geld wird gleichmäßig auf die Spieler-Gläubiger verteilt (abgerundet),
+  der Rest geht an die Bank. Gebäude kehren ohne Auszahlung in den Vorrat zurück, die Grundstücke werden wie bei der
+  Bank versteigert. Sind die Gläubiger die Bank und genau ein Spieler (nach einer Entfernung), gilt dieselbe
+  Teilungsregel.
+- **`collectFromEachPlayer`:** Jeder Zahler schuldet nur dem aktiven Spieler; es ist ein gewöhnlicher Bankrott an
+  diesen Spieler.
+- **Host entfernt einen Spieler** (Frage 15): Grundstücke werden frei, Gebäude kehren in den Vorrat zurück,
+  Hypotheken und `interestDue` werden gelöscht, es gibt keine Auktion. Seine Schulden verfallen. Ist er Gläubiger,
+  geht sein Anteil an die Bank. Freibriefkarten kommen unter den Nachziehstapel.
+- **`skipTurn` in der Schuldenphase** (Frage 24): Der aktuelle Schuldner geht gegenüber seinen Gläubigern bankrott,
+  die Schlange läuft weiter.
+- **Reihenfolge der Arbeit:** erst die Schuldenschlange, dann die Auktionsschlange, dann der Fortgang des Zuges.
+- **Zug nach dem Bankrott:** War der Bankrotte am Zug, beginnt der nächste Spieler; seine Auktionen laufen zuerst,
+  dann würfelt er. War er nicht am Zug, laufen Schlange und Auktionen weiter, danach geht der aktive Spieler
+  weiter. Bleiben weniger als 2 Spieler, endet das Spiel und nichts wird versteigert.
+- Der bankrotte Spieler scheidet aus, sein Kontostand ist 0, seine Figur verschwindet vom Brett.
+- Bleibt nur noch ein Spieler übrig, endet die Partie und er gewinnt (`winnerIds`).
 
 ## 11. Host im Spiel [umgesetzt]
 
 Der Host hat im laufenden Spiel Zusatzfunktionen:
 
 - **Zug überspringen:** `skipTurn` mit der aktuellen Zugnummer `turn`. Ist sie veraltet, kommt `STALE_TURN`. Der
-  Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei), der nächste Spieler
-  folgt. Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch (entschieden, Frage 17).
-- **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei
-  (entschieden, Frage 15). War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
+  Zug endet in jeder Phase; ein offenes Kaufangebot verfällt (das Grundstück bleibt frei, keine Auktion), der
+  nächste Spieler folgt. In der Schuldenphase geht der aktuelle Schuldner bankrott (Abschnitt 10.2, Frage 24). Bei einem Spieler im Gefängnis zählt das Überspringen nicht als Fehlversuch (entschieden, Frage 17).
+- **Spieler entfernen:** `removePlayer`, dauerhaft. Sein Geld geht an die Bank, seine Grundstücke werden frei,
+  Gebäude, Hypotheken und Zinsvermerke verschwinden, seine Schulden verfallen (entschieden, Frage 15; Details
+  Abschnitt 10.2). War der entfernte Spieler am Zug, geht der Zug weiter. Bleiben weniger als 2 Spieler
   übrig (weder bankrott noch entfernt), endet das Spiel und der Rest gewinnt. Fehler: `UNKNOWN_PLAYER`,
   `PLAYER_REMOVED` (auch für bankrotte Spieler), `GAME_OVER`.
 - **Host übergeben:** der Host-Status geht an einen anwesenden anderen Spieler.
@@ -168,7 +253,9 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
 
 `NOT_YOUR_TURN`, `WRONG_PHASE` (Action passt nicht zur Zugphase oder zum Gefängnisstatus), `NOT_ENOUGH_MONEY`
 (Kauf oder Gefängnisgebühr ohne genug Geld), `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`,
-`UNKNOWN_PLAYER`, `PLAYER_REMOVED`.
+`UNKNOWN_PLAYER`, `PLAYER_REMOVED`. Neu in Phase 3: `UNKNOWN_SQUARE`, `NOT_OWNER`, `GROUP_INCOMPLETE`,
+`GROUP_MORTGAGED`, `UNEVEN_BUILDING`, `MAX_LEVEL`, `NO_SUPPLY`, `NO_BUILDING`, `HAS_BUILDINGS`,
+`ALREADY_MORTGAGED`, `NOT_MORTGAGED`.
 
 ### Testspezifikation
 
@@ -186,6 +273,8 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
   Kontostand wird negativ, gleiche Seeds ergeben gleiche Endzustände. Auf Lindenhafen laufen Bot-Spiele mit
   Aktionsgrenze und prüfen dieselben Invarianten.
 - Der Eingabezustand wird nie verändert.
+- Phase 3 (Gebäude, Hypotheken, Schulden): siehe Abschnitte 8 und 10; die Tests entstehen mit den jeweiligen
+  Wellen.
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
@@ -199,6 +288,11 @@ Der Server sendet nie den rohen Zustand, nur `viewFor(state, playerId)`. Die Rei
 (`secret.decks`) verlässt den Server nie; Clients sehen nur die Anzahl (`deckCounts`). Geld, Besitz,
 Gefängnisstatus und Bankrott sind öffentlich. `allowed` im View sagt dem Betrachter, welche Actions er gerade
 ausführen darf.
+
+**Ereignisprotokoll:** Der Zustand hält die letzten 30 Ereignisse mit fortlaufender Nummer (`seq`); der View
+kopiert sie. Alle Ereignisse sind öffentlich. Die Engine erzeugt nur strukturierte Ereignisse, die deutschen Texte
+schreibt der Client; er zeigt etwa 8 davon. Der View enthält außerdem Gebäude, Hypotheken, `interestDue`, den
+Vorrat, die Schuldenschlange, aktuelle Mieten und die Hypotheken- und Verkaufswerte je Grundstück.
 
 ## 14. Raum, Lobby, Aufräumen [umgesetzt]
 
@@ -215,5 +309,33 @@ ohne Wirkung (5), 7 Bankrott (10), 8 Startgeld 1500 K$ (3), 9 begrenzter Häuser
 
 Entschieden zu Beginn von Phase 3: 15 Besitz eines entfernten Spielers wird frei, sein Geld geht an die Bank (11),
 16 Vorrat 32 Häuser und 12 Hotels (8), 17 Überspringen im Gefängnis zählt nicht als Fehlversuch (11).
+
+Entschieden zu Phase 3 (Antworten des Projektinhabers, Frage 18 bis 25):
+
+- **18 Gebäude:** Stufen 1 bis 4 Häuser, Stufe 5 Hotel (kostet einen weiteren Baukostenbetrag und gibt 4 Häuser
+  zurück). Baukosten nach Brettseite 50 / 100 / 150 / 200 K$ (8.1). Mietleiter `r · 5 / 15 / 45 / 62 / 75`,
+  gerundet auf 5 K$ (8.1). Eine ganze Gruppe ohne Gebäude und ohne Hypothek zahlt doppelte Grundmiete (5).
+  Verkauf an die Bank zu 50 % der Baukosten; ein Hotel wird nur zu 4 Häusern zurückgebaut, wenn der Vorrat sie
+  hat, sonst `NO_SUPPLY`. Gleichmäßiges Bauen und Verkaufen ist die Standard-Annahme.
+- **19 Hypotheken:** 50 % des Kaufpreises, Auslösen mit 10 % Zins, aufgerundet (8.2). Offene Zinsen nach einer
+  Übernahme erhöhen das Auslösen auf Wert + 2 · Zins, ohne sich aufzusummieren. Gruppensperre (8.2).
+- **20 Schulden:** Ursachen Miete, Gefängnisgebühr und Karten; nicht sofort zahlbare Schulden warten in einer
+  Schlange, in der Schuldenphase kann der Schuldner verkaufen, beleihen, bezahlen oder aufgeben (10.1).
+- **21 Schuldenphase:** `sellBuilding`, `mortgage`, `payDebt` (nur voll) und `declareBankruptcy`; kein Auslösen.
+  Ist Geld plus Liquidationswert zu klein, ist der Spieler sofort bankrott (10.1).
+- **22 Bankrott an einen Spieler:** Gebäude werden verkauft, Geld und Grundstücke gehen an den Gläubiger,
+  Hypotheken bleiben, der Gläubiger zahlt 10 % Zins je Hypothek, soweit sein Geld reicht, der Rest wird als
+  Zinsvermerk fällig (10.2).
+- **23 Bankrott an die Bank:** Gebäude zurück in den Vorrat, Hypotheken gelöscht, alle Grundstücke werden an
+  alle Verbleibenden versteigert (10.2).
+- **24 Host überspringt in der Schuldenphase:** Der Schuldner geht bankrott, die Schlange läuft weiter (10.2).
+- **25 Mehrere Gläubiger und Karten:** Kartenwirkungen `moveTo`, `moveBy`, `receive`, `pay`, `payPerBuilding`,
+  `goToJail`, `jailFree`, `payEachPlayer`, `collectFromEachPlayer`; bei mehreren Gläubigern wird das Geld gleich
+  verteilt, der Rest geht an die Bank; zwei Stapel zu je 16 Karten mit je einem Freibrief; Auktionen rundenbasiert
+  mit Mindestgebot 10 K$ und Schritt 10 K$. Die Kapitel zu Karten und Auktionen folgen mit Welle 3.
+
+Als Standard-Annahmen (Umsetzungsentscheidungen, vom Projektinhaber änderbar) gelten: gleichmäßiges Bauen, Vorrat
+nur abgeleitet, Bau und Verkauf in den Phasen `roll` und `end`, Fortgang des Zuges nach den Schulden (10.1), kein
+Zinsvermerk-Aufsummieren, Teilungsregel im gemischten Fall und Größe des Ereignisprotokolls (30 Einträge).
 
 Offen: keine.

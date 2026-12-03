@@ -54,10 +54,10 @@ describe("validateBoard", () => {
   });
   it("rejects group problems", () => {
     const b = clone();
-    b.groups.push({ id: "gruppe-1", name: "dup" });
+    b.groups.push({ id: "gruppe-1", name: "dup", houseCost: 50 });
     expect(errorsOf(b).join()).toContain("duplicate group");
     const c = clone();
-    c.groups.push({ id: "gruppe-9", name: "unused" });
+    c.groups.push({ id: "gruppe-9", name: "unused", houseCost: 50 });
     expect(errorsOf(c).join()).toContain("has no squares");
     const d = clone();
     d.squares[1] = {
@@ -67,6 +67,7 @@ describe("validateBoard", () => {
       groupId: "nope",
       price: 100,
       rent: 10,
+      buildRents: [20, 30, 40, 50, 60],
     };
     expect(errorsOf(d).join()).toContain("unknown group");
   });
@@ -96,6 +97,30 @@ describe("validateBoard", () => {
       const sc = c.squares[1]!;
       if (sc.kind === "property") sc.rent = bad;
       expect(errorsOf(c).join()).toContain("invalid rent");
+    }
+  });
+  it("rejects an invalid house cost", () => {
+    for (const bad of [0, -50, 12.5]) {
+      const b = clone();
+      b.groups[0]!.houseCost = bad;
+      expect(errorsOf(b).join()).toContain("invalid house cost");
+    }
+  });
+  it("rejects an invalid build rent ladder", () => {
+    const ladders: number[][] = [
+      [1, 2, 3, 4],
+      [5000, 5001, 5002, 5003, 5004, 5005],
+      [0, 5, 6, 7, 8],
+      [5000, 5000, 5001, 5002, 5003],
+      [5000, 6000, 5500, 7000, 8000],
+      [4000, 5000, 6000, 7000, 8000],
+      [5000.5, 6000, 7000, 8000, 9000],
+    ];
+    for (const bad of ladders) {
+      const b = clone();
+      const sq = b.squares[1]!;
+      if (sq.kind === "property") sq.buildRents = bad as unknown as typeof sq.buildRents;
+      expect(errorsOf(b).join()).toContain("invalid build rent ladder");
     }
   });
   it("allows several goToJail squares", () => {

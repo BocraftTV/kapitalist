@@ -68,6 +68,12 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 { "type": "action", "reqId": "c3", "action": { "type": "buyProperty" } }
 { "type": "action", "reqId": "c4", "action": { "type": "declineProperty" } }
 { "type": "action", "reqId": "c5", "action": { "type": "payJailFee" } }
+{ "type": "action", "reqId": "c6", "action": { "type": "build", "squareId": "kranufer" } }
+{ "type": "action", "reqId": "c7", "action": { "type": "sellBuilding", "squareId": "kranufer" } }
+{ "type": "action", "reqId": "c8", "action": { "type": "mortgage", "squareId": "kranufer" } }
+{ "type": "action", "reqId": "c9", "action": { "type": "redeem", "squareId": "kranufer" } }
+{ "type": "action", "reqId": "c10", "action": { "type": "payDebt" } }
+{ "type": "action", "reqId": "c11", "action": { "type": "declareBankruptcy" } }
 ```
 
 - `hello` muss die erste Nachricht sein und binnen 5 s eintreffen, sonst (oder bei falschem Token/Raum)
@@ -82,6 +88,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   im Gefängnis in Phase `roll`) und `endTurn` (Zug beenden, nur in Phase `end`). `reqId` ist optional
   und wird in Fehlern zurückgegeben. Die Spieler-Identität kommt aus der Verbindung, nie aus der Nachricht. Der
   Server würfelt; das Ergebnis steht im Snapshot (`game.lastRoll`).
+  Neu: `build`, `sellBuilding`, `mortgage`, `redeem` tragen `squareId` (Grundstücks-ID, 1–64 Zeichen); `payDebt`
+  (die ganze Schuld zahlen) und `declareBankruptcy` haben kein Feld. Alle anderen Actions sind strikt ohne
+  Zusatzfelder.
 - `host`: nur Host. `skipTurn` (`turn` ganzzahlig ≥ 1, muss die aktuelle `game.turn` sein, sonst `STALE_TURN`; der
   Zug des aktiven Spielers endet) oder `removePlayer` (`playerId`, 1–64 Zeichen; in der Lobby wird der Sitz
   freigegeben, im Spiel scheidet der Spieler dauerhaft aus). Der Host kann sich nicht selbst entfernen
@@ -131,12 +140,28 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "offerSquare": 7,
       "jailFee": 50,
       "deckCounts": { "stadtanzeiger": 0, "fundbuero": 0 },
+      "buildings": { "kranufer": 2 },
+      "mortgaged": [],
+      "interestDue": [],
+      "supply": { "houses": 30, "hotels": 12 },
+      "debts": [],
+      "rents": { "kranufer": 240 },
+      "terms": { "kranufer": { "mortgage": 80, "redeem": 88, "sell": 25 } },
+      "log": [
+        { "seq": 41, "event": { "type": "diceRolled", "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 } }
+      ],
       "allowed": {
         "rollDice": false,
         "endTurn": false,
         "buyProperty": true,
         "declineProperty": true,
-        "payJailFee": false
+        "payJailFee": false,
+        "build": [],
+        "sellBuilding": [],
+        "mortgage": [],
+        "redeem": [],
+        "payDebt": false,
+        "declareBankruptcy": false
       }
     }
   }
@@ -150,9 +175,26 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 - `game.allowed` gilt nur für den Empfänger. Alle fünf Werte sind nur `true`, wenn der Empfänger am Zug und nicht
   entfernt oder bankrott ist und die Partie läuft. Dazu: `rollDice` in Phase `roll`; `endTurn` in Phase `end`;
   `declineProperty` in Phase `buy`; `buyProperty` in Phase `buy` und genug Geld für den Preis; `payJailFee` in
-  Phase `roll`, im Gefängnis und mit genug Geld. Der Client rechnet keine Regeln nach.
+  Phase `roll`, im Gefängnis und mit genug Geld. Der Client rechnet keine Regeln nach. Die Felder `build`,
+  `sellBuilding`, `mortgage` und `redeem` sind Listen von Grundstücks-IDs, auf die die Action jetzt erlaubt ist;
+  `payDebt` und `declareBankruptcy` sind nur in Phase `debt` für den aktuellen Schuldner `true`.
+- Akteur: In Phase `debt` ist nicht der aktive Spieler, sondern der aktuelle Schuldner (`game.debts[0].debtorId`)
+  am Zug und darf Actions senden, auch wenn er nicht aktiv ist; alle anderen bekommen `NOT_YOUR_TURN`. In Phase
+  `debt` sind nur `sellBuilding`, `mortgage`, `payDebt` und `declareBankruptcy` erlaubt (sonst `WRONG_PHASE`).
+- Gebäude und Hypotheken: `game.buildings` (Grundstücks-ID → Stufe 1–5, 5 = Hotel; kein Schlüssel = leer),
+  `game.mortgaged` und `game.interestDue` (Grundstücks-IDs), `game.supply` (`houses`, `hotels` im Vorrat der
+  Bank), `game.rents` (aktuelle Miete je Grundstück in Besitz) und `game.terms` (je Grundstück in Besitz
+  `mortgage`, `redeem`, `sell` in K$). Die Beträge kommen vom Server; der Client rechnet nicht nach.
+- Schulden: `game.debts` ist die Schuldenwarteschlange, `[0]` ist die aktuelle Schuld; nicht leer nur in Phase
+  `debt`. Eine Schuld hat `debtorId`, `reason` (`rent`, `jailFee`, `card`) und `creditors` (Liste aus `playerId`
+  und `amount`; `playerId: null` ist die Bank).
+- `game.log`: die letzten 30 Ereignisse, älteste zuerst, je `{ seq, event }` mit streng steigendem `seq`. Alle
+  Ereignisse sind öffentlich; die deutschen Texte schreibt der Client. Der Ereignistyp steht in `event.type`
+  (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold`,
+  `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
+  `debtStarted`, `debtPaid`).
 - `game.turnPhase`: `roll` (der aktive Spieler muss würfeln), `buy` (er steht auf einem freien Grundstück und
-  muss kaufen oder ablehnen; `game.offerSquare` ist der Feldindex) oder `end` (der Zug kann enden). Nach einem
+  muss kaufen oder ablehnen; `game.offerSquare` ist der Feldindex) oder `end` (der Zug kann enden) oder `debt` (ein Schuldner muss zahlen oder aufgeben). Nach einem
   Pasch folgt statt `end` wieder `roll`.
 - `game.money`, `game.owners` (Grundstücks-ID → Besitzer; freie Felder fehlen), `game.jail` (Schlüssel vorhanden =
   im Gefängnis, Wert = Fehlversuche 0–2), `game.bankruptPlayerIds`, `game.doublesInTurn` und `game.jailFee`
@@ -167,8 +209,10 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 - Fehlercodes: Protokoll `BAD_MESSAGE`, `NOT_AUTHENTICATED`, `RATE_LIMITED`, `NOT_HOST`, `NOT_IN_LOBBY`,
   `NOT_IN_GAME`, `NOT_ENOUGH_PLAYERS`, `START_FAILED`, `INTERNAL`, `STATE_UNSUPPORTED` (Raum beendet),
   `NOT_FINISHED`, `CANNOT_REMOVE_SELF`, `ALREADY_HOST`, `NOT_PRESENT`; Engine `NOT_YOUR_TURN`, `WRONG_PHASE`,
-  `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `NOT_ENOUGH_MONEY` (Kauf oder
-  Gefängnisgebühr ohne genug Geld)
+  `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `NOT_ENOUGH_MONEY` (Kauf, Bau oder
+  Gefängnisgebühr ohne genug Geld), `UNKNOWN_SQUARE`, `NOT_OWNER`, `GROUP_INCOMPLETE`, `GROUP_MORTGAGED`,
+  `UNEVEN_BUILDING`, `MAX_LEVEL`, `NO_SUPPLY`, `NO_BUILDING`, `HAS_BUILDINGS`, `ALREADY_MORTGAGED`,
+  `NOT_MORTGAGED`
   (Bedeutung: `docs/rules.md`; `GAME_OVER` ist die Engine-Absicherung, der Server meldet nach Spielende vorher
   `NOT_IN_GAME`).
 

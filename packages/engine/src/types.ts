@@ -21,9 +21,32 @@ export interface RuleConfig {}
 
 /**
  * `roll`: the active player has to roll (or pay the jail fee); `buy`: a purchase offer is open;
- * `end`: the turn can only be ended.
+ * `end`: the turn can only be ended; `debt`: the current debtor (`debts[0]`) has to settle.
  */
-export type TurnPhase = "roll" | "buy" | "end";
+export type TurnPhase = "roll" | "buy" | "end" | "debt";
+
+export type DebtReason = "rent" | "jailFee" | "card";
+
+/** One share of a debt. `playerId: null` is the bank. */
+export interface Creditor {
+  playerId: PlayerId | null;
+  amount: number;
+}
+
+export interface Debt {
+  debtorId: PlayerId;
+  creditors: Creditor[];
+  reason: DebtReason;
+}
+
+/** What the active player's turn does once all debts are settled. */
+export type Resume = { type: "phase"; phase: "roll" | "end" } | { type: "move"; steps: number };
+
+export interface LogEntry {
+  /** Running number, strictly increasing, never reset. */
+  seq: number;
+  event: GameEvent;
+}
 
 export interface RollRecord {
   /** Running number of the roll, never reset. */
@@ -64,6 +87,20 @@ export interface GameState {
   jail: Record<PlayerId, number>;
   /** Doubles in a row this turn that granted an extra roll (0..2). */
   doublesInTurn: number;
+  /** Property square ID to building level (1..4 houses, 5 hotel); no key = 0. */
+  buildings: Record<string, number>;
+  /** Property square IDs that are mortgaged. */
+  mortgaged: string[];
+  /** Mortgaged square IDs whose takeover interest is still open. */
+  interestDue: string[];
+  /** Open debts, `[0]` is the current one. Non-empty only in phase `debt`. */
+  debts: Debt[];
+  /** What the active player's turn does after all debts; null outside a debt flow. */
+  resume: Resume | null;
+  /** The last `EVENT_LOG_SIZE` events. */
+  log: LogEntry[];
+  /** Highest `seq` handed out so far. */
+  logSeq: number;
   secret: SecretState;
   stateVersion: number;
 }
@@ -73,7 +110,13 @@ export type Action =
   | { type: "endTurn" }
   | { type: "buyProperty" }
   | { type: "declineProperty" }
-  | { type: "payJailFee" };
+  | { type: "payJailFee" }
+  | { type: "build"; squareId: string }
+  | { type: "sellBuilding"; squareId: string }
+  | { type: "mortgage"; squareId: string }
+  | { type: "redeem"; squareId: string }
+  | { type: "payDebt" }
+  | { type: "declareBankruptcy" };
 
 /** Actions only the host can trigger. */
 export type HostAction =
@@ -88,7 +131,18 @@ export type ActionErrorCode =
   | "STALE_TURN"
   | "UNKNOWN_PLAYER"
   | "PLAYER_REMOVED"
-  | "NOT_ENOUGH_MONEY";
+  | "NOT_ENOUGH_MONEY"
+  | "UNKNOWN_SQUARE"
+  | "NOT_OWNER"
+  | "GROUP_INCOMPLETE"
+  | "GROUP_MORTGAGED"
+  | "UNEVEN_BUILDING"
+  | "MAX_LEVEL"
+  | "NO_SUPPLY"
+  | "NO_BUILDING"
+  | "HAS_BUILDINGS"
+  | "ALREADY_MORTGAGED"
+  | "NOT_MORTGAGED";
 
 export type SetupErrorCode = "INVALID_BOARD" | "INVALID_PLAYERS" | "INVALID_RULES";
 
@@ -121,7 +175,38 @@ export type GameEvent =
   | { type: "jailFeePaid"; playerId: PlayerId; amount: number; forced: boolean }
   | { type: "jailEscaped"; playerId: PlayerId }
   | { type: "jailRollFailed"; playerId: PlayerId; attempts: number }
-  | { type: "bankrupt"; playerId: PlayerId; creditorId: PlayerId | null; money: number }
+  | {
+      type: "bankrupt";
+      playerId: PlayerId;
+      creditorIds: PlayerId[];
+      /** Passed on to players. */
+      money: number;
+      /** Paid by the bank for sold buildings. */
+      buildingSale: number;
+      /** Cash that went to the bank. */
+      toBank: number;
+    }
+  | {
+      type: "buildingBought";
+      playerId: PlayerId;
+      square: SquareIndex;
+      level: number;
+      cost: number;
+    }
+  | {
+      type: "buildingSold";
+      playerId: PlayerId;
+      square: SquareIndex;
+      level: number;
+      refund: number;
+    }
+  | { type: "mortgageTaken"; playerId: PlayerId; square: SquareIndex; amount: number }
+  | { type: "mortgageRedeemed"; playerId: PlayerId; square: SquareIndex; amount: number }
+  | { type: "mortgageInterestPaid"; playerId: PlayerId; square: SquareIndex; amount: number }
+  | { type: "mortgageInterestDeferred"; playerId: PlayerId; square: SquareIndex }
+  | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; square: SquareIndex }
+  | { type: "debtStarted"; playerId: PlayerId; creditors: Creditor[]; reason: DebtReason }
+  | { type: "debtPaid"; playerId: PlayerId; creditors: Creditor[] }
   | { type: "turnEnded"; playerId: PlayerId; turn: number }
   | { type: "turnSkipped"; playerId: PlayerId; turn: number }
   | { type: "playerRemoved"; playerId: PlayerId }
@@ -149,6 +234,17 @@ export interface GameView {
   owners: Record<string, PlayerId>;
   jail: Record<PlayerId, number>;
   doublesInTurn: number;
+  buildings: Record<string, number>;
+  mortgaged: string[];
+  interestDue: string[];
+  /** Houses and hotels left in the bank. */
+  supply: { houses: number; hotels: number };
+  debts: Debt[];
+  /** Current rent per owned property square. */
+  rents: Record<string, number>;
+  /** Mortgage, redeem and building sale amounts per owned property square. */
+  terms: Record<string, { mortgage: number; redeem: number; sell: number }>;
+  log: LogEntry[];
   /** Square index of the active player's open offer (phase `buy`), else null. */
   offerSquare: SquareIndex | null;
   /** Jail fee in K$, so the client shows the amount without knowing rules. */
@@ -161,5 +257,11 @@ export interface GameView {
     buyProperty: boolean;
     declineProperty: boolean;
     payJailFee: boolean;
+    build: string[];
+    sellBuilding: string[];
+    mortgage: string[];
+    redeem: string[];
+    payDebt: boolean;
+    declareBankruptcy: boolean;
   };
 }

@@ -85,6 +85,24 @@ describe("lindenhafen", () => {
     expect(props[27]).toMatchObject({ price: 600, rent: 64 });
   });
 
+  it("sets the house cost by board side", () => {
+    expect(lindenhafen.groups.map((g) => g.houseCost)).toEqual([
+      50, 50, 100, 100, 150, 150, 200, 200,
+    ]);
+  });
+
+  it("follows the build rent formula", () => {
+    const round5 = (x: number) => 5 * Math.floor((x + 2.5) / 5);
+    for (const p of sq) {
+      if (p.kind !== "property") continue;
+      expect(p.buildRents).toEqual([5, 15, 45, 62, 75].map((f) => round5(p.rent * f)));
+    }
+    const byName = (n: string) => sq.find((s) => s.name === n);
+    expect(byName("Gerbergasse")).toMatchObject({ buildRents: [50, 150, 450, 620, 750] });
+    expect(byName("Kranufer")).toMatchObject({ buildRents: [80, 240, 720, 990, 1200] });
+    expect(byName("Palais am Teich")).toMatchObject({ buildRents: [320, 960, 2880, 3970, 4800] });
+  });
+
   it("has unique lowercase ASCII ids", () => {
     const ids = sq.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, getBoard } from "./index.js";
 import { createDiceRng } from "./test-rng.js";
-import type { GameState } from "./index.js";
-import { declareBankruptcy, rentFor } from "./economy.js";
+import type { GameEvent, GameState } from "./index.js";
+import { transferBankruptcy } from "./economy.js";
+import { rentFor } from "./rent.js";
 import { makeState } from "./testkit.js";
 import type { StateSpec } from "./testkit.js";
 
@@ -84,8 +85,10 @@ describe("bankruptcy", () => {
     expect(r.events).toContainEqual({
       type: "bankrupt",
       playerId: "p1",
-      creditorId: "p2",
+      creditorIds: ["p2"],
       money: base(7) - 1,
+      buildingSale: 0,
+      toBank: 0,
     });
   });
   it("to the bank: properties become free", () => {
@@ -95,13 +98,29 @@ describe("bankruptcy", () => {
       money: { p1: 10 },
       owners: { "feld-1": "p1", "feld-5": "p2" },
     });
-    const events: never[] = [];
-    const r = declareBankruptcy(s, "p1", null, events);
+    const events: GameEvent[] = [];
+    const r = transferBankruptcy(s, board, "p1", [], events);
     expect(r.owners).toEqual({ "feld-5": "p2" });
     expect(r.money).toMatchObject({ p1: 0, p2: 1500 });
     expect(r.jail).toEqual({});
     expect(r.bankruptPlayerIds).toEqual(["p1"]);
-    expect(r.activePlayerId).toBe("p2");
+    expect(r.activePlayerId).toBe("p1");
+    expect(events[0]).toMatchObject({ creditorIds: [], money: 0, buildingSale: 0, toBank: 10 });
+  });
+  it("splits cash between several creditors, the remainder goes to the bank", () => {
+    const s = makeState({ money: { p1: 100 } });
+    const events: GameEvent[] = [];
+    const r = transferBankruptcy(s, board, "p1", ["p2", "p3"], events);
+    expect(r.money).toEqual({ p1: 0, p2: 1550, p3: 1550 });
+    expect(events[0]).toMatchObject({ money: 100, toBank: 0 });
+    const odd = transferBankruptcy(
+      makeState({ money: { p1: 101 } }),
+      board,
+      "p1",
+      ["p2", "p3"],
+      [],
+    );
+    expect(odd.money.p2).toBe(1550);
   });
   it("ends the game with exactly one winner when 2 players remain", () => {
     const s = rentSpec({ players: ["p1", "p2"], money: { p1: 1 } });

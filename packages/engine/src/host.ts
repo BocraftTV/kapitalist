@@ -1,4 +1,5 @@
 import { alivePlayers, omit } from "./economy.js";
+import { appendLog } from "./log.js";
 import { nextTurn } from "./turn.js";
 import type { ActionResult, GameEvent, GameState, HostAction, Rng } from "./types.js";
 
@@ -11,7 +12,12 @@ const fail = (code: Extract<ActionResult, { ok: false }>["code"]): ActionResult 
  * Applies a host action. Check order: `GAME_OVER` first, then the action's own checks.
  * The host is not a player here; the server decides who may call this.
  */
-export function applyHostAction(state: GameState, action: HostAction, _rng: Rng): ActionResult {
+export function applyHostAction(state: GameState, action: HostAction, rng: Rng): ActionResult {
+  const result = applyHostActionInner(state, action, rng);
+  return result.ok ? { ...result, state: appendLog(result.state, result.events) } : result;
+}
+
+function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): ActionResult {
   if (state.winnerIds.length > 0) return fail("GAME_OVER");
   switch (action.type) {
     case "skipTurn": {

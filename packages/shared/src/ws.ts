@@ -1,12 +1,20 @@
 import { z } from "zod";
 import { lobbySettingsSchema, roomViewSchema } from "./view.js";
 
+const squareIdSchema = z.string().min(1).max(64);
+
 export const actionSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("rollDice") }),
   z.strictObject({ type: z.literal("endTurn") }),
   z.strictObject({ type: z.literal("buyProperty") }),
   z.strictObject({ type: z.literal("declineProperty") }),
   z.strictObject({ type: z.literal("payJailFee") }),
+  z.strictObject({ type: z.literal("build"), squareId: squareIdSchema }),
+  z.strictObject({ type: z.literal("sellBuilding"), squareId: squareIdSchema }),
+  z.strictObject({ type: z.literal("mortgage"), squareId: squareIdSchema }),
+  z.strictObject({ type: z.literal("redeem"), squareId: squareIdSchema }),
+  z.strictObject({ type: z.literal("payDebt") }),
+  z.strictObject({ type: z.literal("declareBankruptcy") }),
 ]);
 export type ActionMessage = z.infer<typeof actionSchema>;
 
@@ -88,6 +96,17 @@ export const wsErrorCodeSchema = z.enum([
   "UNKNOWN_PLAYER",
   "PLAYER_REMOVED",
   "NOT_ENOUGH_MONEY",
+  "UNKNOWN_SQUARE",
+  "NOT_OWNER",
+  "GROUP_INCOMPLETE",
+  "GROUP_MORTGAGED",
+  "UNEVEN_BUILDING",
+  "MAX_LEVEL",
+  "NO_SUPPLY",
+  "NO_BUILDING",
+  "HAS_BUILDINGS",
+  "ALREADY_MORTGAGED",
+  "NOT_MORTGAGED",
 ]);
 export type WsErrorCode = z.infer<typeof wsErrorCodeSchema>;
 
