@@ -3,6 +3,7 @@ import type { BoardDefinition } from "@kapitalist/engine/board-data";
 import type { CardEffectMessage, GameEventMessage } from "@kapitalist/shared";
 import { squareName } from "./game-text.js";
 import { formatMoney } from "./money.js";
+import { tradeSideText } from "./trade-text.js";
 
 export interface EventTextContext {
   name: (id: string) => string;
@@ -171,6 +172,26 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `${n(event.playerId)} beendet den Zug.`;
     case "turnSkipped":
       return `${n(event.playerId)} wird übersprungen.`;
+    case "tradeProposed":
+      return `${n(event.playerId)} bietet ${n(event.partnerId)} ${tradeSideText(event.offer, ctx.board)} und möchte dafür ${tradeSideText(event.request, ctx.board)}.`;
+    case "tradeAccepted":
+      return `${n(event.playerId)} nimmt das Angebot von ${n(event.partnerId)} an: ${tradeSideText(event.offer, ctx.board)} gegen ${tradeSideText(event.request, ctx.board)}.`;
+    case "tradeDeclined":
+      return `${n(event.playerId)} lehnt das Angebot von ${n(event.partnerId)} ab.`;
+    case "tradeWithdrawn":
+      return `${n(event.playerId)} zieht das Angebot an ${n(event.partnerId)} zurück.`;
+    case "tradeLapsed":
+      switch (event.reason) {
+        case "invalid":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} ist nicht mehr gültig und verfällt.`;
+        case "skipped":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} wird vom Spielleiter beendet.`;
+        case "removed":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} verfällt, weil ein Spieler entfernt wurde.`;
+        case "bankrupt":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} verfällt wegen eines Bankrotts.`;
+      }
+      return null;
     case "playerRemoved":
       return `${n(event.playerId)} wurde aus der Partie entfernt.`;
     case "gameEnded":

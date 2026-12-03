@@ -208,4 +208,25 @@ describe("eventText", () => {
     );
     expect(cardEffectText({ type: "jailFree" })).toBe("Du erhältst eine Freikarte fürs Gefängnis.");
   });
+  it("texts the trade events", () => {
+    const offer = { money: 100, squares: [testbrett.squares[1]!.id], jailCards: 0 };
+    const none = { money: 0, squares: [], jailCards: 1 };
+    expect(
+      t({ type: "tradeProposed", tradeId: 1, playerId: "a", partnerId: "b", offer, request: none }),
+    ).toBe(`Anna bietet Ben ${sq1} und 100 K$ und möchte dafür 1 Freibrief.`);
+    expect(
+      t({ type: "tradeAccepted", tradeId: 1, playerId: "b", partnerId: "a", offer, request: none }),
+    ).toBe(`Ben nimmt das Angebot von Anna an: ${sq1} und 100 K$ gegen 1 Freibrief.`);
+    expect(t({ type: "tradeDeclined", tradeId: 1, playerId: "b", partnerId: "a" })).toBe(
+      "Ben lehnt das Angebot von Anna ab.",
+    );
+    expect(t({ type: "tradeWithdrawn", tradeId: 1, playerId: "a", partnerId: "b" })).toBe(
+      "Anna zieht das Angebot an Ben zurück.",
+    );
+    for (const reason of ["invalid", "skipped", "removed", "bankrupt"] as const) {
+      const text = t({ type: "tradeLapsed", tradeId: 1, playerId: "a", partnerId: "b", reason });
+      expect(text).toContain("Anna");
+      expect(text).toContain("Ben");
+    }
+  });
 });
