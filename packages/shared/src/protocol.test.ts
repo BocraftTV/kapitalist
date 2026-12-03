@@ -54,6 +54,9 @@ const game = {
   supply: { houses: 32, hotels: 12 },
   debts: [],
   rents: { kranufer: 16 },
+  ferryRents: [25, 50, 100, 200],
+  utilityMultipliers: [4, 10],
+  utilityFactors: { "kraftwerk-am-kai": 4 },
   terms: { kranufer: { mortgage: 80, redeem: 88, sell: 25 } },
   auction: null,
   auctionQueue: [],
@@ -181,11 +184,57 @@ describe("protocol", () => {
       { type: "sentToJail", playerId: "p1", reason: "card" },
       { type: "auctionStarted", square: 7, reason: "declined" },
       { type: "auctionEnded", square: 7, reason: "noBids" },
+      {
+        type: "cardDrawn",
+        playerId: "p1",
+        deckId: "testkarten",
+        cardId: "c3",
+        effect: { type: "moveToNearest", kind: "ferry" },
+      },
+      { type: "taxPaid", playerId: "p1", square: 3, amount: 100 },
+      {
+        type: "ferryRent",
+        playerId: "p1",
+        ownerId: "p2",
+        square: 2,
+        owned: 2,
+        baseRent: 50,
+        multiplier: 2,
+        amount: 100,
+      },
+      {
+        type: "utilityRent",
+        playerId: "p1",
+        ownerId: "p2",
+        square: 6,
+        total: 7,
+        multiplier: 10,
+        amount: 70,
+      },
+      { type: "utilityDiceRolled", playerId: "p1", dice: [3, 4], total: 7 },
     ];
     for (const event of events) {
       const v = { ...game, log: [{ seq: 1, event }] };
       expect(gameViewSchema.safeParse(v).success, JSON.stringify(event)).toBe(true);
     }
+  });
+
+  it("rejects an unknown nearest kind and parses a tax debt", () => {
+    const bad = {
+      type: "cardDrawn",
+      playerId: "p1",
+      deckId: "d",
+      cardId: "c",
+      effect: { type: "moveToNearest", kind: "start" },
+    };
+    expect(gameViewSchema.safeParse({ ...game, log: [{ seq: 1, event: bad }] }).success).toBe(
+      false,
+    );
+    const tax = {
+      ...game,
+      debts: [{ debtorId: "p2", reason: "tax", creditors: [{ playerId: null, amount: 100 }] }],
+    };
+    expect(gameViewSchema.safeParse(tax).success).toBe(true);
   });
 
   it("rejects building level 6 and negative amounts", () => {

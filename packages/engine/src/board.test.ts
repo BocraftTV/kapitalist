@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { BoardDefinition } from "./board/types.js";
 import { validateBoard } from "./board/validate.js";
-import { getBoard, boardIds, DEFAULT_BOARD_ID, testbrett, lindenhafen } from "./board-data.js";
+import {
+  getBoard,
+  boardIds,
+  DEFAULT_BOARD_ID,
+  testbrett,
+  lindenhafen,
+  testhafen,
+} from "./board-data.js";
 
 const clone = (): BoardDefinition => JSON.parse(JSON.stringify(testbrett));
 
@@ -19,7 +26,7 @@ describe("validateBoard", () => {
     expect(getBoard(DEFAULT_BOARD_ID)).toBe(lindenhafen);
     expect(getBoard("testbrett")).toBe(testbrett);
     expect(getBoard("toString")).toBeUndefined();
-    expect(boardIds).toEqual(["testbrett", "lindenhafen"]);
+    expect(boardIds).toEqual(["testbrett", "lindenhafen", "testhafen"]);
   });
   it("rejects too few squares", () => {
     const b = clone();
@@ -127,5 +134,33 @@ describe("validateBoard", () => {
     const b = clone();
     b.squares[6] = { kind: "goToJail", id: "feld-6", name: "Noch einmal" };
     expect(validateBoard(b)).toEqual({ ok: true });
+  });
+  it("accepts testhafen", () => {
+    expect(validateBoard(testhafen)).toEqual({ ok: true });
+    expect(testhafen.squares).toHaveLength(16);
+  });
+  it("rejects a ferry without a price", () => {
+    const b = clone();
+    b.squares[6] = { kind: "ferry", id: "feld-6", name: "F", price: 0 };
+    expect(errorsOf(b).join()).toContain("invalid price");
+  });
+  it("rejects invalid tax amounts", () => {
+    for (const amount of [-1, 1.5]) {
+      const b = clone();
+      b.squares[6] = { kind: "tax", id: "feld-6", name: "S", amount };
+      expect(errorsOf(b).join()).toContain("invalid tax amount");
+    }
+  });
+  it("rejects more than 4 ferries and more than 2 utilities", () => {
+    const ferries = clone();
+    for (const i of [2, 6, 8, 10, 14]) {
+      ferries.squares[i] = { kind: "ferry", id: `f-${i}`, name: "F", price: 100 };
+    }
+    expect(errorsOf(ferries).join()).toContain("more than 4 ferries");
+    const utilities = clone();
+    for (const i of [2, 6, 8]) {
+      utilities.squares[i] = { kind: "utility", id: `u-${i}`, name: "U", price: 100 };
+    }
+    expect(errorsOf(utilities).join()).toContain("more than 2 utilities");
   });
 });

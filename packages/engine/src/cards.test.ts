@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { testbrett } from "./board-data.js";
+import { testbrett, testhafen } from "./board-data.js";
 import { getDecks } from "./boards/index.js";
 import type { DeckDef } from "./cards/types.js";
 import { validateDecks } from "./cards/validate.js";
@@ -85,5 +85,22 @@ describe("validateDecks", () => {
     const cards = getDecks("testbrett")![0]!.cards;
     expect(new Set(cards.map((c) => c.effect.type)).size).toBe(9);
     expect(cards.filter((c) => c.effect.type === "jailFree")).toHaveLength(1);
+  });
+});
+
+describe("moveToNearest validation", () => {
+  it("accepts the testhafen decks", () => {
+    expect(validateDecks(testhafen, getDecks("testhafen")!)).toEqual({ ok: true });
+  });
+  it("rejects a kind the board does not have", () => {
+    const d = deck([{ id: "a", effect: { type: "moveToNearest", kind: "ferry" } }]);
+    expect(errorsOf(d)).toContain("but the board has none");
+  });
+  it("rejects an invalid kind", () => {
+    const effect = {
+      type: "moveToNearest",
+      kind: "street",
+    } as unknown as DeckDef["cards"][0]["effect"];
+    expect(errorsOf(deck([{ id: "a", effect }]))).toContain("invalid nearest kind");
   });
 });

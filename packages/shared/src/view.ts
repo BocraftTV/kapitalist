@@ -21,7 +21,7 @@ export const creditorSchema = z.object({
   playerId: playerIdSchema.nullable(),
   amount: moneySchema,
 });
-export const debtReasonSchema = z.enum(["rent", "jailFee", "card"]);
+export const debtReasonSchema = z.enum(["rent", "jailFee", "card", "tax"]);
 export const debtSchema = z.object({
   debtorId: playerIdSchema,
   creditors: z.array(creditorSchema),
@@ -39,6 +39,7 @@ export const cardEffectSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("jailFree") }),
   z.object({ type: z.literal("payEachPlayer"), amount: moneySchema }),
   z.object({ type: z.literal("collectFromEachPlayer"), amount: moneySchema }),
+  z.object({ type: z.literal("moveToNearest"), kind: z.enum(["ferry", "utility"]) }),
 ]);
 export type CardEffectMessage = z.infer<typeof cardEffectSchema>;
 
@@ -87,6 +88,37 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     ownerId: playerIdSchema,
     square: squareIndexSchema,
     amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("taxPaid"),
+    playerId: playerIdSchema,
+    square: squareIndexSchema,
+    amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("ferryRent"),
+    playerId: playerIdSchema,
+    ownerId: playerIdSchema,
+    square: squareIndexSchema,
+    owned: z.number().int().min(1),
+    baseRent: moneySchema,
+    multiplier: z.number().int().positive(),
+    amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("utilityRent"),
+    playerId: playerIdSchema,
+    ownerId: playerIdSchema,
+    square: squareIndexSchema,
+    total: z.number().int().nonnegative(),
+    multiplier: z.number().int().positive(),
+    amount: moneySchema,
+  }),
+  z.object({
+    type: z.literal("utilityDiceRolled"),
+    playerId: playerIdSchema,
+    dice: z.tuple([z.number().int(), z.number().int()]),
+    total: z.number().int(),
   }),
   z.object({
     type: z.literal("rentWaived"),
@@ -262,9 +294,15 @@ export const gameViewSchema = z.object({
   }),
   /** Debt queue; `[0]` is the current one. Non-empty only in phase "debt". */
   debts: z.array(debtSchema),
-  /** Current rent per owned square ID. */
+  /** Current rent per owned property and ferry square ID (0 when mortgaged); utilities are not listed. */
   rents: z.record(z.string(), moneySchema),
-  /** Mortgage, redeem and sale amounts per owned square ID. */
+  /** Ferry rent by the number of ferries the owner holds (index 0 = one ferry). */
+  ferryRents: z.array(moneySchema),
+  /** Utility factor by the number of utilities the owner holds (index 0 = one utility). */
+  utilityMultipliers: z.array(z.number().int().positive()),
+  /** Current factor per owned utility square ID (0 when mortgaged); rent = dice total × factor. */
+  utilityFactors: z.record(z.string(), z.number().int().nonnegative()),
+  /** Mortgage, redeem and sale amounts per owned ownable square ID; `sell` is 0 for ferries and utilities. */
   terms: z.record(z.string(), termsSchema),
   /** The running auction (phase "auction"), else null. `highBid` 0 = no bid yet. */
   auction: z

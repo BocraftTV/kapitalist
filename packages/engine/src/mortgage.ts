@@ -1,3 +1,4 @@
+import { isOwnable } from "./board/types.js";
 import { getBoard } from "./boards/registry.js";
 import { actorOf } from "./actor.js";
 import type { BoardDefinition } from "./board/types.js";
@@ -25,7 +26,7 @@ function check(
   const board = getBoard(state.boardId);
   if (!board) return "UNKNOWN_BOARD";
   const index = board.squares.findIndex((s) => s.id === squareId);
-  if (index < 0 || board.squares[index]!.kind !== "property") return "UNKNOWN_SQUARE";
+  if (index < 0 || !isOwnable(board.squares[index])) return "UNKNOWN_SQUARE";
   if (state.owners[squareId] !== playerId) return "NOT_OWNER";
   return { board, index };
 }

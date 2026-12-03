@@ -145,6 +145,39 @@ describe("eventText", () => {
       `Die Versteigerung von ${sq1} wird abgebrochen.`,
     );
   });
+  it("texts tax and the ferry and utility rents", () => {
+    expect(t({ type: "taxPaid", playerId: "a", square: 1, amount: 100 })).toBe(
+      `Anna zahlt ${sq1}: 100 K$ an die Bank.`,
+    );
+    const ferry = {
+      type: "ferryRent",
+      playerId: "a",
+      ownerId: "b",
+      square: 1,
+      owned: 2,
+      baseRent: 50,
+      multiplier: 1,
+      amount: 50,
+    } as const;
+    expect(t(ferry)).toBeNull();
+    expect(t({ ...ferry, multiplier: 2, amount: 100 })).toBe(
+      `Miete für ${sq1}: 2 × 50 K$ = 100 K$.`,
+    );
+    expect(
+      t({
+        type: "utilityRent",
+        playerId: "a",
+        ownerId: "b",
+        square: 1,
+        total: 7,
+        multiplier: 10,
+        amount: 70,
+      }),
+    ).toBe(`Miete für ${sq1}: Augensumme 7 × 10 = 70 K$.`);
+    expect(t({ type: "utilityDiceRolled", playerId: "a", dice: [3, 4], total: 7 })).toBe(
+      "Anna würfelt für das Werk neu: 3 + 4 = 7.",
+    );
+  });
   it("texts every card effect", () => {
     expect(cardEffectText({ type: "moveBy", steps: -3 })).toBe("Zieh 3 Felder zurück.");
     expect(cardEffectText({ type: "moveBy", steps: 1 })).toBe("Zieh 1 Feld vor.");
@@ -158,6 +191,12 @@ describe("eventText", () => {
       "Du zahlst 4 K$ pro Haus und 11 K$ pro Hotel.",
     );
     expect(cardEffectText({ type: "goToJail" })).toBe("Du gehst ins Gefängnis.");
+    expect(cardEffectText({ type: "moveToNearest", kind: "ferry" })).toBe(
+      "Rück vor zum nächsten Anleger.",
+    );
+    expect(cardEffectText({ type: "moveToNearest", kind: "utility" })).toBe(
+      "Rück vor zum nächsten Werk.",
+    );
     expect(cardEffectText({ type: "jailFree" })).toBe("Du erhältst eine Freikarte fürs Gefängnis.");
   });
 });

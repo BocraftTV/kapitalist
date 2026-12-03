@@ -2,6 +2,7 @@
 export type CardEffect =
   | { type: "moveTo"; squareId: string }
   | { type: "moveBy"; steps: number }
+  | { type: "moveToNearest"; kind: "ferry" | "utility" }
   | { type: "receive"; amount: number }
   | { type: "pay"; amount: number }
   | { type: "payPerBuilding"; perHouse: number; perHotel: number }

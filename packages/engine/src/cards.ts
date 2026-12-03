@@ -92,6 +92,16 @@ function applyEffect(
     }
     case "moveBy":
       return moveAndResolve(state, board, playerId, effect.steps, events, rng, true);
+    case "moveToNearest": {
+      let steps = 0;
+      for (let i = 1; i <= size; i++)
+        if (board.squares[(from + i) % size]!.kind === effect.kind) {
+          steps = i;
+          break;
+        }
+      if (steps === 0) return { ...state, turnPhase: followUpOf(state) };
+      return moveAndResolve(state, board, playerId, steps, events, rng, true, effect.kind);
+    }
     case "receive":
       events.push({ type: "cardReceived", playerId, amount: effect.amount });
       return {

@@ -26,3 +26,11 @@ export const EVENT_LOG_SIZE = 30;
 export const AUCTION_MIN_BID = 10;
 /** Bids rise in multiples of this step, in K$. */
 export const AUCTION_STEP = 10;
+/** Ferry rent by the number of ferries the owner holds (index 0 = one ferry), in K$. */
+export const FERRY_RENTS = [25, 50, 100, 200] as const;
+/** Utility rent = dice total × factor, by the number of utilities the owner holds (index 0 = one). */
+export const UTILITY_MULTIPLIERS = [4, 10] as const;
+/** A "nearest ferry" card multiplies the ferry rent by this. */
+export const CARD_FERRY_RENT_MULTIPLIER = 2;
+/** A "nearest utility" card: the player rolls again and pays this factor × the new dice total. */
+export const CARD_UTILITY_DICE_MULTIPLIER = 10;

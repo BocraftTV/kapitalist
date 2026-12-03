@@ -30,6 +30,7 @@ const reasonTexts: Record<Debt["reason"], string> = {
   rent: "Miete",
   jailFee: "Gefängnisgebühr",
   card: "Karte",
+  tax: "Steuer",
 };
 
 export function reasonText(reason: Debt["reason"]): string {

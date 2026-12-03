@@ -1,3 +1,4 @@
+import { isOwnable } from "./board/types.js";
 import { getBoard } from "./boards/registry.js";
 import { omit } from "./economy.js";
 import { actorOf } from "./actor.js";
@@ -123,7 +124,7 @@ function applyActionInner(
       if (!board) return fail("UNKNOWN_BOARD");
       const square = state.positions[playerId] ?? 0;
       const sq = board.squares[square];
-      if (!sq || sq.kind !== "property") return fail("WRONG_PHASE");
+      if (!isOwnable(sq)) return fail("WRONG_PHASE");
       const money = state.money[playerId] ?? 0;
       if (money < sq.price) return fail("NOT_ENOUGH_MONEY");
       const events: GameEvent[] = [{ type: "propertyBought", playerId, square, price: sq.price }];

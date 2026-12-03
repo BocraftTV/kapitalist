@@ -1,5 +1,5 @@
 // Test helper (not in the build): builds a GameState on testbrett.
-import { testbrettDecks } from "./boards/testbrett.cards.js";
+import { getDecks } from "./boards/index.js";
 import { START_MONEY } from "./rules/constants.js";
 import { defaultRules } from "./rules/defaults.js";
 import { STATE_VERSION } from "./state-version.js";
@@ -16,6 +16,7 @@ import type {
 } from "./types.js";
 
 export interface StateSpec {
+  boardId?: string;
   players?: PlayerId[];
   active?: PlayerId;
   turnPhase?: TurnPhase;
@@ -42,6 +43,8 @@ export interface StateSpec {
 
 export function makeState(spec: StateSpec = {}): GameState {
   const players = spec.players ?? ["p1", "p2", "p3"];
+  const boardId = spec.boardId ?? "testbrett";
+  const decks = getDecks(boardId) ?? [];
   const positions: Record<PlayerId, SquareIndex> = {};
   const money: Record<PlayerId, number> = {};
   for (const id of players) {
@@ -49,7 +52,7 @@ export function makeState(spec: StateSpec = {}): GameState {
     money[id] = spec.money?.[id] ?? START_MONEY;
   }
   return {
-    boardId: "testbrett",
+    boardId,
     rules: { ...defaultRules },
     playerOrder: [...players],
     activePlayerId: spec.active ?? players[0]!,
@@ -76,8 +79,8 @@ export function makeState(spec: StateSpec = {}): GameState {
     log: [...(spec.log ?? [])],
     logSeq: spec.log?.at(-1)?.seq ?? 0,
     secret: {
-      decks: Object.fromEntries(testbrettDecks.map((d) => [d.id, d.cards.map((c) => c.id)])),
-      discards: Object.fromEntries(testbrettDecks.map((d) => [d.id, []])),
+      decks: Object.fromEntries(decks.map((d) => [d.id, d.cards.map((c) => c.id)])),
+      discards: Object.fromEntries(decks.map((d) => [d.id, []])),
     },
     stateVersion: STATE_VERSION,
   };

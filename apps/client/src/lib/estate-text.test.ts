@@ -4,6 +4,7 @@ import {
   debtText,
   levelText,
   mortgageLabel,
+  reasonText,
   redeemLabel,
   sellLabel,
   statusText,
@@ -27,6 +28,9 @@ describe("estate-text", () => {
   it("builds the status line", () => {
     expect(statusText(2, true, true)).toBe("2 Häuser, Hypothek, Zinsen offen");
     expect(statusText(0, false, false)).toBe("unbebaut");
+  });
+  it("names the tax reason", () => {
+    expect(reasonText("tax")).toBe("Steuer");
   });
   it("describes debts", () => {
     expect(

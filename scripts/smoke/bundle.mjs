@@ -94,9 +94,14 @@ export function buildSection() {
     // writes `effect:<schema>`, not `effect:{type:"`).
     /effect:\{type:["'`]/.test(bundle) ? "card effect data" : null,
     // String literals only present in engine rule code or deck data.
-    ...["dice rng: sequence exhausted", "testbrettDecks", "lindenhafenDecks", "Testkarten"].filter(
-      (n) => bundle.includes(n),
-    ),
+    ...[
+      "dice rng: sequence exhausted",
+      "testbrettDecks",
+      "lindenhafenDecks",
+      "testhafenDecks",
+      "Hafenkarten",
+      "Testkarten",
+    ].filter((n) => bundle.includes(n)),
   ].filter(Boolean);
   check(
     leaked.length === 0,

@@ -1,3 +1,4 @@
+import { isOwnable } from "./board/types.js";
 import { getBoard } from "./boards/registry.js";
 import { actorOf } from "./actor.js";
 import { buildingOptions, supplyLeft } from "./building.js";
@@ -6,9 +7,9 @@ import { jailCardOptions } from "./cards.js";
 import { debtOptions } from "./debt.js";
 import { alivePlayers } from "./economy.js";
 import { mortgageOptions } from "./mortgage.js";
-import { rentFor } from "./rent.js";
+import { rentFor, utilityFactor } from "./rent.js";
 import { allPropertyTerms } from "./terms.js";
-import { JAIL_FEE } from "./rules/constants.js";
+import { FERRY_RENTS, JAIL_FEE, UTILITY_MULTIPLIERS } from "./rules/constants.js";
 import type { GameState, GameView, PlayerId } from "./types.js";
 
 /** The only way state leaves the engine: a field-by-field copy, never `secret` or `stateVersion`. */
@@ -22,15 +23,18 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
   const phase = state.turnPhase;
   const board = getBoard(state.boardId);
   const rents: Record<string, number> = {};
+  const utilityFactors: Record<string, number> = {};
   if (board)
     board.squares.forEach((sq, index) => {
-      if (state.owners[sq.id] !== undefined) rents[sq.id] = rentFor(board, state, index);
+      if (state.owners[sq.id] === undefined) return;
+      if (sq.kind === "utility") utilityFactors[sq.id] = utilityFactor(board, state, index);
+      else rents[sq.id] = rentFor(board, state, index);
     });
   const debt = debtOptions(state, playerId);
   const auction = auctionOptions(state, playerId);
   const offerSquare = phase === "buy" ? (state.positions[state.activePlayerId] ?? 0) : null;
   const offered = offerSquare === null ? undefined : board?.squares[offerSquare];
-  const price = offered?.kind === "property" ? offered.price : Infinity;
+  const price = isOwnable(offered) ? offered.price : Infinity;
   return {
     boardId: state.boardId,
     playerOrder: [...state.playerOrder],
@@ -57,6 +61,9 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
       creditors: d.creditors.map((c) => ({ ...c })),
     })),
     rents,
+    ferryRents: [...FERRY_RENTS],
+    utilityMultipliers: [...UTILITY_MULTIPLIERS],
+    utilityFactors,
     terms: board ? allPropertyTerms(board, state) : {},
     log: JSON.parse(JSON.stringify(state.log)) as GameView["log"],
     offerSquare,
