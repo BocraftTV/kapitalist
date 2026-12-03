@@ -1,8 +1,8 @@
 import { getBoard } from "./board-data.js";
-import { bankruptAndPass, omit } from "./economy.js";
+import { omit } from "./economy.js";
 import { actorOf } from "./actor.js";
 import { build, sellBuilding } from "./building.js";
-import { declareBankruptcyAction, payDebt } from "./debt.js";
+import { charge, debtTotal, declareBankruptcyAction, liquidationValue, payDebt } from "./debt.js";
 import { appendLog } from "./log.js";
 import { mortgage, redeem } from "./mortgage.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
@@ -60,7 +60,9 @@ function applyActionInner(
       const lastAttempt = inJail && !isDouble && attempts + 1 >= MAX_JAIL_ATTEMPTS;
       const tripleDouble = !inJail && isDouble && state.doublesInTurn + 1 === MAX_DOUBLES;
       // Whether the token moves: not on a failed jail roll, not on the third double.
-      const moves = inJail ? isDouble || (lastAttempt && money >= JAIL_FEE) : !tripleDouble;
+      const moves = inJail
+        ? isDouble || (lastAttempt && money + liquidationValue(state, board, playerId) >= JAIL_FEE)
+        : !tripleDouble;
       const to = moves ? target : from;
       const seq = state.rollSeq + 1;
       const events: GameEvent[] = [
@@ -84,18 +86,24 @@ function applyActionInner(
           };
         } else {
           events.push({ type: "jailRollFailed", playerId, attempts: MAX_JAIL_ATTEMPTS });
-          if (money < JAIL_FEE)
-            return {
-              ok: true,
-              state: bankruptAndPass(s, board, playerId, [], events),
+          s = { ...s, jail: omit(s.jail, playerId), doublesInTurn: 0 };
+          return {
+            ok: true,
+            state: charge(
+              s,
+              board,
+              [
+                {
+                  debtorId: playerId,
+                  creditors: [{ playerId: null, amount: JAIL_FEE }],
+                  reason: "jailFee",
+                },
+              ],
+              { type: "move", steps: total },
               events,
-            };
-          events.push({ type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: true });
-          s = {
-            ...s,
-            money: { ...s.money, [playerId]: money - JAIL_FEE },
-            jail: omit(s.jail, playerId),
-            doublesInTurn: 0,
+              (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
+            ),
+            events,
           };
         }
       } else if (tripleDouble) {

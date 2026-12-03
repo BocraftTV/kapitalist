@@ -99,7 +99,11 @@ describe("rolling in jail", () => {
     });
   });
   it("the third failure without 50 is bankruptcy to the bank", () => {
-    const s = jailed(2, { money: { p1: JAIL_FEE - 1 }, owners: { "feld-1": "p1" } });
+    const s = jailed(2, {
+      money: { p1: JAIL_FEE - 1 },
+      owners: { "feld-1": "p1" },
+      mortgaged: ["feld-1"],
+    });
     const r = ok(roll(s, [1, 2]));
     expect(r.state.bankruptPlayerIds).toEqual(["p1"]);
     expect(r.state.owners).toEqual({});
@@ -128,5 +132,21 @@ describe("rolling in jail", () => {
     const r = ok(roll(makeState({ positions: { p1: 1 } }), [1, 2]));
     expect(r.state.positions.p1).toBe(4);
     expect(r.state.jail).toEqual({});
+  });
+  it("the forced fee goes into debt when only liquidation covers it, then moves", () => {
+    const s = jailed(2, { money: { p1: JAIL_FEE - 1 }, owners: { "feld-1": "p1" } });
+    const r = ok(roll(s, [1, 2]));
+    expect(r.state.turnPhase).toBe("debt");
+    expect(r.state.money.p1).toBe(JAIL_FEE - 1);
+    expect(r.state.resume).toEqual({ type: "move", steps: 3 });
+    expect(r.events.map((e) => e.type)).toEqual(["diceRolled", "jailRollFailed", "debtStarted"]);
+    const m = ok(
+      applyAction(r.state, "p1", { type: "mortgage", squareId: "feld-1" }, createDiceRng([])),
+    );
+    const p = ok(applyAction(m.state, "p1", { type: "payDebt" }, createDiceRng([])));
+    expect(p.state.jail).toEqual({});
+    expect(p.state.positions.p1).toBe(7);
+    expect(p.state.turnPhase).toBe("buy");
+    expect(p.events.map((e) => e.type)).toEqual(["debtPaid", "propertyOffered"]);
   });
 });

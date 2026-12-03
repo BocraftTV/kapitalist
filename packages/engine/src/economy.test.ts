@@ -72,11 +72,14 @@ describe("bankruptcy", () => {
     const s = rentSpec({
       money: { p1: base(7) - 1 },
       owners: { "feld-7": "p2", "feld-1": "p1", "feld-3": "p1" },
+      mortgaged: ["feld-1", "feld-3"],
     });
     const r = ok(roll(s, [1, 3]));
     expect(r.state.bankruptPlayerIds).toEqual(["p1"]);
     expect(r.state.money.p1).toBe(0);
-    expect(r.state.money.p2).toBe(1500 + base(7) - 1);
+    // The creditor pays 10 % takeover interest (5 K$) on each of the two mortgages.
+    expect(r.state.money.p2).toBe(1500 + base(7) - 1 - 10);
+    expect(r.state.mortgaged).toEqual(["feld-1", "feld-3"]);
     expect(r.state.owners).toEqual({ "feld-7": "p2", "feld-1": "p2", "feld-3": "p2" });
     expect(r.state.activePlayerId).toBe("p2");
     expect(r.state.turnPhase).toBe("roll");

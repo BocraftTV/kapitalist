@@ -1,4 +1,6 @@
+import { getBoard } from "./board-data.js";
 import { alivePlayers, omit } from "./economy.js";
+import { bankruptCurrentDebtor, settle } from "./flow.js";
 import { appendLog } from "./log.js";
 import { nextTurn } from "./turn.js";
 import type { ActionResult, GameEvent, GameState, HostAction, Rng } from "./types.js";
@@ -23,6 +25,12 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
     case "skipTurn": {
       if (action.turn !== state.turn) return fail("STALE_TURN");
       const events: GameEvent[] = [];
+      if (state.turnPhase === "debt" && state.debts.length > 0) {
+        const board = getBoard(state.boardId);
+        if (!board) return fail("UNKNOWN_BOARD");
+        const bankrupt = bankruptCurrentDebtor(state, board, events);
+        return { ok: true, state: settle(bankrupt, board, events), events };
+      }
       if (state.turnPhase === "buy") {
         const square = state.positions[state.activePlayerId] ?? 0;
         events.push({ type: "offerLapsed", playerId: state.activePlayerId, square });
@@ -40,10 +48,24 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
       const owners: Record<string, string> = {};
       for (const [squareId, owner] of Object.entries(state.owners))
         if (owner !== id) owners[squareId] = owner;
+      const strip = (record: Record<string, number>) =>
+        Object.fromEntries(
+          Object.entries(record).filter(([squareId]) => owners[squareId] !== undefined),
+        );
       const removed: GameState = {
         ...state,
         money: { ...state.money, [id]: 0 },
         owners,
+        buildings: strip(state.buildings),
+        mortgaged: state.mortgaged.filter((squareId) => owners[squareId] !== undefined),
+        interestDue: state.interestDue.filter((squareId) => owners[squareId] !== undefined),
+        // His debts disappear; where he is a creditor his share goes to the bank.
+        debts: state.debts
+          .filter((d) => d.debtorId !== id)
+          .map((d) => ({
+            ...d,
+            creditors: d.creditors.map((c) => (c.playerId === id ? { ...c, playerId: null } : c)),
+          })),
         jail: omit(state.jail, id),
         removedPlayerIds: [...state.removedPlayerIds, id],
       };
@@ -52,8 +74,18 @@ function applyHostActionInner(state: GameState, action: HostAction, _rng: Rng): 
         events.push({ type: "gameEnded", winnerIds: alive });
         return { ok: true, state: { ...removed, winnerIds: alive }, events };
       }
-      if (id === state.activePlayerId)
-        return { ok: true, state: nextTurn(removed, events), events };
+      const board = getBoard(state.boardId);
+      if (!board) return fail("UNKNOWN_BOARD");
+      if (id === state.activePlayerId) {
+        const next = nextTurn({ ...removed, resume: null }, events);
+        const open = removed.debts.length > 0;
+        const resumed: GameState = open
+          ? { ...next, resume: { type: "phase", phase: "roll" } }
+          : next;
+        return { ok: true, state: open ? settle(resumed, board, events) : resumed, events };
+      }
+      if (state.turnPhase === "debt")
+        return { ok: true, state: settle(removed, board, events), events };
       return { ok: true, state: removed, events };
     }
     default:

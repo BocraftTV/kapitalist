@@ -1,5 +1,5 @@
 import type { BoardDefinition } from "./board/types.js";
-import { bankruptAndPass } from "./economy.js";
+import { charge, debtTotal } from "./debt.js";
 import { rentFor } from "./rent.js";
 import { START_BONUS } from "./rules/constants.js";
 import type { GameEvent, GameState, PlayerId } from "./types.js";
@@ -53,19 +53,24 @@ export function moveAndResolve(
       events.push({ type: "propertyOffered", playerId, square: to, price: square.price });
       return { ...s, turnPhase: "buy" };
     }
-    if (owner !== playerId) {
+    if (owner !== playerId && s.mortgaged.includes(square.id)) {
+      events.push({ type: "rentWaived", playerId, ownerId: owner, square: to });
+    } else if (owner !== playerId) {
       const amount = rentFor(board, s, to);
-      const balance = s.money[playerId] ?? 0;
-      if (balance < amount) return bankruptAndPass(s, board, playerId, [owner], events);
-      s = {
-        ...s,
-        money: {
-          ...s.money,
-          [playerId]: balance - amount,
-          [owner]: (s.money[owner] ?? 0) + amount,
-        },
-      };
-      events.push({ type: "rentPaid", playerId, ownerId: owner, square: to, amount });
+      return charge(
+        s,
+        board,
+        [{ debtorId: playerId, creditors: [{ playerId: owner, amount }], reason: "rent" }],
+        { type: "phase", phase: followUp },
+        events,
+        (debt) => ({
+          type: "rentPaid",
+          playerId,
+          ownerId: owner,
+          square: to,
+          amount: debtTotal(debt),
+        }),
+      );
     }
   }
   return { ...s, turnPhase: followUp };

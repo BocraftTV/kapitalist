@@ -140,7 +140,7 @@ describe("viewFor", () => {
     expect(v.interestDue).toEqual([]);
     expect(v.supply).toEqual({ houses: 30, hotels: 12 });
     expect(v.debts).toEqual([]);
-    expect(v.rents["feld-1"]).toBe(4000);
+    expect(v.rents["feld-1"]).toBe(7000); // testbrett buildRents level 2
     expect(v.terms["feld-1"]).toEqual({ mortgage: 50, redeem: 55, sell: expect.any(Number) });
     expect(v.log).toEqual([]);
   });

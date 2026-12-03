@@ -4,9 +4,12 @@
   import type { RoomView } from "@kapitalist/shared";
   import BoardView from "../components/BoardView.svelte";
   import BuyDialog from "../components/BuyDialog.svelte";
+  import DebtPanel from "../components/DebtPanel.svelte";
+  import EventLog from "../components/EventLog.svelte";
   import GameOver from "../components/GameOver.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import PlayerLegend from "../components/PlayerLegend.svelte";
+  import PropertyPanel from "../components/PropertyPanel.svelte";
   import StatusBar from "../components/StatusBar.svelte";
   import { seatColor } from "../lib/colors.js";
   import type { GameConnection } from "../lib/connection.svelte.js";
@@ -51,6 +54,12 @@
       ondecline={() => conn.sendAction({ type: "declineProperty" })}
     />
   {/if}
+  <DebtPanel
+    {game}
+    {playerName}
+    onpay={() => conn.sendAction({ type: "payDebt" })}
+    onbankrupt={() => conn.sendAction({ type: "declareBankruptcy" })}
+  />
   {#if conn.notice}<p class="error" role="alert">{conn.notice}</p>{/if}
   <div class="layout">
     {#if board}
@@ -75,6 +84,10 @@
       {/snippet}
     </PlayerLegend>
   </div>
+  {#if board}
+    <PropertyPanel {board} {game} me={view.you.playerId} onaction={(action) => conn.sendAction(action)} />
+  {/if}
+  <EventLog log={game.log} {board} {playerName} />
 </main>
 
 <style>
