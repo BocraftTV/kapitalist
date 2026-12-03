@@ -1,6 +1,6 @@
 # Regelwerk
 
-Stand: Phase 3 in Arbeit (Gebäude, Hypotheken, Schulden, Ereignisprotokoll; Karten und Auktionen folgen). Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+Stand: Phase 3 umgesetzt (Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll); Handel folgt in Phase 4. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
 stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
 Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
@@ -19,14 +19,14 @@ zieht seine Figur, kauft freie Grundstücke oder zahlt Miete an deren Besitzer.
 
 Ein Brett ist Daten (eine Datei pro Brett, mit Validierung). Feldarten:
 
-| Art        | Bedeutung                                                             |
-| ---------- | --------------------------------------------------------------------- |
-| `start`    | Startfeld, immer Index 0, genau eines pro Brett                       |
-| `property` | Grundstück mit Gruppe, Kaufpreis und Grundmiete                       |
-| `card`     | Kartenfeld, verweist auf einen Kartenstapel; in Phase 2 ohne Wirkung  |
-| `blank`    | Ruhefeld ohne Wirkung                                                 |
-| `jail`     | Gefängnis; wer nur darauf zieht, ist zu Besuch; genau eines pro Brett |
-| `goToJail` | Wer hier landet, kommt sofort ins Gefängnis                           |
+| Art        | Bedeutung                                                                   |
+| ---------- | --------------------------------------------------------------------------- |
+| `start`    | Startfeld, immer Index 0, genau eines pro Brett                             |
+| `property` | Grundstück mit Gruppe, Kaufpreis und Grundmiete                             |
+| `card`     | Kartenfeld, verweist auf einen Kartenstapel; zieht eine Karte (Abschnitt 7) |
+| `blank`    | Ruhefeld ohne Wirkung                                                       |
+| `jail`     | Gefängnis; wer nur darauf zieht, ist zu Besuch; genau eines pro Brett       |
+| `goToJail` | Wer hier landet, kommt sofort ins Gefängnis                                 |
 
 Datenprüfung (Format): mindestens 4 Felder, eindeutige Feld-IDs, nicht leere Namen, Feld 0 ist der Start, genau
 ein Start und genau ein Gefängnis, jede Gruppe wird benutzt, jedes Kartenfeld verweist auf einen bekannten Stapel.
@@ -46,7 +46,7 @@ einer Ecke, dann folgen eine Dreiergruppe, ein Kartenfeld und eine Vierergruppe.
 | 3    | 18    | Stadtpark      | `blank`    |
 | 4    | 27    | Festgenommen!  | `goToJail` |
 
-Kartenfelder: 4 und 22 „Stadtanzeiger“, 13 und 31 „Fundbüro“ (beide Stapel in Phase 2 leer).
+Kartenfelder: 4 und 22 „Stadtanzeiger“, 13 und 31 „Fundbüro“ (je ein Stapel mit 16 Karten, Abschnitt 7.2).
 
 | Gruppe (Viertel)    | Felder | Namen                                                    |
 | ------------------- | ------ | -------------------------------------------------------- |
@@ -99,11 +99,11 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - Kontostände werden nie negativ. Wer eine Pflichtzahlung nicht sofort leisten kann, gerät in Schulden und muss
   Gebäude verkaufen oder Hypotheken aufnehmen; reicht auch das nicht, ist er bankrott (Abschnitt 10).
 
-## 5. Grundstücke und Miete [Phase 3]
+## 5. Grundstücke und Miete [umgesetzt]
 
 - **Kauf:** Landet ein Spieler auf einem freien Grundstück, bekommt er ein Kaufangebot zum Kaufpreis. Er nimmt an
-  (`buyProperty`, nur wenn sein Geld reicht) oder lehnt ab (`declineProperty`). Abgelehnt bleibt das Grundstück
-  vorerst frei; die Auktion nach einer Ablehnung kommt später in Phase 3 (Abschnitt 8.3).
+  (`buyProperty`, nur wenn sein Geld reicht) oder lehnt ab (`declineProperty`). Nach einer Ablehnung wird das
+  Grundstück versteigert (Abschnitt 8.3).
 - **Grundmiete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Miete. Ohne
   Gebäude ist das die Grundmiete; gehören dem Besitzer alle Grundstücke der Gruppe und ist keines davon mit einer
   Hypothek belastet, verdoppelt sie sich (R4). Auf eigenen Grundstücken passiert nichts.
@@ -112,12 +112,12 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - Wer im Gefängnis sitzt, kassiert weiter Miete.
 - Kann der Spieler die Miete nicht sofort zahlen, gerät er in Schulden (Abschnitt 10).
 - **Ruhefeld** (Stadtpark): keine Wirkung. Eine Topf-Variante kommt frühestens in Phase 5.
-- **Kartenfelder:** noch ohne Wirkung; Karteneffekte kommen in Phase 3 (Abschnitt 7).
+- **Kartenfelder:** der Spieler zieht eine Karte, ihre Wirkung tritt sofort ein (Abschnitt 7).
 
 ## 6. Gefängnis [umgesetzt]
 
 - **Hinein:** Landen auf „Festgenommen!“ (`goToJail`) oder dritter Pasch in Folge. Die Figur steht dann auf dem
-  Gefängnisfeld, der Zug endet. Karten, die ins Gefängnis schicken, kommen in Phase 3.
+  Gefängnisfeld, der Zug endet. Auch die Karte „Gehe ins Gefängnis“ führt hinein (Abschnitt 7.1).
 - **Nur zu Besuch:** Wer mit einem normalen Wurf auf dem Gefängnisfeld landet, sitzt nicht ein.
 - **Heraus:** Wer zu Beginn seines Zuges einsitzt, hat zwei Wege:
   - **Zahlen** (`payJailFee`, nur vor dem Wurf und nur, wenn das Geld reicht): 50 K$ an die Bank, er ist frei und
@@ -127,7 +127,7 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
     mit diesem Wurf. Kann er nicht zahlen, ist er bankrott gegenüber der Bank.
 - Die Zahl der Fehlversuche ist sichtbar und wird beim Verlassen des Gefängnisses zurückgesetzt.
 
-## 7. Karten [Phase 3]
+## 7. Karten [umgesetzt]
 
 Ziel ein Kartenfeld (Feldart `card`), zieht der Spieler die oberste Karte des Stapels dieses Feldes und die Wirkung
 tritt sofort ein (Frage 25). Karten sind Daten: Stapel mit je einer Karten-ID und einer Wirkung. Die deutschen
@@ -175,7 +175,7 @@ ungleich 0 mit |steps| kleiner als die Feldanzahl, und von keinem Kartenfeld dar
 führen (Lindenhafen: ±9, ±18, ±27 sind verboten), damit Karten sich nie verketten. Beträge (`receive`, `pay`,
 `payPerBuilding`, `payEachPlayer`, `collectFromEachPlayer`) sind positive ganze Zahlen.
 
-## 8. Gebäude, Hypotheken, Auktionen [Phase 3]
+## 8. Gebäude, Hypotheken, Auktionen [umgesetzt]
 
 ### 8.1 Gebäude
 
@@ -225,22 +225,27 @@ Auktionen laufen rundenbasiert, ohne Zeitgrenze (Fragen 22 bis 25).
   durch Überspringen des Hosts oder durch Entfernen, startet keine Auktion.
 - **Teilnehmer und Reihenfolge:** Alle verbleibenden Spieler, auch der Ablehnende und Spieler im Gefängnis. Es wird
   in Sitzreihenfolge geboten, beginnend nach dem aktiven Spieler (Standard-Annahme).
-- **Gebote:** Mindestgebot 10 K$, Schritt 10 K$, höchstens das eigene Geld. Ein Passen (`passAuction`) ist endgültig.
-  Wer das nächste Mindestgebot nicht zahlen kann, passt automatisch (Standard-Annahme). Während einer Auktion
+- **Gebote:** Mindestgebot 10 K$. Ein Gebot ist jede ganze Zahl ab dem Mindestgebot `max(10, Höchstgebot + 10)`
+  (`minBid` im View) und höchstens das eigene Geld; zu niedrig ist `BID_TOO_LOW`, zu hoch `NOT_ENOUGH_MONEY`.
+  Die 10 K$ sind der Mindestschritt, keine feste Stufung (Umsetzung zu Frage 25: der Beschluss nannte „Schritt
+  10 K$“; der Spieler darf auch krumme Beträge über dem Minimum bieten). Ein Passen (`passAuction`) ist endgültig.
+  Wer das nächste Mindestgebot nicht zahlen kann (Geld unter `minBid`), passt automatisch (`auctionPassed` mit
+  `auto`; Standard-Annahme). Während einer Auktion
   kann niemand verkaufen oder beleihen. Am Zug ist nur der aktuelle Bieter (Phase `auction`).
 - **Ende:** Bleibt einer mit dem Höchstgebot übrig, gewinnt er und zahlt an die Bank. Passen alle ohne Gebot, bleibt
-  das Feld frei. Ist der letzte Verbleibende noch ohne Gebot, ist er am Zug (Standard-Annahme).
+  das Feld frei (`auctionEnded`, Grund `noBids`). Ist der letzte Verbleibende noch ohne Gebot, ist er am Zug (Standard-Annahme).
 - **Host:** `skipTurn` lässt den aktuellen Bieter passen. Wird ein Spieler mit dem Höchstgebot entfernt, wird die
-  Auktion abgebrochen und das Feld bleibt frei; war ein anderer entfernter Spieler Bieter, gilt er als gepasst.
+  Auktion abgebrochen (`auctionEnded`, Grund `cancelled`) und das Feld bleibt frei; war ein anderer entfernter Spieler Bieter, gilt er als gepasst.
 - **Reihenfolge der Arbeit:** erst die Schuldenschlange, dann die Auktionsschlange, dann der Fortgang des Zuges des
   aktiven Spielers (Standard-Annahme).
+- Fehler: `WRONG_PHASE` (keine Auktion), `NOT_YOUR_TURN` (nicht der Bieter), `BID_TOO_LOW`, `NOT_ENOUGH_MONEY`.
 - Ereignisse: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`.
 
 ## 9. Handel [Phase 4]
 
 Noch nicht gebaut.
 
-## 10. Schulden, Bankrott und Spielende [Phase 3]
+## 10. Schulden, Bankrott und Spielende [umgesetzt]
 
 ### 10.1 Schulden
 
@@ -287,7 +292,9 @@ Noch nicht gebaut.
   dann würfelt er. War er nicht am Zug, laufen Schlange und Auktionen weiter, danach geht der aktive Spieler
   weiter. Bleiben weniger als 2 Spieler, endet das Spiel und nichts wird versteigert.
 - Der bankrotte Spieler scheidet aus, sein Kontostand ist 0, seine Figur verschwindet vom Brett.
-- Bleibt nur noch ein Spieler übrig, endet die Partie und er gewinnt (`winnerIds`).
+- Bleibt nur noch ein Spieler übrig, endet die Partie und er gewinnt (`winnerIds`, Ereignis `gameEnded`). Beim Ende
+  steht `turnPhase` auf `end`; Schuldenschlange, Auktion und Auktionsschlange sind geleert, offene Fortsetzungen
+  entfallen.
 
 ## 11. Host im Spiel [umgesetzt]
 
@@ -310,7 +317,14 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
 (Kauf oder Gefängnisgebühr ohne genug Geld), `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`,
 `UNKNOWN_PLAYER`, `PLAYER_REMOVED`. Neu in Phase 3: `UNKNOWN_SQUARE`, `NOT_OWNER`, `GROUP_INCOMPLETE`,
 `GROUP_MORTGAGED`, `UNEVEN_BUILDING`, `MAX_LEVEL`, `NO_SUPPLY`, `NO_BUILDING`, `HAS_BUILDINGS`,
-`ALREADY_MORTGAGED`, `NOT_MORTGAGED`.
+`ALREADY_MORTGAGED`, `NOT_MORTGAGED`, `BID_TOO_LOW`, `NO_JAIL_CARD`.
+
+Bedeutung der neuen Codes: `UNKNOWN_SQUARE` (Feld unbekannt oder kein Grundstück), `NOT_OWNER` (Grundstück gehört
+dem Spieler nicht), `GROUP_INCOMPLETE` (Bauen ohne ganze Gruppe), `GROUP_MORTGAGED` (Bauen bei Hypothek in der
+Gruppe), `UNEVEN_BUILDING` (nicht gleichmäßig), `MAX_LEVEL` (schon Hotel), `NO_SUPPLY` (Vorrat leer),
+`NO_BUILDING` (nichts zu verkaufen), `HAS_BUILDINGS` (Hypothek bei Gebäuden in der Gruppe), `ALREADY_MORTGAGED`,
+`NOT_MORTGAGED`, `BID_TOO_LOW` (Gebot unter `minBid`), `NO_JAIL_CARD` (kein Freibrief gehalten oder nicht im
+Gefängnis). `NOT_ENOUGH_MONEY` gilt auch für Bauen, Auslösen, `payDebt` und Gebote.
 
 ### Testspezifikation
 
@@ -328,8 +342,42 @@ Der Host hat im laufenden Spiel Zusatzfunktionen:
   Kontostand wird negativ, gleiche Seeds ergeben gleiche Endzustände. Auf Lindenhafen laufen Bot-Spiele mit
   Aktionsgrenze und prüfen dieselben Invarianten.
 - Der Eingabezustand wird nie verändert.
-- Phase 3 (Gebäude, Hypotheken, Schulden): siehe Abschnitte 8 und 10; die Tests entstehen mit den jeweiligen
-  Wellen.
+- Gebäude: Bauen nur mit ganzer, unbelasteter Gruppe (`GROUP_INCOMPLETE`, `GROUP_MORTGAGED`), gleichmäßig
+  (`UNEVEN_BUILDING`), Hotel nach Stufe 4 und `MAX_LEVEL` danach; Hotel gibt 4 Häuser zurück; leerer Vorrat
+  `NO_SUPPLY` (Bau und Rückbau eines Hotels); Verkauf zahlt 50 % der Baukosten und nur von der höchsten Stufe;
+  Vorrat bleibt 32 minus Häuser und 12 minus Hotels. Mietleiter und Baukosten der Brettdaten (Rundung auf 5 K$).
+- Hypotheken: Aufnehmen zahlt 50 % des Kaufpreises, Auslösen Wert + 10 % (aufgerundet); mit Zinsvermerk Wert +
+  20 %, ohne Aufsummieren; Gruppensperre in beide Richtungen (`HAS_BUILDINGS`, `GROUP_MORTGAGED`); belastete
+  Grundstücke kassieren nichts (`rentWaived`) und verhindern die doppelte Grundmiete; in der Schuldenphase kein
+  Auslösen.
+- Zinsen nach Übernahme: der Gläubiger zahlt in Brettreihenfolge, soweit das Geld reicht; Rest wird
+  `interestDue`; nie eine neue Schuld.
+- Schulden: Zahlen sofort, wenn möglich; sonst Schuldenphase; Geld plus Liquidationswert zu klein ist sofort
+  bankrott; nur der aktuelle Schuldner handelt, andere `NOT_YOUR_TURN`; erlaubt sind nur `sellBuilding`,
+  `mortgage`, `payDebt`, `declareBankruptcy` (sonst `WRONG_PHASE`); `payDebt` nur voll (`NOT_ENOUGH_MONEY`);
+  mehrere Schuldner in Sitzreihenfolge; Fortgang des Zuges nach der Schlange (nach Pasch erneut würfeln).
+- Bankrott: an einen Spieler (Gebäude verkauft, Geld und Grundstücke wandern, Hypothekenzins, Freibriefe);
+  an die Bank (Hypotheken gelöscht, Versteigerung aller Grundstücke in Brettreihenfolge); bei mehreren
+  Gläubigern gleiche Teile abgerundet, Rest an die Bank; `collectFromEachPlayer` als Bankrott an den Aktiven;
+  Bankrott eines Nicht-Aktiven lässt den Zug des Aktiven weiterlaufen; Bankrott des Aktiven gibt den Zug
+  weiter; Spielende räumt Schlange und Auktionen; Host entfernt (kein Auktionsstart, Schulden verfallen).
+- Karten: jede Wirkung einzeln (`moveTo` mit und ohne Start passieren, `moveBy` rückwärts ohne Startgeld,
+  `receive`, `pay` mit Schuld, `payPerBuilding` mit Hotel als Hotel, `goToJail` ohne Startgeld, `payEachPlayer`
+  und `collectFromEachPlayer` mit mehreren Beteiligten); Ziehen nimmt die oberste Karte, Ablage wird bei leerem
+  Stapel gemischt (`deckShuffled`); Freibrief bleibt beim Spieler, fehlt im Stapel, kommt nach `useJailCard` unter
+  den Stapel; Weitergabe der Freibriefe beim Bankrott; Datenprüfung (`moveBy` nie auf ein Kartenfeld); die
+  Kartentexte enthalten kein `Date`, `process`, `console`; der View enthält nie `secret`.
+- Auktionen: Ablehnen startet eine Auktion mit Bieter nach dem aktiven Spieler; Gebote ab `minBid`, jeder
+  ganzzahlige Betrag, `BID_TOO_LOW`, `NOT_ENOUGH_MONEY`; Auto-Passen bei Geld unter `minBid`; Passen ist
+  endgültig; höchster Bieter gewinnt und zahlt; alle passen ohne Gebot: Feld frei; Sieger ist der letzte
+  Verbleibende; Host-Überspringen lässt den Bieter passen; Entfernen des Höchstbietenden bricht ab; nur der
+  Bieter handelt; Auktionsschlange nach Bankrott läuft nacheinander, dann der Zug.
+- Ereignisprotokoll: höchstens 30 Einträge, streng steigendes `seq`, jedes Ereignis besteht die Wire-Schema-
+  Prüfung; `viewFor` zeigt Gebäude, Hypotheken, Vorrat, Schulden, Auktion, `jailCards` (Anzahl), Mieten,
+  Konditionen und `allowed` je Betrachter.
+- Invarianten in Bot-Spielen (Testbrett, Lindenhafen, 2–6 Spieler): Geld nie negativ; Summe der Häuser und
+  Hotels plus Vorrat konstant; Gebäude nur auf vollständigen Gruppen und nie auf belasteten Gruppen; Spielende
+  mit genau einem Gewinner, leere Schuldenschlange und Auktion; jede Aktion des Bots ist regelkonform.
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 

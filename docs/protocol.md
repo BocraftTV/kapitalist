@@ -94,8 +94,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Neu: `build`, `sellBuilding`, `mortgage`, `redeem` tragen `squareId` (Grundstücks-ID, 1–64 Zeichen); `payDebt`
   (die ganze Schuld zahlen) und `declareBankruptcy` haben kein Feld. Alle anderen Actions sind strikt ohne
   Zusatzfelder.
-  Auktion und Karten: `bid` trägt `amount` (ganzzahlig 1–1.000.000; die Mindesthöhe prüft die Engine, sonst
-  `BID_TOO_LOW`), `passAuction` (aussteigen) und `useJailCard` (Freikarte einsetzen, sonst `NO_JAIL_CARD`) haben
+  Auktion und Karten: `bid` trägt `amount` (ganzzahlig 1–1.000.000; die Engine prüft Mindesthöhe `minBid`, sonst
+  `BID_TOO_LOW`, und das eigene Geld, sonst `NOT_ENOUGH_MONEY`; jeder ganzzahlige Betrag dazwischen ist gültig), `passAuction` (aussteigen) und `useJailCard` (Freikarte einsetzen, sonst `NO_JAIL_CARD`) haben
   kein weiteres Feld.
 - `host`: nur Host. `skipTurn` (`turn` ganzzahlig ≥ 1, muss die aktuelle `game.turn` sein, sonst `STALE_TURN`; der
   Zug des aktiven Spielers endet) oder `removePlayer` (`playerId`, 1–64 Zeichen; in der Lobby wird der Sitz
@@ -184,8 +184,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 
 - Nach jeder angenommenen Action und jeder Raumänderung bekommt jeder verbundene Spieler einen vollständigen
   Snapshot; `version` zählt nur gespeicherte Änderungen (Präsenzwechsel behalten sie). Keine Diffs.
-- `game.allowed` gilt nur für den Empfänger. Alle fünf Werte sind nur `true`, wenn der Empfänger am Zug und nicht
-  entfernt oder bankrott ist und die Partie läuft. Dazu: `rollDice` in Phase `roll`; `endTurn` in Phase `end`;
+- `game.allowed` gilt nur für den Empfänger. Alle Werte sind nur `true` bzw. gefüllt, wenn der Empfänger handeln darf (am Zug, in Phase `debt` der Schuldner,
+  in Phase `auction` der Bieter), nicht entfernt oder bankrott ist und die Partie läuft. Dazu: `rollDice` in Phase `roll`; `endTurn` in Phase `end`;
   `declineProperty` in Phase `buy`; `buyProperty` in Phase `buy` und genug Geld für den Preis; `payJailFee` in
   Phase `roll`, im Gefängnis und mit genug Geld. Der Client rechnet keine Regeln nach. Die Felder `build`,
   `sellBuilding`, `mortgage` und `redeem` sind Listen von Grundstücks-IDs, auf die die Action jetzt erlaubt ist;
