@@ -3,21 +3,22 @@
 | Phase | Inhalt                                                                                                               | Stand                                              |
 | ----- | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden) | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung |
-| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | PR offen; „erledigt“ erst nach iPad-Prüfung        |
-| 3     | Häuser/Hotels, Hypotheken, Karten, Auktionen                                                                         | offen                                              |
+| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                      | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung |
+| 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                       | PR offen; „erledigt“ erst nach iPad-Prüfung        |
 | 4     | Handeln                                                                                                              | offen                                              |
 | 5     | Modi und Feinschliff                                                                                                 | offen                                              |
 
 ## Offene Punkte
 
 - Offene Regelfragen: siehe [docs/rules.md](docs/rules.md), Abschnitt „Offene Fragen“.
-- Vorläufige Regeln: Besitz eines entfernten Spielers wird frei (Frage 15); Überspringen im Gefängnis zählt nicht als
-  Fehlversuch (Frage 17). Häuservorrat (Frage 16) wird in Phase 3 festgelegt.
 - Phase 2 am iPad prüfen: Lesbarkeit des 36-Felder-Rings (Namen, Preise, Besitzmarken), Kauf-Dialog, Gefängnis-Knöpfe.
-- Der Client zeigt keine Ereignismeldungen („X zahlt Y Miete“): Snapshots tragen keine Events. Nur Kontostände und
-  Besitz ändern sich sichtbar.
-- `createDiceRng` (Test-RNG, wirft bei leerer Folge) wird aus dem Haupt-Export der Engine exportiert; besser in ein
-  Test-Modul verschieben.
+- Phase 3 am iPad prüfen: Grundstücks-Ansicht (Bauen, Verkaufen, Hypothek), Schuldenphase, Auktionsdialog (Zahlenfeld,
+  Bieten-Knöpfe), Kartenanzeige, Ereignisliste, Haus- und Hypothekenmarken auf dem Brett.
+- Ein Schuldner mit Hotel kann bei leerem Häuservorrat das Hotel nicht verkaufen (kein Abbau ohne 4 Häuser) und wegen
+  der Gruppensperre keine Hypothek aufnehmen; ihm bleibt nur der Bankrott, obwohl sein Liquidationswert reicht. Regelfrage
+  26 in [docs/rules.md](docs/rules.md).
+- Der Smoke-Test prüft Kartenziehen nur, wenn zufällig eine Karte gezogen wird; abgedeckt ist es sicher durch die
+  Server-Tests mit festem Rng.
 - Erstes Deployment: manuelle Schritte (GHCR-Paket öffentlich, Secret, `deploy/k8s/local.env`, cloudflared-Eintrag), siehe
   [docs/betrieb.md](docs/betrieb.md).
 - Spieler-Farbkontrast: Die farbenblind-sicheren Spielerfarben erreichen auf hellen Feldern nicht alle 3:1; Figuren haben
@@ -25,11 +26,10 @@
 
 ## Bekannte Probleme
 
-- Phase 2: Wer eine Zahlung nicht leisten kann, ist sofort bankrott. Hypotheken und Verkauf zur Schuldentilgung kommen
-  erst in Phase 3.
-- Ohne Häuser kommt auf „Lindenhafen“ mehr Geld herein (200 K$ pro Runde) als über Mieten abfließt; Partien enden dort
-  in Phase 2 kaum. Bot-Tests bis zum Spielende laufen deshalb auf `testbrett` mit absichtlich hohen Testmieten.
-- Kartenfelder haben in Phase 2 keine Wirkung, die Stapel sind leer (Phase 3).
+- Ohne Handel (Phase 4) kommen auf „Lindenhafen“ komplette Gruppen selten zustande, wenn alle wahllos kaufen; dann wird
+  nicht gebaut und Partien ziehen sich. Der Test-Bot kauft deshalb gruppenbewusst; damit enden Bot-Partien mit 2–3
+  Spielern innerhalb von 2000 Zügen.
+- Engine-Tests dauern wegen der Bot-Partien auf „Lindenhafen“ rund 20 s.
 
 - Ein Host, der nie zurückkehrt, bleibt Host, bis der 48-Stunden-Aufräumlauf den Raum löscht.
 - Ein verlorener Token verliert den Platz im Raum.

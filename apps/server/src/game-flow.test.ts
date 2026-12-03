@@ -63,18 +63,31 @@ describe("full game over WebSocket", () => {
     const startVersion = started[0]!.version;
 
     // Never pays the jail fee: the replay and the server drive the game the same way.
-    const choose = (state: GameState): Action => {
-      const a = viewFor(state, state.activePlayerId).allowed;
-      if (a.buyProperty) return { type: "buyProperty" };
-      if (state.turnPhase === "buy") return { type: "declineProperty" };
-      if (a.rollDice) return { type: "rollDice" };
-      return { type: "endTurn" };
+    const choose = (state: GameState): { actor: string; action: Action } => {
+      const active = state.activePlayerId;
+      if (state.turnPhase === "auction") {
+        const bidder = state.auction!.bidderId;
+        return { actor: bidder, action: { type: "passAuction" } };
+      }
+      if (state.turnPhase === "debt") {
+        for (const id of ids.map((i) => i.playerId)) {
+          const d = viewFor(state, id).allowed;
+          if (d.payDebt) return { actor: id, action: { type: "payDebt" } };
+          if (d.declareBankruptcy) return { actor: id, action: { type: "declareBankruptcy" } };
+        }
+        throw new Error("replay: nobody can act in the debt phase");
+      }
+      const a = viewFor(state, active).allowed;
+      if (a.buyProperty) return { actor: active, action: { type: "buyProperty" } };
+      if (state.turnPhase === "buy") return { actor: active, action: { type: "declineProperty" } };
+      if (a.rollDice) return { actor: active, action: { type: "rollDice" } };
+      return { actor: active, action: { type: "endTurn" } };
     };
 
     for (let step = 0; step < 24; step++) {
-      const idx = ids.findIndex((i) => i.playerId === expected.activePlayerId);
-      const action = choose(expected);
-      const next = applyAction(expected, expected.activePlayerId, action, rng);
+      const { actor, action } = choose(expected);
+      const idx = ids.findIndex((i) => i.playerId === actor);
+      const next = applyAction(expected, actor, action, rng);
       if (!next.ok) throw new Error(`replay rejected: ${next.code}`);
       expected = next.state;
       const wanted = startVersion + step + 1;

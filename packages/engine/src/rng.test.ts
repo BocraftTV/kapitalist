@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createDiceRng, createSeededRng } from "./rng.js";
+import { createSeededRng } from "./rng.js";
+import { createDiceRng } from "./test-rng.js";
 
 describe("createSeededRng", () => {
   it("gives the same sequence for the same seed", () => {

@@ -47,11 +47,19 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
    `version`. Keine Diffs, kein Event-Replay im Client.
 5. Spielbrett und Karten sind Daten (discriminated unions, eine Datei pro Brett, `validate`). Logik in der
    Engine, Darstellung (Layout, Farben) im Client, in getrennten Dateien. Die Engine erzeugt keine UI-Texte.
-   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr) stehen in `packages/engine/src/rules/constants.ts`;
+   Feste Regelwerte (Startgeld, Los-Geld, Gefängnisgebühr, Vorrat, Hypotheken-, Zins- und Auktionswerte) stehen in
+   `packages/engine/src/rules/constants.ts`;
    was der Client an Beträgen zeigt, kommt aus dem View oder den Brettdaten. Tests nutzen `testbrett`
    ausdrücklich, Standard ist `lindenhafen`.
 6. Der Client enthält keine Regellogik. Er zeigt den View an, sendet Actions, zeigt Fehler kurz an. Aus der
    Engine importiert er nur `@kapitalist/engine/board-data` (reine Daten).
+7. Kartentexte stehen in `boards/<brett>.card-texts.ts` und erreichen den Client nur über `getCardText` aus
+   `board-data`; Regelmodule laden sie nie, auch nicht indirekt (`text-free.test.ts`). Kartendaten tragen nur ID und
+   Effekt.
+8. Ereignisse: Die Engine hängt jedes angenommene Event strukturiert an `log` (die letzten 30, mit `seq`); der View
+   kopiert es, der Client schreibt die deutschen Texte (`lib/event-text.ts`).
+9. Wer handeln darf, bestimmt `actorOf(state)`: in der Schuldenphase der aktuelle Schuldner, in einer Auktion der
+   Bieter, sonst der aktive Spieler. Reihenfolge der Abwicklung: Schulden → Auktionen → Fortsetzung des Zuges.
 
 ## Feste Entscheidungen
 
@@ -137,6 +145,6 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Keine Secrets, echten Domains, privaten Adressen oder persönlichen Daten committen.
 - Keine weiteren Agents, Skills, Hooks oder Commands ohne OK des Projektinhabers (vorhanden: `planner`,
   `implementer`, `rules-reviewer`, `leak-auditor`; Skills `umsetzen`, `neue-variante`, `deploy`).
-- Nicht im Scope von Phase 2: Häuser/Hotels, Hypotheken und Verkauf zur Schuldentilgung, Karteneffekte, Auktionen,
-  Handel, Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat, KI-Mitspieler, Animationen, PWA-Offline.
+- Nicht im Scope von Phase 4 (Handeln): Handel, Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat,
+  KI-Mitspieler, Animationen, PWA-Offline.
 - Keine gestarteten Prozesse nach dem Test laufen lassen.

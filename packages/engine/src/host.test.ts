@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyHostAction, createDiceRng } from "./index.js";
+import { applyHostAction } from "./index.js";
+import { createDiceRng } from "./test-rng.js";
 import type { HostAction } from "./index.js";
 import { makeState } from "./testkit.js";
 import type { StateSpec } from "./testkit.js";
@@ -113,6 +114,14 @@ describe("removePlayer", () => {
     expect(r.ok && r.state.winnerIds).toEqual(["p1"]);
     expect(r.ok && r.events.map((e) => e.type)).toEqual(["playerRemoved", "gameEnded"]);
   });
+  it("clears resume when the removal ends the game", () => {
+    const r = host(
+      { removed: ["p2"], resume: { type: "phase", phase: "roll" } },
+      { type: "removePlayer", playerId: "p3" },
+    );
+    expect(r.ok && r.state.winnerIds).toEqual(["p1"]);
+    expect(r.ok && r.state.resume).toBeNull();
+  });
   it("rejects unknown, removed and after game over", () => {
     expect(host({}, { type: "removePlayer", playerId: "zz" })).toEqual({
       ok: false,
@@ -126,5 +135,76 @@ describe("removePlayer", () => {
       ok: false,
       code: "GAME_OVER",
     });
+  });
+});
+
+describe("debts", () => {
+  const debt = (debtorId: string, to: string | null): import("./index.js").Debt => ({
+    debtorId,
+    creditors: [{ playerId: to, amount: 100 }],
+    reason: "rent",
+  });
+  it("skipTurn in the debt phase makes the debtor bankrupt", () => {
+    const r = host(
+      {
+        turnPhase: "debt",
+        money: { p1: 10 },
+        owners: { "feld-1": "p1" },
+        debts: [debt("p1", "p2")],
+        resume: { type: "phase", phase: "end" },
+      },
+      { type: "skipTurn", turn: 1 },
+    );
+    expect(r.ok && r.state.bankruptPlayerIds).toEqual(["p1"]);
+    expect(r.ok && r.state.debts).toEqual([]);
+    expect(r.ok && r.state.activePlayerId).toBe("p2");
+    expect(r.ok && r.state.owners["feld-1"]).toBe("p2");
+  });
+  it("removing a debtor drops his debts and continues", () => {
+    const r = host(
+      {
+        turnPhase: "debt",
+        active: "p1",
+        money: { p2: 10 },
+        debts: [debt("p2", "p1")],
+        resume: { type: "phase", phase: "end" },
+      },
+      { type: "removePlayer", playerId: "p2" },
+    );
+    expect(r.ok && r.state.debts).toEqual([]);
+    expect(r.ok && r.state.turnPhase).toBe("end");
+  });
+  it("a removed creditor's share goes to the bank", () => {
+    const r = host(
+      {
+        turnPhase: "debt",
+        active: "p1",
+        money: { p1: 10 },
+        owners: { "feld-1": "p1", "feld-3": "p1" },
+        debts: [debt("p1", "p2")],
+        resume: { type: "phase", phase: "end" },
+      },
+      { type: "removePlayer", playerId: "p2" },
+    );
+    expect(r.ok && r.state.debts[0]?.creditors).toEqual([{ playerId: null, amount: 100 }]);
+  });
+  it("removal clears buildings, mortgages and interest marks", () => {
+    const r = host(
+      {
+        owners: { "feld-5": "p2", "feld-7": "p2", "feld-1": "p3" },
+        buildings: { "feld-5": 1, "feld-7": 1 },
+        mortgaged: ["feld-1"],
+        interestDue: ["feld-1"],
+      },
+      { type: "removePlayer", playerId: "p3" },
+    );
+    expect(r.ok && r.state.buildings).toEqual({ "feld-5": 1, "feld-7": 1 });
+    expect(r.ok && r.state.mortgaged).toEqual([]);
+    expect(r.ok && r.state.interestDue).toEqual([]);
+    const r2 = host(
+      { owners: { "feld-5": "p2" }, buildings: { "feld-5": 1 } },
+      { type: "removePlayer", playerId: "p2" },
+    );
+    expect(r2.ok && r2.state.buildings).toEqual({});
   });
 });

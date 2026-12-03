@@ -1,13 +1,18 @@
-import type { BoardDefinition, GroupDef, Square } from "../board/types.js";
+import type { BoardDefinition, BuildRents, GroupDef, Square } from "../board/types.js";
 
 // Default board "Lindenhafen" (docs/rules.md section 2.1): 36 squares, four sides of 9.
 //
 // Price formula: the 28 properties are counted in board order, k = 0..27.
 //   price = 60 + 20 * k        (60 to 600 K$)
 //   rent  = price / 10 + 4     (10 to 64 K$; always an integer, because price is a multiple of 20)
+//
+// Building formulas:
+//   houseCost  = 50 * (floor(first square of the group / 9) + 1)   (board side 1..4: 50, 100, 150, 200 K$)
+//   buildRents = round5(rent * [5, 15, 45, 62, 75])                (levels 1..5, level 5 is the hotel)
+//   round5(x)  = 5 * floor((x + 2.5) / 5)                          (nearest 5 K$, half up)
 
 interface GroupSpec {
-  group: GroupDef;
+  group: Omit<GroupDef, "houseCost">;
   names: string[];
 }
 
@@ -60,6 +65,12 @@ const fixed: Record<number, Square> = {
 };
 
 const SIZE = 36;
+const SIDE = 9;
+const RENT_FACTORS = [5, 15, 45, 62, 75] as const;
+
+function round5(x: number): number {
+  return 5 * Math.floor((x + 2.5) / 5);
+}
 
 /** Lowercase ASCII slug: umlauts and sharp s transliterated, spaces become dashes. */
 function slug(name: string): string {
@@ -88,13 +99,15 @@ function buildSquares(): Square[] {
     const name = current.spec.names[i - current.start];
     if (name === undefined) throw new Error(`lindenhafen: no property name for index ${i}`);
     const price = 60 + 20 * k;
+    const rent = price / 10 + 4;
     squares.push({
       kind: "property",
       id: slug(name),
       name,
       groupId: current.spec.group.id,
       price,
-      rent: price / 10 + 4,
+      rent,
+      buildRents: RENT_FACTORS.map((f) => round5(rent * f)) as unknown as BuildRents,
     });
     k++;
   }
@@ -105,6 +118,9 @@ export const lindenhafen: BoardDefinition = {
   id: "lindenhafen",
   name: "Lindenhafen",
   squares: buildSquares(),
-  groups: Object.values(propertyGroups).map((s) => s.group),
+  groups: Object.entries(propertyGroups).map(([first, s]) => ({
+    ...s.group,
+    houseCost: 50 * (Math.floor(Number(first) / SIDE) + 1),
+  })),
   deckIds: ["stadtanzeiger", "fundbuero"],
 };

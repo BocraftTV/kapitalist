@@ -1,6 +1,7 @@
 <script lang="ts">
   // Whose turn it is, the turn number and the two buttons. Enabled only by `game.allowed`.
   import type { GameViewMessage } from "@kapitalist/shared";
+  import { jailCardText } from "../lib/auction-text.js";
   import { jailNotice, spectatorText, turnText } from "../lib/game-text.js";
   import { formatMoney } from "../lib/money.js";
 
@@ -13,6 +14,7 @@
     onroll,
     onendturn,
     onpayjail,
+    onusejailcard,
   }: {
     game: GameViewMessage;
     me: string;
@@ -22,6 +24,7 @@
     onroll: () => void;
     onendturn: () => void;
     onpayjail: () => void;
+    onusejailcard: () => void;
   } = $props();
 
   const bankrupt = $derived(game.bankruptPlayerIds.includes(me));
@@ -35,6 +38,7 @@
   </div>
   <div>Zug {game.turn}</div>
   <div>Dein Geld: <strong>{formatMoney(game.money[me] ?? 0)}</strong></div>
+  {#if (game.jailCards[me] ?? 0) > 0}<div>{jailCardText(game.jailCards[me] ?? 0)}</div>{/if}
   {#if jailed}<div class="jail">{jailNotice(game.jail[me] ?? 0)}</div>{/if}
   {#if bankrupt}
     <div class="actions"><span>{spectatorText()}</span></div>
@@ -45,6 +49,9 @@
       <button class="secondary" disabled={!game.allowed.payJailFee} onclick={onpayjail}>
         {formatMoney(game.jailFee)} zahlen
       </button>
+    {/if}
+    {#if game.allowed.useJailCard}
+      <button class="secondary" onclick={onusejailcard}>Freibrief nutzen</button>
     {/if}
     <button class="secondary" disabled={!game.allowed.endTurn} onclick={onendturn}>Zug beenden</button>
   </div>

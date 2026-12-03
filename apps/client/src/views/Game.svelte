@@ -3,10 +3,15 @@
   import { getBoard } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
   import BoardView from "../components/BoardView.svelte";
+  import AuctionPanel from "../components/AuctionPanel.svelte";
   import BuyDialog from "../components/BuyDialog.svelte";
+  import CardNotice from "../components/CardNotice.svelte";
+  import DebtPanel from "../components/DebtPanel.svelte";
+  import EventLog from "../components/EventLog.svelte";
   import GameOver from "../components/GameOver.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import PlayerLegend from "../components/PlayerLegend.svelte";
+  import PropertyPanel from "../components/PropertyPanel.svelte";
   import StatusBar from "../components/StatusBar.svelte";
   import { seatColor } from "../lib/colors.js";
   import type { GameConnection } from "../lib/connection.svelte.js";
@@ -33,6 +38,7 @@
     onroll={() => conn.sendAction({ type: "rollDice" })}
     onendturn={() => conn.sendAction({ type: "endTurn" })}
     onpayjail={() => conn.sendAction({ type: "payJailFee" })}
+    onusejailcard={() => conn.sendAction({ type: "useJailCard" })}
   />
   {#if finished}
     <GameOver
@@ -51,6 +57,23 @@
       ondecline={() => conn.sendAction({ type: "declineProperty" })}
     />
   {/if}
+  {#if board}
+    <AuctionPanel
+      {board}
+      {game}
+      me={view.you.playerId}
+      {playerName}
+      onbid={(amount) => conn.sendAction({ type: "bid", amount })}
+      onpass={() => conn.sendAction({ type: "passAuction" })}
+    />
+  {/if}
+  <CardNotice {game} {board} {playerName} />
+  <DebtPanel
+    {game}
+    {playerName}
+    onpay={() => conn.sendAction({ type: "payDebt" })}
+    onbankrupt={() => conn.sendAction({ type: "declareBankruptcy" })}
+  />
   {#if conn.notice}<p class="error" role="alert">{conn.notice}</p>{/if}
   <div class="layout">
     {#if board}
@@ -75,6 +98,10 @@
       {/snippet}
     </PlayerLegend>
   </div>
+  {#if board}
+    <PropertyPanel {board} {game} me={view.you.playerId} onaction={(action) => conn.sendAction(action)} />
+  {/if}
+  <EventLog log={game.log} {board} {playerName} />
 </main>
 
 <style>

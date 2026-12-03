@@ -8,3 +8,21 @@ export const JAIL_FEE = 50;
 export const MAX_JAIL_ATTEMPTS = 3;
 /** The 3rd double in a row sends the player to jail. */
 export const MAX_DOUBLES = 3;
+/** Houses in the bank's supply at the start. */
+export const HOUSE_SUPPLY = 32;
+/** Hotels in the bank's supply at the start. */
+export const HOTEL_SUPPLY = 12;
+/** Building level of a hotel. */
+export const HOTEL_LEVEL = 5;
+/** A mortgage pays this share of the price. */
+export const MORTGAGE_PERCENT = 50;
+/** Interest on a mortgage, as a share of its value. */
+export const MORTGAGE_INTEREST_PERCENT = 10;
+/** Share of the house cost refunded when a building is sold. */
+export const BUILDING_REFUND_PERCENT = 50;
+/** Number of events kept in the state log. */
+export const EVENT_LOG_SIZE = 30;
+/** Lowest bid in an auction, in K$. */
+export const AUCTION_MIN_BID = 10;
+/** Bids rise in multiples of this step, in K$. */
+export const AUCTION_STEP = 10;

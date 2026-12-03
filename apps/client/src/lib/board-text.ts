@@ -18,11 +18,23 @@ export function squareLabel(
   index: number,
   owners: Record<string, string>,
   nameOf: (playerId: string) => string,
+  estate: { buildings?: Record<string, number>; mortgaged?: string[] } = {},
 ): string {
   const sq = board.squares[index];
   if (!sq) return "";
   if (sq.kind !== "property") return sq.name;
   const owner = ownerOf(board, index, owners);
   const status = owner === undefined ? "frei" : `gehört ${nameOf(owner)}`;
-  return `${sq.name}, ${formatMoney(sq.price)}, Grundmiete ${formatMoney(sq.rent)}, ${status}`;
+  const parts = [sq.name, formatMoney(sq.price), `Grundmiete ${formatMoney(sq.rent)}`, status];
+  const level = buildingText(estate.buildings?.[sq.id] ?? 0);
+  if (level) parts.push(level);
+  if (estate.mortgaged?.includes(sq.id)) parts.push("mit Hypothek");
+  return parts.join(", ");
+}
+
+/** "1 Haus", "2 Häuser", "Hotel"; empty string for level 0. */
+export function buildingText(level: number): string {
+  if (level <= 0) return "";
+  if (level >= 5) return "Hotel";
+  return level === 1 ? "1 Haus" : `${level} Häuser`;
 }

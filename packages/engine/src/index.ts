@@ -7,6 +7,12 @@ export type {
   Rng,
   RuleConfig,
   TurnPhase,
+  Auction,
+  DebtReason,
+  Creditor,
+  Debt,
+  Resume,
+  LogEntry,
   RollRecord,
   SecretState,
   GameState,
@@ -20,7 +26,7 @@ export type {
   SetupResult,
   GameView,
 } from "./types.js";
-export { createSeededRng, createDiceRng } from "./rng.js";
+export { createSeededRng } from "./rng.js";
 export { shuffle } from "./shuffle.js";
 export { STATE_VERSION } from "./state-version.js";
 export {
@@ -29,17 +35,26 @@ export {
   JAIL_FEE,
   MAX_JAIL_ATTEMPTS,
   MAX_DOUBLES,
+  HOUSE_SUPPLY,
+  HOTEL_SUPPLY,
+  HOTEL_LEVEL,
+  MORTGAGE_PERCENT,
+  MORTGAGE_INTEREST_PERCENT,
+  BUILDING_REFUND_PERCENT,
+  EVENT_LOG_SIZE,
+  AUCTION_MIN_BID,
+  AUCTION_STEP,
 } from "./rules/constants.js";
 export { defaultRules } from "./rules/defaults.js";
 export { acceptStoredState } from "./state-check.js";
 export type { StoredStateResult } from "./state-check.js";
-export type { BoardDefinition, GroupDef, Square } from "./board/types.js";
+export type { BoardDefinition, GroupDef, Square, BuildRents } from "./board/types.js";
 export type { DeckDef, CardDef, CardEffect } from "./cards/types.js";
 export { validateBoard } from "./board/validate.js";
 export type { BoardValidation } from "./board/validate.js";
 export { validateDecks } from "./cards/validate.js";
 export type { DecksValidation } from "./cards/validate.js";
-export { getBoard, boardIds, DEFAULT_BOARD_ID } from "./board-data.js";
+export { getBoard, boardIds, DEFAULT_BOARD_ID } from "./boards/registry.js";
 export { getDecks } from "./boards/index.js";
 export { createGame } from "./setup.js";
 export type { CreateGameInput } from "./setup.js";

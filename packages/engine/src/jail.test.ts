@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyAction, createDiceRng, JAIL_FEE } from "./index.js";
+import { applyAction, JAIL_FEE } from "./index.js";
+import { createDiceRng } from "./test-rng.js";
 import type { Action, GameState } from "./index.js";
 import { makeState } from "./testkit.js";
 import type { StateSpec } from "./testkit.js";
@@ -23,8 +24,8 @@ describe("payJailFee", () => {
     expect(r.events).toEqual([
       { type: "jailFeePaid", playerId: "p1", amount: JAIL_FEE, forced: false },
     ]);
-    const next = ok(roll(r.state, [3, 3]));
-    expect(next.state.positions.p1).toBe(10);
+    const next = ok(roll(r.state, [2, 2]));
+    expect(next.state.positions.p1).toBe(8);
     expect(next.state.turnPhase).toBe("roll");
     expect(next.state.doublesInTurn).toBe(1);
   });
@@ -98,7 +99,11 @@ describe("rolling in jail", () => {
     });
   });
   it("the third failure without 50 is bankruptcy to the bank", () => {
-    const s = jailed(2, { money: { p1: JAIL_FEE - 1 }, owners: { "feld-1": "p1" } });
+    const s = jailed(2, {
+      money: { p1: JAIL_FEE - 1 },
+      owners: { "feld-1": "p1" },
+      mortgaged: ["feld-1"],
+    });
     const r = ok(roll(s, [1, 2]));
     expect(r.state.bankruptPlayerIds).toEqual(["p1"]);
     expect(r.state.owners).toEqual({});
@@ -110,8 +115,15 @@ describe("rolling in jail", () => {
       "jailRollFailed",
       "bankrupt",
       "turnStarted",
+      "auctionStarted",
     ]);
-    expect(r.events[2]).toMatchObject({ creditorId: null, money: JAIL_FEE - 1 });
+    expect(r.state.turnPhase).toBe("auction");
+    expect(r.state.resume).toEqual({ type: "phase", phase: "roll" });
+    expect(r.events[2]).toMatchObject({
+      creditorIds: [],
+      money: 0,
+      toBank: JAIL_FEE - 1,
+    });
   });
   it("resets attempts when leaving", () => {
     const paid = ok(act(jailed(2), { type: "payJailFee" }));
@@ -123,5 +135,21 @@ describe("rolling in jail", () => {
     const r = ok(roll(makeState({ positions: { p1: 1 } }), [1, 2]));
     expect(r.state.positions.p1).toBe(4);
     expect(r.state.jail).toEqual({});
+  });
+  it("the forced fee goes into debt when only liquidation covers it, then moves", () => {
+    const s = jailed(2, { money: { p1: JAIL_FEE - 1 }, owners: { "feld-1": "p1" } });
+    const r = ok(roll(s, [1, 2]));
+    expect(r.state.turnPhase).toBe("debt");
+    expect(r.state.money.p1).toBe(JAIL_FEE - 1);
+    expect(r.state.resume).toEqual({ type: "move", steps: 3 });
+    expect(r.events.map((e) => e.type)).toEqual(["diceRolled", "jailRollFailed", "debtStarted"]);
+    const m = ok(
+      applyAction(r.state, "p1", { type: "mortgage", squareId: "feld-1" }, createDiceRng([])),
+    );
+    const p = ok(applyAction(m.state, "p1", { type: "payDebt" }, createDiceRng([])));
+    expect(p.state.jail).toEqual({});
+    expect(p.state.positions.p1).toBe(7);
+    expect(p.state.turnPhase).toBe("buy");
+    expect(p.events.map((e) => e.type)).toEqual(["debtPaid", "propertyOffered"]);
   });
 });

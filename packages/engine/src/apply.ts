@@ -1,5 +1,13 @@
-import { getBoard } from "./board-data.js";
-import { declareBankruptcy, omit } from "./economy.js";
+import { getBoard } from "./boards/registry.js";
+import { omit } from "./economy.js";
+import { actorOf } from "./actor.js";
+import { passAuction, placeBid, startAuction } from "./auction.js";
+import { useJailCard } from "./cards.js";
+import { build, sellBuilding } from "./building.js";
+import { charge, debtTotal, declareBankruptcyAction, liquidationValue, payDebt } from "./debt.js";
+import { settle } from "./flow.js";
+import { appendLog } from "./log.js";
+import { mortgage, redeem } from "./mortgage.js";
 import { moveAndResolve, sendToJail } from "./movement.js";
 import { JAIL_FEE, MAX_DOUBLES, MAX_JAIL_ATTEMPTS } from "./rules/constants.js";
 import { nextTurn } from "./turn.js";
@@ -16,15 +24,28 @@ const afterDecision = (state: GameState): GameState => ({
   turnPhase: state.doublesInTurn > 0 ? "roll" : "end",
 });
 
-/** Applies one player's action. Rule violations are returned, never thrown. The input state is not changed. */
+/**
+ * Applies one player's action. Rule violations are returned, never thrown. The input state is not
+ * changed. Accepted results carry their events in the state log.
+ */
 export function applyAction(
   state: GameState,
   playerId: PlayerId,
   action: Action,
   rng: Rng,
 ): ActionResult {
+  const result = applyActionInner(state, playerId, action, rng);
+  return result.ok ? { ...result, state: appendLog(result.state, result.events) } : result;
+}
+
+function applyActionInner(
+  state: GameState,
+  playerId: PlayerId,
+  action: Action,
+  rng: Rng,
+): ActionResult {
   if (state.winnerIds.length > 0) return fail("GAME_OVER");
-  if (playerId !== state.activePlayerId) return fail("NOT_YOUR_TURN");
+  if (playerId !== actorOf(state)) return fail("NOT_YOUR_TURN");
   switch (action.type) {
     case "rollDice": {
       if (state.turnPhase !== "roll") return fail("WRONG_PHASE");
@@ -42,7 +63,9 @@ export function applyAction(
       const lastAttempt = inJail && !isDouble && attempts + 1 >= MAX_JAIL_ATTEMPTS;
       const tripleDouble = !inJail && isDouble && state.doublesInTurn + 1 === MAX_DOUBLES;
       // Whether the token moves: not on a failed jail roll, not on the third double.
-      const moves = inJail ? isDouble || (lastAttempt && money >= JAIL_FEE) : !tripleDouble;
+      const moves = inJail
+        ? isDouble || (lastAttempt && money + liquidationValue(state, board, playerId) >= JAIL_FEE)
+        : !tripleDouble;
       const to = moves ? target : from;
       const seq = state.rollSeq + 1;
       const events: GameEvent[] = [
@@ -66,14 +89,25 @@ export function applyAction(
           };
         } else {
           events.push({ type: "jailRollFailed", playerId, attempts: MAX_JAIL_ATTEMPTS });
-          if (money < JAIL_FEE)
-            return { ok: true, state: declareBankruptcy(s, playerId, null, events), events };
-          events.push({ type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: true });
-          s = {
-            ...s,
-            money: { ...s.money, [playerId]: money - JAIL_FEE },
-            jail: omit(s.jail, playerId),
-            doublesInTurn: 0,
+          s = { ...s, jail: omit(s.jail, playerId), doublesInTurn: 0 };
+          return {
+            ok: true,
+            state: charge(
+              s,
+              board,
+              [
+                {
+                  debtorId: playerId,
+                  creditors: [{ playerId: null, amount: JAIL_FEE }],
+                  reason: "jailFee",
+                },
+              ],
+              { type: "move", steps: total },
+              events,
+              rng,
+              (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
+            ),
+            events,
           };
         }
       } else if (tripleDouble) {
@@ -81,7 +115,7 @@ export function applyAction(
       } else {
         s = { ...s, doublesInTurn: isDouble ? state.doublesInTurn + 1 : 0 };
       }
-      return { ok: true, state: moveAndResolve(s, board, playerId, total, events), events };
+      return { ok: true, state: moveAndResolve(s, board, playerId, total, events, rng), events };
     }
     case "buyProperty": {
       if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
@@ -102,9 +136,20 @@ export function applyAction(
     }
     case "declineProperty": {
       if (state.turnPhase !== "buy") return fail("WRONG_PHASE");
+      const board = getBoard(state.boardId);
+      if (!board) return fail("UNKNOWN_BOARD");
       const square = state.positions[playerId] ?? 0;
       const events: GameEvent[] = [{ type: "propertyDeclined", playerId, square }];
-      return { ok: true, state: afterDecision(state), events };
+      // Declining starts an auction; the turn continues afterwards (`resume`).
+      const decided = afterDecision(state);
+      const started = startAuction(
+        { ...decided, resume: { type: "phase", phase: decided.turnPhase as "roll" | "end" } },
+        board,
+        square,
+        "declined",
+        events,
+      );
+      return { ok: true, state: settle(started, board, events, rng), events };
     }
     case "payJailFee": {
       if (state.turnPhase !== "roll" || state.jail[playerId] === undefined)
@@ -126,6 +171,24 @@ export function applyAction(
       const events: GameEvent[] = [{ type: "turnEnded", playerId, turn: state.turn }];
       return { ok: true, state: nextTurn(state, events), events };
     }
+    case "build":
+      return build(state, playerId, action.squareId);
+    case "sellBuilding":
+      return sellBuilding(state, playerId, action.squareId);
+    case "mortgage":
+      return mortgage(state, playerId, action.squareId);
+    case "redeem":
+      return redeem(state, playerId, action.squareId);
+    case "payDebt":
+      return payDebt(state, playerId, rng);
+    case "declareBankruptcy":
+      return declareBankruptcyAction(state, playerId, rng);
+    case "bid":
+      return placeBid(state, playerId, action.amount, rng);
+    case "passAuction":
+      return passAuction(state, playerId, rng);
+    case "useJailCard":
+      return useJailCard(state, playerId);
     default:
       return fail("UNKNOWN_ACTION");
   }

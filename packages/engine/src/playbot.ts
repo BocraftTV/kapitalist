@@ -7,7 +7,8 @@ import {
   defaultRules,
   viewFor,
 } from "./index.js";
-import { getBoard } from "./board-data.js";
+import { actorOf } from "./actor.js";
+import { getBoard } from "./boards/registry.js";
 import type { Action, GameEvent, GameState, HostAction, Rng, RuleConfig } from "./index.js";
 
 export interface Step {
@@ -26,6 +27,8 @@ export interface PlayOptions {
   players: number;
   rules?: RuleConfig;
   maxActions?: number;
+  /** Stop once `state.turn` reaches this value (default: no limit). */
+  maxTurns?: number;
   /** Chance (0-1) of a random host action (`skipTurn` or `removePlayer`) before a player action. */
   hostRate?: number;
   /** Deep-freeze the state before each apply, so any mutation throws. */
@@ -34,13 +37,81 @@ export interface PlayOptions {
 
 const ids = ["p1", "p2", "p3", "p4", "p5", "p6"];
 
-/** Picks a random legal action for the active player. */
+const BUILD_RESERVE = 100;
+
+/** Whether `playerId` already owns another square of the group of `squareIndex`. */
+function ownsGroupPeer(state: GameState, playerId: string, squareIndex: number): boolean {
+  const board = getBoard(state.boardId)!;
+  const sq = board.squares[squareIndex];
+  if (!sq || sq.kind !== "property") return false;
+  return board.squares.some(
+    (o) => o.kind === "property" && o.groupId === sq.groupId && state.owners[o.id] === playerId,
+  );
+}
+
+/** Whether another player holds a square of the group of `squareIndex` (the full group is out of reach). */
+function groupBlocked(state: GameState, playerId: string, squareIndex: number): boolean {
+  const board = getBoard(state.boardId)!;
+  const sq = board.squares[squareIndex];
+  if (!sq || sq.kind !== "property") return false;
+  return board.squares.some((o) => {
+    const owner =
+      o.kind === "property" && o.groupId === sq.groupId ? state.owners[o.id] : undefined;
+    return owner !== undefined && owner !== playerId;
+  });
+}
+
+function pick(list: string[], bot: Rng): string {
+  return list[bot.int(list.length)]!;
+}
+
+/** Picks a random legal action for the current actor (`actorOf`). */
 export function chooseAction(state: GameState, bot: Rng): Action {
-  const a = viewFor(state, state.activePlayerId).allowed;
+  const actor = actorOf(state);
+  const view = viewFor(state, actor);
+  const a = view.allowed;
+  if (state.turnPhase === "auction") {
+    const auction = view.auction;
+    const wanted = auction !== null && ownsGroupPeer(state, actor, auction.square);
+    if (a.bid && auction && (wanted || bot.int(10) < 3)) {
+      const money = state.money[actor] ?? 0;
+      // Bid up to roughly half the cash, at least the minimum; keep bids on the step grid.
+      const limit = Math.max(auction.minBid, Math.floor(money / 2));
+      const span = Math.max(0, Math.min(limit, money) - auction.minBid);
+      const amount = auction.minBid + (span > 0 ? bot.int(span + 1) : 0);
+      return { type: "bid", amount: Math.min(amount, money) };
+    }
+    if (a.passAuction) return { type: "passAuction" };
+    throw new Error("no allowed action in auction");
+  }
+  if (state.turnPhase === "debt") {
+    if (a.payDebt) return { type: "payDebt" };
+    if (a.sellBuilding.length > 0)
+      return { type: "sellBuilding", squareId: pick(a.sellBuilding, bot) };
+    if (a.mortgage.length > 0) return { type: "mortgage", squareId: pick(a.mortgage, bot) };
+    if (a.declareBankruptcy) return { type: "declareBankruptcy" };
+    throw new Error("no allowed action in debt");
+  }
+  if (a.rollDice || a.endTurn) {
+    const money = state.money[actor] ?? 0;
+    if (a.build.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 8)
+      return { type: "build", squareId: pick(a.build, bot) };
+    if (a.redeem.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 2)
+      return { type: "redeem", squareId: pick(a.redeem, bot) };
+    if (a.mortgage.length > 0 && bot.int(20) === 0)
+      return { type: "mortgage", squareId: pick(a.mortgage, bot) };
+    if (a.sellBuilding.length > 0 && bot.int(20) === 0)
+      return { type: "sellBuilding", squareId: pick(a.sellBuilding, bot) };
+  }
+  if (a.useJailCard && bot.int(2) === 0) return { type: "useJailCard" };
   if (a.payJailFee && bot.int(2) === 0) return { type: "payJailFee" };
   if (a.rollDice) return { type: "rollDice" };
-  if (a.declineProperty)
-    return a.buyProperty && bot.int(10) < 8 ? { type: "buyProperty" } : { type: "declineProperty" };
+  if (a.declineProperty) {
+    const offer = view.offerSquare;
+    const blocked = offer !== null && groupBlocked(state, actor, offer);
+    const wanted = state.boardId === "lindenhafen" ? !blocked || bot.int(10) < 3 : bot.int(10) < 8;
+    return a.buyProperty && wanted ? { type: "buyProperty" } : { type: "declineProperty" };
+  }
   if (a.endTurn) return { type: "endTurn" };
   throw new Error("no allowed action");
 }
@@ -58,13 +129,20 @@ export function playRandomGame(opts: PlayOptions): { final: GameState; steps: St
   const rng = createSeededRng(opts.seed);
   const bot: Rng = createSeededRng(opts.seed ^ 0x9e3779b9);
   const board = getBoard(opts.boardId)!;
-  const created = createGame({ board, rules, playerIds: ids.slice(0, opts.players), rng });
+  const setupRng = createSeededRng(opts.seed ^ 0x51ed270b);
+  const created = createGame({
+    board,
+    rules,
+    playerIds: ids.slice(0, opts.players),
+    rng: setupRng,
+  });
   if (!created.ok) throw new Error(`createGame failed: ${created.code}`);
   let state = created.state;
   const steps: Step[] = [];
   const max = opts.maxActions ?? 5000;
   const hostRate = opts.hostRate ?? 0;
   for (let i = 0; i < max && state.winnerIds.length === 0; i++) {
+    if (opts.maxTurns !== undefined && state.turn >= opts.maxTurns) break;
     if (hostRate > 0 && bot.int(1000) < hostRate * 1000) {
       if (opts.freeze) deepFreeze(state);
       const alive = state.playerOrder.filter(
@@ -89,7 +167,7 @@ export function playRandomGame(opts: PlayOptions): { final: GameState; steps: St
     }
     if (opts.freeze) deepFreeze(state);
     const action = chooseAction(state, bot);
-    const playerId = state.activePlayerId;
+    const playerId = actorOf(state);
     const r = applyAction(state, playerId, action, rng);
     if (!r.ok) throw new Error(`action rejected: ${r.code}`);
     steps.push({ before: state, playerId, action, after: r.state, events: r.events });

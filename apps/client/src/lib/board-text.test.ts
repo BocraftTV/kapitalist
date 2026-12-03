@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lindenhafen, testbrett } from "@kapitalist/engine/board-data";
-import { ownerOf, squareLabel } from "./board-text.js";
+import { buildingText, ownerOf, squareLabel } from "./board-text.js";
 
 const nameOf = (id: string) => (id === "p1" ? "Anna" : "?");
 
@@ -30,5 +30,26 @@ describe("board-text", () => {
   it("handles unknown indices", () => {
     expect(squareLabel(testbrett, 99, {}, nameOf)).toBe("");
     expect(ownerOf(testbrett, -1, {})).toBeUndefined();
+  });
+  it("adds buildings and mortgage to the label", () => {
+    const owners = { [prop.id]: "p1" };
+    expect(squareLabel(testbrett, 1, owners, nameOf, { buildings: { [prop.id]: 2 } })).toBe(
+      "Feld 1, 100 K$, Grundmiete 4.000 K$, gehört Anna, 2 Häuser",
+    );
+    expect(
+      squareLabel(testbrett, 1, owners, nameOf, {
+        buildings: { [prop.id]: 5 },
+        mortgaged: [prop.id],
+      }),
+    ).toBe("Feld 1, 100 K$, Grundmiete 4.000 K$, gehört Anna, Hotel, mit Hypothek");
+  });
+  it("words building levels", () => {
+    expect([0, 1, 2, 4, 5].map(buildingText)).toEqual([
+      "",
+      "1 Haus",
+      "2 Häuser",
+      "4 Häuser",
+      "Hotel",
+    ]);
   });
 });

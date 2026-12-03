@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { JAIL_FEE, viewFor } from "./index.js";
+import { actorOf } from "./actor.js";
+import { JAIL_FEE, applyAction, viewFor } from "./index.js";
+import { createDiceRng } from "./test-rng.js";
 import { makeState } from "./testkit.js";
 
 function keys(v: unknown, out: string[] = []): string[] {
@@ -11,6 +13,24 @@ function keys(v: unknown, out: string[] = []): string[] {
     }
   return out;
 }
+
+describe("viewFor auction fields", () => {
+  it("never exposes discards", () => {
+    const s = makeState();
+    s.secret.discards.testkarten = ["x"];
+    expect(keys(viewFor(s, "p1"))).not.toContain("discards");
+  });
+  it("copies the auction and counts jail cards", () => {
+    const s = makeState({
+      turnPhase: "auction",
+      auction: { square: 1, highBid: 0, highBidderId: null, bidderId: "p2", passedIds: [] },
+      jailCards: { p1: ["a"] },
+    });
+    const v = viewFor(s, "p1");
+    expect(v.auction).toMatchObject({ square: 1, bidderId: "p2" });
+    expect(v.jailCards).toEqual({ p1: 1 });
+  });
+});
 
 describe("viewFor", () => {
   it("has no secret and no stateVersion key", () => {
@@ -38,6 +58,15 @@ describe("viewFor", () => {
       buyProperty: false,
       declineProperty: false,
       payJailFee: false,
+      build: [],
+      sellBuilding: [],
+      mortgage: [],
+      redeem: [],
+      payDebt: false,
+      declareBankruptcy: false,
+      bid: false,
+      passAuction: false,
+      useJailCard: false,
     };
     expect(viewFor(makeState(), "p1").allowed).toEqual({ ...none, rollDice: true });
     expect(viewFor(makeState({ turnPhase: "end" }), "p1").allowed).toEqual({
@@ -57,6 +86,15 @@ describe("viewFor", () => {
       buyProperty: true,
       declineProperty: true,
       payJailFee: false,
+      build: [],
+      sellBuilding: [],
+      mortgage: [],
+      redeem: [],
+      payDebt: false,
+      declareBankruptcy: false,
+      bid: false,
+      passAuction: false,
+      useJailCard: false,
     });
     const poor = viewFor(makeState({ ...spec, money: { p1: 10 } }), "p1");
     expect(poor.allowed.buyProperty).toBe(false);
@@ -113,5 +151,44 @@ describe("viewFor", () => {
     v.money.p1 = 1;
     expect(s.positions.p1).toBe(0);
     expect(s.money.p1).toBe(1500);
+  });
+  it("carries the new fields", () => {
+    const s = makeState({
+      owners: { "feld-1": "p1" },
+      buildings: { "feld-1": 2 },
+      mortgaged: ["feld-3"],
+    });
+    const v = viewFor(s, "p1");
+    expect(v.buildings).toEqual({ "feld-1": 2 });
+    expect(v.mortgaged).toEqual(["feld-3"]);
+    expect(v.interestDue).toEqual([]);
+    expect(v.supply).toEqual({ houses: 30, hotels: 12 });
+    expect(v.debts).toEqual([]);
+    expect(v.rents["feld-1"]).toBe(7000); // testbrett buildRents level 2
+    expect(v.terms["feld-1"]).toEqual({ mortgage: 50, redeem: 55, sell: expect.any(Number) });
+    expect(v.log).toEqual([]);
+  });
+  it("copies the log instead of sharing it", () => {
+    const s = makeState({
+      log: [{ seq: 1, event: { type: "turnEnded", playerId: "p1", turn: 1 } }],
+    });
+    const v = viewFor(s, "p1");
+    expect(v.log).toEqual(s.log);
+    expect(v.log[0]).not.toBe(s.log[0]);
+    expect(v.log[0]!.event).not.toBe(s.log[0]!.event);
+    expect(keys(v)).not.toContain("secret");
+  });
+  it("lets only the current debtor act in the debt phase", () => {
+    const s = makeState({
+      turnPhase: "debt",
+      debts: [{ debtorId: "p2", creditors: [{ playerId: "p1", amount: 100 }], reason: "rent" }],
+    });
+    expect(actorOf(s)).toBe("p2");
+    expect(applyAction(s, "p1", { type: "endTurn" }, createDiceRng([]))).toEqual({
+      ok: false,
+      code: "NOT_YOUR_TURN",
+    });
+    expect(viewFor(s, "p1").allowed.endTurn).toBe(false);
+    expect(viewFor(s, "p1").debts).toHaveLength(1);
   });
 });

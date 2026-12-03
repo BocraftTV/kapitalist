@@ -1,0 +1,162 @@
+// German texts of the event log. Formatting only: every amount comes from the event.
+import type { BoardDefinition } from "@kapitalist/engine/board-data";
+import type { CardEffectMessage, GameEventMessage } from "@kapitalist/shared";
+import { squareName } from "./game-text.js";
+import { formatMoney } from "./money.js";
+
+export interface EventTextContext {
+  name: (id: string) => string;
+  board?: BoardDefinition;
+}
+
+type Creditors = Extract<GameEventMessage, { type: "debtStarted" }>["creditors"];
+
+function joinNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
+}
+
+/** "Anna 20 K$ und Ben 30 K$", or "Anna und Ben je 20 K$" when all amounts are equal. */
+function creditorsText(creditors: Creditors, name: (id: string) => string): string {
+  const who = (c: Creditors[number]) => (c.playerId === null ? "der Bank" : name(c.playerId));
+  const first = creditors[0];
+  if (!first) return "";
+  if (creditors.length > 1 && creditors.every((c) => c.amount === first.amount)) {
+    return `${joinNames(creditors.map(who))} je ${formatMoney(first.amount)}`;
+  }
+  return joinNames(creditors.map((c) => `${who(c)} ${formatMoney(c.amount)}`));
+}
+
+/** One German line describing what a card does. Amounts come from the effect. */
+export function cardEffectText(effect: CardEffectMessage, board?: BoardDefinition): string {
+  switch (effect.type) {
+    case "moveTo": {
+      const index = board?.squares.findIndex((s) => s.id === effect.squareId) ?? -1;
+      return index >= 0 && board
+        ? `Zieh zu ${squareName(board, index)}.`
+        : "Zieh zu einem anderen Feld.";
+    }
+    case "moveBy":
+      return effect.steps >= 0
+        ? `Zieh ${effect.steps} ${effect.steps === 1 ? "Feld" : "Felder"} vor.`
+        : `Zieh ${-effect.steps} ${effect.steps === -1 ? "Feld" : "Felder"} zurück.`;
+    case "receive":
+      return `Du erhältst ${formatMoney(effect.amount)}.`;
+    case "pay":
+      return `Du zahlst ${formatMoney(effect.amount)}.`;
+    case "payPerBuilding":
+      return `Du zahlst ${formatMoney(effect.perHouse)} pro Haus und ${formatMoney(effect.perHotel)} pro Hotel.`;
+    case "goToJail":
+      return "Du gehst ins Gefängnis.";
+    case "jailFree":
+      return "Du erhältst eine Freikarte fürs Gefängnis.";
+    case "payEachPlayer":
+      return `Du zahlst jedem Mitspieler ${formatMoney(effect.amount)}.`;
+    case "collectFromEachPlayer":
+      return `Jeder Mitspieler zahlt dir ${formatMoney(effect.amount)}.`;
+  }
+}
+
+/** One log line for an event, or null when the event has no text. */
+export function eventText(event: GameEventMessage, ctx: EventTextContext): string | null {
+  const n = ctx.name;
+  const sq = (i: number) => (ctx.board ? squareName(ctx.board, i) : `Feld ${i}`);
+  switch (event.type) {
+    case "gameStarted":
+      return `Die Partie beginnt, ${n(event.firstPlayerId)} fängt an.`;
+    case "turnStarted":
+      return `${n(event.playerId)} ist am Zug.`;
+    case "diceRolled":
+      return `${n(event.playerId)} würfelt ${event.dice[0]} + ${event.dice[1]} = ${event.total}.`;
+    case "passedStart":
+      return `${n(event.playerId)} zieht über Los und erhält ${formatMoney(event.amount)}.`;
+    case "propertyOffered":
+      return `${n(event.playerId)} kann ${sq(event.square)} für ${formatMoney(event.price)} kaufen.`;
+    case "propertyBought":
+      return `${n(event.playerId)} kauft ${sq(event.square)} für ${formatMoney(event.price)}.`;
+    case "propertyDeclined":
+      return `${n(event.playerId)} kauft ${sq(event.square)} nicht.`;
+    case "offerLapsed":
+      return `Das Angebot für ${sq(event.square)} an ${n(event.playerId)} verfällt.`;
+    case "rentPaid":
+      return `${n(event.playerId)} zahlt ${n(event.ownerId)} ${formatMoney(event.amount)} Miete für ${sq(event.square)}.`;
+    case "rentWaived":
+      return `${n(event.ownerId)} erlässt ${n(event.playerId)} die Miete für ${sq(event.square)}.`;
+    case "sentToJail":
+      return `${n(event.playerId)} kommt ins Gefängnis.`;
+    case "jailFeePaid":
+      return event.forced
+        ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} und kommt frei.`
+        : `${n(event.playerId)} kauft sich für ${formatMoney(event.amount)} frei.`;
+    case "jailEscaped":
+      return `${n(event.playerId)} kommt aus dem Gefängnis frei.`;
+    case "jailRollFailed":
+      return `${n(event.playerId)} würfelt keinen Pasch (Fehlversuch ${event.attempts}).`;
+    case "bankrupt": {
+      const head = `${n(event.playerId)} ist bankrott`;
+      if (event.creditorIds.length === 0) return `${head}; der Besitz geht an die Bank.`;
+      if (event.creditorIds.length === 1) {
+        return `${head}; ${n(event.creditorIds[0]!)} übernimmt den Besitz.`;
+      }
+      return `${head}; ${joinNames(event.creditorIds.map(n))} teilen sich den Besitz.`;
+    }
+    case "buildingBought":
+      return `${n(event.playerId)} baut ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (${formatMoney(event.cost)}).`;
+    case "buildingSold":
+      return `${n(event.playerId)} verkauft ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (+${formatMoney(event.refund)}).`;
+    case "mortgageTaken":
+      return `${n(event.playerId)} nimmt eine Hypothek auf ${sq(event.square)} auf (+${formatMoney(event.amount)}).`;
+    case "mortgageRedeemed":
+      return `${n(event.playerId)} löst die Hypothek auf ${sq(event.square)} ein (${formatMoney(event.amount)}).`;
+    case "mortgageInterestPaid":
+      return `${n(event.playerId)} zahlt ${formatMoney(event.amount)} Hypothekszinsen für ${sq(event.square)}.`;
+    case "mortgageInterestDeferred":
+      return `${n(event.playerId)} schiebt die Zinsen für ${sq(event.square)} auf.`;
+    case "debtStarted":
+      return `${n(event.playerId)} schuldet ${creditorsText(event.creditors, n)}.`;
+    case "debtPaid":
+      return `${n(event.playerId)} hat die Schulden bei ${joinNames(event.creditors.map((c) => (c.playerId === null ? "der Bank" : n(c.playerId))))} bezahlt.`;
+    case "cardDrawn":
+      return `${n(event.playerId)} zieht eine Karte: ${cardEffectText(event.effect, ctx.board)}`;
+    case "deckShuffled":
+      return "Der Kartenstapel wird neu gemischt.";
+    case "cardReceived":
+      return `${n(event.playerId)} erhält ${formatMoney(event.amount)} von der Bank.`;
+    case "cardPaid":
+      return event.creditorId === null
+        ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} an die Bank.`
+        : `${n(event.playerId)} zahlt ${n(event.creditorId)} ${formatMoney(event.amount)}.`;
+    case "jailCardKept":
+      return `${n(event.playerId)} behält die Freikarte fürs Gefängnis.`;
+    case "jailCardUsed":
+      return `${n(event.playerId)} setzt die Freikarte ein und kommt frei.`;
+    case "auctionStarted":
+      return event.reason === "bankruptcy"
+        ? `${sq(event.square)} wird nach dem Bankrott versteigert.`
+        : `${sq(event.square)} wird versteigert.`;
+    case "bidPlaced":
+      return `${n(event.playerId)} bietet ${formatMoney(event.amount)}.`;
+    case "auctionPassed":
+      return event.auto
+        ? `${n(event.playerId)} scheidet aus der Versteigerung aus.`
+        : `${n(event.playerId)} passt.`;
+    case "auctionWon":
+      return `${n(event.playerId)} ersteigert ${sq(event.square)} für ${formatMoney(event.amount)}.`;
+    case "auctionEnded":
+      return event.reason === "noBids"
+        ? `Niemand bietet: ${sq(event.square)} bleibt frei.`
+        : `Die Versteigerung von ${sq(event.square)} wird abgebrochen.`;
+    case "turnEnded":
+      return `${n(event.playerId)} beendet den Zug.`;
+    case "turnSkipped":
+      return `${n(event.playerId)} wird übersprungen.`;
+    case "playerRemoved":
+      return `${n(event.playerId)} wurde aus der Partie entfernt.`;
+    case "gameEnded":
+      return event.winnerIds.length === 0
+        ? "Die Partie ist beendet."
+        : `Die Partie ist beendet: ${joinNames(event.winnerIds.map(n))} gewinnt.`;
+    default:
+      return null;
+  }
+}

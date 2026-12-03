@@ -30,6 +30,9 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
     if (groupIds.has(g.id)) errors.push(`duplicate group id: ${g.id}`);
     groupIds.add(g.id);
     if (g.name.trim() === "") errors.push(`group ${g.id} has an empty name`);
+    if (!Number.isInteger(g.houseCost) || g.houseCost <= 0) {
+      errors.push(`group ${g.id} has an invalid house cost`);
+    }
   }
   const usedGroups = new Set<string>();
   const deckIds = new Set<string>();
@@ -49,6 +52,13 @@ export function validateBoard(board: BoardDefinition): BoardValidation {
       if (!Number.isInteger(s.rent) || s.rent <= 0) {
         errors.push(`square ${s.id} has an invalid rent`);
       }
+      const ladder = s.buildRents;
+      const ladderOk =
+        Array.isArray(ladder) &&
+        ladder.length === 5 &&
+        ladder.every((x, i) => Number.isInteger(x) && x > 0 && (i === 0 || x > ladder[i - 1]!)) &&
+        ladder[0]! > s.rent;
+      if (!ladderOk) errors.push(`square ${s.id} has an invalid build rent ladder`);
     } else if (s.kind === "card" && !deckIds.has(s.deckId)) {
       errors.push(`square ${s.id} references unknown deck ${s.deckId}`);
     }

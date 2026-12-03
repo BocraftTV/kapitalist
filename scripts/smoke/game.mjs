@@ -54,6 +54,25 @@ export async function gameSection({ port, post }) {
     const g = clients[0].view.game;
     const version = clients[0].view.version;
     const me = g.activePlayerId;
+    if (g.turnPhase === "auction" || g.turnPhase === "debt") {
+      // Not the active player's move: whoever has an allowed flag acts (passes the auction, settles debt).
+      const actor = clients.find((c) => {
+        const x = c.view.game.allowed;
+        return x.passAuction || x.payDebt || x.declareBankruptcy;
+      });
+      if (!actor) throw new Error("game: nobody can act in phase " + g.turnPhase);
+      const x = actor.view.game.allowed;
+      const t = x.passAuction ? "passAuction" : x.payDebt ? "payDebt" : "declareBankruptcy";
+      const sq = g.auction ? board.squares[g.auction.square]?.id : undefined;
+      actor.send({ type: "action", action: { type: t } });
+      await Promise.all(clients.map((c) => c.until((v) => v.version > version, `action ${t}`)));
+      if (t === "passAuction" && sq !== undefined && clients[0].view.game.turnPhase !== "auction")
+        check(
+          clients[0].view.game.owners[sq] === undefined,
+          "everyone passed: the square stays free",
+        );
+      continue;
+    }
     const active = byId[me];
     const a = active.view.game.allowed; // allowed is per viewer: read it from the active player's view
     if (!probedNotYourTurn) {
@@ -128,6 +147,14 @@ export async function gameSection({ port, post }) {
   check(
     turnsEnded >= 6 && declined >= 1 && bought >= 1,
     `played ${turnsEnded} turns, ${declined} declined, ${bought} bought`,
+  );
+  const log = clients[0].view.game.log;
+  check(
+    Array.isArray(log) &&
+      log.length > 0 &&
+      log.every((e, i) => i === 0 || e.seq > log[i - 1].seq) &&
+      log.some((e) => e.event.type === "diceRolled"),
+    "the view carries a log with increasing seq and dice events",
   );
   const wire = clients.flatMap((c) => c.raw).join("\n");
   check(!wire.includes('"secret"'), 'no raw message contains "secret"');

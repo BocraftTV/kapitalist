@@ -4,6 +4,7 @@ import {
   createSeededRng,
   defaultRules,
   getBoard,
+  getDecks,
   START_MONEY,
   STATE_VERSION,
 } from "./index.js";
@@ -12,6 +13,22 @@ import type { BoardDefinition } from "./index.js";
 const board = getBoard("testbrett")!;
 const make = (playerIds: string[], b: BoardDefinition = board, seed = 1) =>
   createGame({ board: b, rules: defaultRules, playerIds, rng: createSeededRng(seed) });
+
+describe("createGame cards and auctions", () => {
+  it("starts with empty discards, no auction and no jail cards", () => {
+    const r = createGame({
+      board,
+      rules: {},
+      playerIds: ["a", "b"],
+      rng: createSeededRng(1),
+    });
+    if (!r.ok) throw new Error("setup failed");
+    expect(r.state.auction).toBeNull();
+    expect(r.state.auctionQueue).toEqual([]);
+    expect(r.state.jailCards).toEqual({});
+    expect(Object.values(r.state.secret.discards).every((d) => d.length === 0)).toBe(true);
+  });
+});
 
 describe("createGame", () => {
   it("rejects 1 and 7 players", () => {
@@ -62,11 +79,23 @@ describe("createGame", () => {
       owners: {},
       jail: {},
       doublesInTurn: 0,
+      buildings: {},
+      mortgaged: [],
+      interestDue: [],
+      debts: [],
+      resume: null,
       stateVersion: STATE_VERSION,
     });
-    expect(s.stateVersion).toBe(2);
+    expect(s.stateVersion).toBe(3);
+    expect(s.log.map((e) => e.event.type)).toEqual(["gameStarted", "turnStarted"]);
+    expect(s.logSeq).toBe(2);
     expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);
-    expect(s.secret.decks).toEqual({ testkarten: [] });
+    expect(Object.keys(s.secret.decks)).toEqual(["testkarten"]);
+    expect([...s.secret.decks.testkarten!].sort()).toEqual(
+      getDecks("testbrett")![0]!
+        .cards.map((c) => c.id)
+        .sort(),
+    );
     expect(r.events).toEqual([
       { type: "gameStarted", firstPlayerId: s.playerOrder[0] },
       { type: "turnStarted", playerId: s.playerOrder[0], turn: 1 },

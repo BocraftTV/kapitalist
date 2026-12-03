@@ -64,6 +64,10 @@
     <span class="price">
       {formatMoney(sq.price)}
       {#if owner !== undefined}<span class="owner" style:background={colorOf(owner)}></span>{/if}
+      {#if (game.buildings[sq.id] ?? 0) > 0}
+        <span class="level" aria-hidden="true">{game.buildings[sq.id] === 5 ? "H" : game.buildings[sq.id]}</span>
+      {/if}
+      {#if game.mortgaged.includes(sq.id)}<span class="mortgage" aria-hidden="true">Hyp.</span>{/if}
     </span>
   {/if}
 {/snippet}
@@ -89,7 +93,7 @@
         class="square {sq.kind}"
         style:grid-row={layout[i]!.row}
         style:grid-column={layout[i]!.col}
-        aria-label={squareLabel(board, i, game.owners, nameOf)}
+        aria-label={squareLabel(board, i, game.owners, nameOf, game)}
         role="group"
       >
         {@render band(i)}
@@ -104,7 +108,7 @@
   <div class="list">
     <ol>
       {#each board.squares as sq, i (sq.id)}
-        <li class="square {sq.kind}" aria-label={squareLabel(board, i, game.owners, nameOf)}>
+        <li class="square {sq.kind}" aria-label={squareLabel(board, i, game.owners, nameOf, game)}>
           {@render band(i)}
           <span class="name">{sq.name}</span>
         {@render info(i)}
@@ -127,6 +131,8 @@
   .name { overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; }
   .price { display: flex; align-items: center; gap: 0.25rem; font-size: 0.7rem; }
   .owner { width: 0.7rem; height: 0.7rem; border-radius: 2px; border: 2px solid var(--owner-ring); box-sizing: border-box; }
+  .level { min-width: 1rem; padding: 0 0.2rem; text-align: center; font-weight: 700; border: 1px solid var(--board-line); border-radius: 2px; }
+  .mortgage { font-size: 0.65rem; padding: 0 0.2rem; border: 1px dashed var(--board-line); border-radius: 2px; }
   .tokens { display: flex; flex-wrap: wrap; gap: 0.2rem; }
   .token { width: 0.9rem; height: 0.9rem; border-radius: 50%; border: 2px solid var(--token-outline); }
   .token.jailed { border-style: dashed; }
