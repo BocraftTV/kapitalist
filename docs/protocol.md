@@ -134,8 +134,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "activePlayerId": "6f1c…",
       "turnPhase": "buy",
       "turn": 3,
-      "positions": { "6f1c…": 7, "9a2e…": 9 },
-      "lastRoll": { "seq": 5, "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 },
+      "positions": { "6f1c…": 8, "9a2e…": 10 },
+      "lastRoll": { "seq": 5, "playerId": "6f1c…", "dice": [3, 5], "total": 8, "from": 0, "to": 8 },
       "winnerIds": [],
       "removedPlayerIds": [],
       "bankruptPlayerIds": [],
@@ -143,7 +143,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "owners": { "kranufer": "9a2e…" },
       "jail": { "9a2e…": 1 },
       "doublesInTurn": 0,
-      "offerSquare": 7,
+      "offerSquare": 8,
       "jailFee": 50,
       "deckCounts": { "stadtanzeiger": 0, "fundbuero": 0 },
       "buildings": { "kranufer": 2 },
@@ -154,13 +154,13 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "auction": null,
       "auctionQueue": [],
       "jailCards": {},
-      "rents": { "kranufer": 240 },
+      "rents": { "kranufer": 195 },
       "ferryRents": [25, 50, 100, 200],
       "utilityMultipliers": [4, 10],
       "utilityFactors": {},
-      "terms": { "kranufer": { "mortgage": 80, "redeem": 88, "sell": 25 } },
+      "terms": { "kranufer": { "mortgage": 45, "redeem": 50, "sell": 25 } },
       "log": [
-        { "seq": 41, "event": { "type": "diceRolled", "playerId": "6f1c…", "dice": [3, 4], "total": 7, "from": 0, "to": 7 } }
+        { "seq": 41, "event": { "type": "diceRolled", "playerId": "6f1c…", "dice": [3, 5], "total": 8, "from": 0, "to": 8 } }
       ],
       "allowed": {
         "rollDice": false,

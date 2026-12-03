@@ -1,5 +1,5 @@
 import type { BoardDefinition } from "./board/types.js";
-import { FERRY_RENTS, UTILITY_MULTIPLIERS } from "./rules/constants.js";
+import { FERRY_RENTS, HOTEL_LEVEL, UTILITY_MULTIPLIERS } from "./rules/constants.js";
 import type { GameState, PlayerId } from "./types.js";
 
 /** Number of ferries the player owns (mortgaged ones included). */
@@ -50,7 +50,7 @@ export function rentFor(
     return FERRY_RENTS[Math.min(count, FERRY_RENTS.length) - 1] ?? 0;
   }
   const level = state.buildings[square.id] ?? 0;
-  if (level > 0) return square.buildRents[Math.min(level, 5) - 1] ?? square.rent;
+  if (level > 0) return square.buildRents[Math.min(level, HOTEL_LEVEL) - 1] ?? square.rent;
   const whole = board.squares.every(
     (s) =>
       s.kind !== "property" ||

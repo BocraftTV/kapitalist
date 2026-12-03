@@ -24,7 +24,7 @@ export const BUILDING_REFUND_PERCENT = 50;
 export const EVENT_LOG_SIZE = 30;
 /** Lowest bid in an auction, in K$. */
 export const AUCTION_MIN_BID = 10;
-/** Bids rise in multiples of this step, in K$. */
+/** Minimum raise over the highest bid, in K$; any whole amount from there up is allowed. */
 export const AUCTION_STEP = 10;
 /** Ferry rent by the number of ferries the owner holds (index 0 = one ferry), in K$. */
 export const FERRY_RENTS = [25, 50, 100, 200] as const;

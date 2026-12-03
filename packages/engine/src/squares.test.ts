@@ -278,4 +278,79 @@ describe("moveToNearest cards", () => {
     expect(r.state.money.p1).toBe(1430);
     expect(r.state.lastRoll?.total).toBe(3);
   });
+  describe("review follow-ups", () => {
+    const werkDeck = (spec: StateSpec): GameState => {
+      const base = hafen(spec);
+      return {
+        ...base,
+        secret: { ...base.secret, decks: { hafenkarten: ["th-werk", "th-anleger"] } },
+      };
+    };
+    it("th-werk on a free utility offers it without a utility re-roll", () => {
+      const rng = createDiceRng([1, 2]);
+      const r = applyAction(werkDeck({ positions: { p1: 4 } }), "p1", { type: "rollDice" }, rng);
+      if (!r.ok) throw new Error(r.code);
+      expect(r.state.positions.p1).toBe(10);
+      expect(r.state.turnPhase).toBe("buy");
+      expect(types(r.events)).not.toContain("utilityDiceRolled");
+      expect(r.events).toContainEqual({
+        type: "propertyOffered",
+        playerId: "p1",
+        square: 10,
+        price: 150,
+      });
+      expect(rng.remaining()).toBe(0);
+    });
+    it("th-werk on the player's own utility does nothing", () => {
+      const s = werkDeck({ positions: { p1: 4 }, owners: { "werk-10": "p1" } });
+      const rng = createDiceRng([1, 2]);
+      const r = applyAction(s, "p1", { type: "rollDice" }, rng);
+      if (!r.ok) throw new Error(r.code);
+      expect(r.state.positions.p1).toBe(10);
+      expect(types(r.events)).not.toContain("utilityDiceRolled");
+      expect(types(r.events)).not.toContain("utilityRent");
+      expect(r.state.money).toEqual(s.money);
+      expect(rng.remaining()).toBe(0);
+    });
+    it("th-anleger on a mortgaged foreign ferry is waived; own ferry is free", () => {
+      const foreign = roll(
+        hafen({ positions: { p1: 4 }, owners: { "anleger-8": "p2" }, mortgaged: ["anleger-8"] }),
+        1,
+        2,
+      );
+      expect(foreign.state.positions.p1).toBe(8);
+      expect(types(foreign.events)).toContain("rentWaived");
+      expect(types(foreign.events)).not.toContain("ferryRent");
+      expect(foreign.state.money).toEqual(hafen().money);
+      const own = roll(hafen({ positions: { p1: 4 }, owners: { "anleger-8": "p1" } }), 1, 2);
+      expect(own.state.positions.p1).toBe(8);
+      expect(types(own.events)).not.toContain("ferryRent");
+      expect(own.state.money).toEqual(hafen().money);
+    });
+    it("declining a utility offer starts an auction", () => {
+      const offer = roll(hafen({ positions: { p1: 8 } }), 1, 1);
+      expect(offer.state.positions.p1).toBe(10);
+      expect(offer.state.turnPhase).toBe("buy");
+      const declined = ok(act(offer.state, { type: "declineProperty" }));
+      expect(types(declined.events)).toContain("auctionStarted");
+      expect(declined.state.auction).not.toBeNull();
+    });
+    it("bankruptcy to a player creditor passes a mortgaged utility and charges interest", () => {
+      const s = hafen({
+        money: { p1: 0 },
+        owners: { "werk-6": "p1", "werk-10": "p1" },
+        mortgaged: ["werk-6"],
+      });
+      const events: GameEvent[] = [];
+      const r = transferBankruptcy(s, board, "p1", ["p2"], false, events);
+      expect(r.owners).toEqual({ "werk-6": "p2", "werk-10": "p2" });
+      expect(r.money.p2).toBe(1492);
+      expect(events).toContainEqual({
+        type: "mortgageInterestPaid",
+        playerId: "p2",
+        square: 6,
+        amount: 8,
+      });
+    });
+  });
 });
