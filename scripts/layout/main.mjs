@@ -142,8 +142,20 @@ async function main() {
       return r;
     }
 
+    // Entry animations (sheets pop, panels slide) scale or move boxes while they run; measure only the settled
+    // layout. Waits for every finite animation, at most 2 s (the longest one is 1.2 s).
+    async function settle(page) {
+      await page.evaluate(() =>
+        Promise.race([
+          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+          new Promise((resolve) => setTimeout(resolve, 2000)),
+        ]),
+      );
+    }
+
     // Checks 1 to 3 on one rendered screen: one line per screen and size.
     async function audit(page, name, w, h) {
+      await settle(page);
       const m = await page.evaluate(measure);
       const problems = [];
       if (m.scrollWidth > m.iw) problems.push(`scrollWidth ${m.scrollWidth} > ${m.iw}`);
@@ -260,6 +272,7 @@ async function main() {
       [1024, 768],
     ]) {
       const { ctx, page } = await openGame(w, h, views.walkBefore);
+      await settle(page);
       const g = await page.evaluate(() => {
         const rect = (sel) => {
           const el = document.querySelector(sel);
