@@ -6,7 +6,7 @@
   import { groupColor } from "../boards/styles.js";
   import { squareName } from "../lib/game-text.js";
   import { playerStatus } from "../lib/host.js";
-  import { formatMoney } from "../lib/money.js";
+  import MoneyCounter from "./MoneyCounter.svelte";
   import { jailText, ownedSquares, propertyCountText } from "../lib/player-text.js";
 
   type Game = NonNullable<RoomView["game"]>;
@@ -54,7 +54,7 @@
         {@render menu?.(id)}
       </div>
       <div class="row">
-        <span class="money">{formatMoney(game.money[id] ?? 0)}</span>
+        <span class="money"><MoneyCounter value={game.money[id] ?? 0} /></span>
         <span class="tag">{board ? squareName(board, game.positions[id] ?? 0) : `Feld ${game.positions[id] ?? 0}`}</span>
         {#if jail}<span class="tag jail">{jail}</span>{/if}
       </div>

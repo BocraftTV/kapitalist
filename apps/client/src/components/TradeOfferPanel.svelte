@@ -57,6 +57,7 @@
 
 <style>
   .trade {
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
     box-sizing: border-box;
     width: 100%;
     margin: 0;

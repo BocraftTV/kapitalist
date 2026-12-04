@@ -26,6 +26,7 @@
 
 <style>
   .over {
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;

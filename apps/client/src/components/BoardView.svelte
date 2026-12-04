@@ -9,6 +9,7 @@
   import { formatMoney } from "../lib/money.js";
   import { ringLayout } from "../lib/ring.js";
   import DiceRoll from "./DiceRoll.svelte";
+  import TokenLayer from "./TokenLayer.svelte";
 
   type Game = NonNullable<RoomView["game"]>;
 
@@ -133,14 +134,12 @@
             >
               {@render band(i)}
               <span class="name">{sq.name}</span>
-              <span class="foot">
-                {@render info(i)}
-                {@render tokens(i)}
-              </span>
+              <span class="foot">{@render info(i)}</span>
             </div>
           {/each}
           <div class="centre" style:grid-area={`2 / 2 / ${side} / ${side}`}>{@render centre()}</div>
         </div>
+        <TokenLayer {layout} {side} {game} players={visible} {colorOf} />
       </div>
     </div>
   {:else}
@@ -166,7 +165,7 @@
   .zoom-toggle { min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem; touch-action: manipulation; }
   .roll-summary { font-weight: 700; }
   .board-viewport { width: 100%; }
-  .ring-box { container: ring / inline-size; width: 100%; }
+  .ring-box { container: ring / inline-size; width: 100%; position: relative; }
   @container board (max-width: 599px) {
     .zoom-bar { display: flex; }
     .board-viewport { overflow: auto; aspect-ratio: 1; max-height: 60vh; max-height: 60dvh; overscroll-behavior: contain; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
@@ -209,7 +208,7 @@
     .owner { height: 0.3rem; }
     .level { position: absolute; top: 0.35rem; right: 0.1rem; min-width: 0.8rem; font-size: 0.6rem; padding: 0; }
     .token, .dense .token { width: 0.6rem; height: 0.6rem; border-width: 1px; }
-    .tokens { gap: 1px; }
+    .list .tokens { gap: 1px; }
     .centre { gap: 0.25rem; padding: 0.25rem; }
     .centre :global(svg) { width: 1.75rem; height: 1.75rem; }
     .centre :global(.dice) { gap: 0.25rem; }

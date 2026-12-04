@@ -73,6 +73,7 @@
     align-items: flex-end;
     justify-content: center;
     background: rgba(0, 0, 0, 0.78);
+    animation: k-fade-in var(--motion-base) var(--ease-out) both;
     padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
   }
   .sheet {
@@ -86,6 +87,7 @@
     border: 1px solid var(--line);
     border-radius: 14px 14px 0 0;
     overflow: hidden;
+    animation: k-slide-up var(--motion-sheet) var(--ease-out) both;
   }
   .body {
     flex: 1 1 auto;
@@ -117,6 +119,7 @@
       max-height: calc(var(--vv-height, 100dvh) - 2rem);
       margin-bottom: var(--kb-inset, 0px);
       border-radius: 14px;
+      animation-name: k-pop;
     }
   }
 </style>

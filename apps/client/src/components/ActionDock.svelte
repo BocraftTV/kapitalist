@@ -58,6 +58,7 @@
 
 <style>
   .dock {
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
     position: sticky;
     bottom: 0;
     z-index: var(--z-sticky, 10);

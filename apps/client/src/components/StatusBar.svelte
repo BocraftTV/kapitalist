@@ -3,7 +3,7 @@
   import type { GameViewMessage } from "@kapitalist/shared";
   import { jailCardText } from "../lib/auction-text.js";
   import { finishedText, jailNotice, turnText } from "../lib/game-text.js";
-  import { formatMoney } from "../lib/money.js";
+  import MoneyCounter from "./MoneyCounter.svelte";
 
   let {
     game,
@@ -34,7 +34,7 @@
       </strong>
     </div>
     <div class="turn">Zug {game.turn}</div>
-    <div class="money"><strong>{formatMoney(game.money[me] ?? 0)}</strong></div>
+    <div class="money"><strong><MoneyCounter value={game.money[me] ?? 0} label="Kontostand" /></strong></div>
   </div>
   {#if cards > 0 || jailed}
     <div class="hints">
