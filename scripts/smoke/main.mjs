@@ -17,6 +17,7 @@ import { buildSection } from "./bundle.mjs";
 import { gameSection } from "./game.mjs";
 import { estateSection } from "./estate.mjs";
 import { auctionSection } from "./auction.mjs";
+import { tradeSection } from "./trade.mjs";
 import { hostSection } from "./host.mjs";
 import { httpSection } from "./http.mjs";
 import { publicUrlSection } from "./public-url.mjs";
@@ -43,6 +44,7 @@ async function main() {
   await gameSection({ port, post });
   await estateSection({ port, post });
   await auctionSection({ port, post });
+  await tradeSection({ port, post });
   await hostSection({ port, post });
   await publicUrlSection({ port, base, post });
 }

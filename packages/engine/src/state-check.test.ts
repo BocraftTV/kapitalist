@@ -15,6 +15,7 @@ describe("acceptStoredState", () => {
     ["version 1", { stateVersion: 1 }, 1],
     ["version 2", { stateVersion: 2 }, 2],
     ["version 3", { stateVersion: 3 }, 3],
+    ["version 4", { stateVersion: 4 }, 4],
     ["string version", { stateVersion: "3" }, null],
     ["missing version", { turn: 1 }, null],
     ["null", null, null],

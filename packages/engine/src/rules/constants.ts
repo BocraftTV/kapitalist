@@ -18,6 +18,8 @@ export const HOTEL_LEVEL = 5;
 export const MORTGAGE_PERCENT = 50;
 /** Interest on a mortgage, as a share of its value. */
 export const MORTGAGE_INTEREST_PERCENT = 10;
+/** Interest per received mortgaged square in a trade, as a share of its mortgage value. */
+export const TRADE_INTEREST_PERCENT = 10;
 /** Share of the house cost refunded when a building is sold. */
 export const BUILDING_REFUND_PERCENT = 50;
 /** Number of events kept in the state log. */

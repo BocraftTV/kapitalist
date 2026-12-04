@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { roomStatusSchema } from "./http.js";
 
-export const turnPhaseSchema = z.enum(["roll", "buy", "end", "debt", "auction"]);
+export const turnPhaseSchema = z.enum(["roll", "buy", "end", "debt", "auction", "trade"]);
 
 export const rollRecordSchema = z.object({
   seq: z.number().int().nonnegative(),
@@ -27,6 +27,14 @@ export const debtSchema = z.object({
   creditors: z.array(creditorSchema),
   reason: debtReasonSchema,
 });
+
+/** One side of a trade offer: what a player gives. */
+export const tradeSideSchema = z.object({
+  money: moneySchema,
+  squares: z.array(z.string()),
+  jailCards: z.number().int().nonnegative(),
+});
+export type TradeSideMessage = z.infer<typeof tradeSideSchema>;
 
 /** Mirrors `CardEffect` of the engine; `moveBy` steps may be negative. */
 export const cardEffectSchema = z.discriminatedUnion("type", [
@@ -164,7 +172,8 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     type: z.literal("buildingSold"),
     playerId: playerIdSchema,
     square: squareIndexSchema,
-    level: z.number().int().min(1).max(5),
+    from: z.number().int().min(1).max(5),
+    level: z.number().int().min(0).max(4),
     refund: moneySchema,
   }),
   z.object({
@@ -246,6 +255,41 @@ export const gameEventSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("turnEnded"), playerId: playerIdSchema, turn: z.number().int() }),
   z.object({ type: z.literal("turnSkipped"), playerId: playerIdSchema, turn: z.number().int() }),
+  z.object({
+    type: z.literal("tradeProposed"),
+    tradeId: z.number().int(),
+    playerId: playerIdSchema,
+    partnerId: playerIdSchema,
+    offer: tradeSideSchema,
+    request: tradeSideSchema,
+  }),
+  z.object({
+    type: z.literal("tradeAccepted"),
+    tradeId: z.number().int(),
+    playerId: playerIdSchema,
+    partnerId: playerIdSchema,
+    offer: tradeSideSchema,
+    request: tradeSideSchema,
+  }),
+  z.object({
+    type: z.literal("tradeDeclined"),
+    tradeId: z.number().int(),
+    playerId: playerIdSchema,
+    partnerId: playerIdSchema,
+  }),
+  z.object({
+    type: z.literal("tradeWithdrawn"),
+    tradeId: z.number().int(),
+    playerId: playerIdSchema,
+    partnerId: playerIdSchema,
+  }),
+  z.object({
+    type: z.literal("tradeLapsed"),
+    tradeId: z.number().int(),
+    playerId: playerIdSchema,
+    partnerId: playerIdSchema,
+    reason: z.enum(["invalid", "skipped", "removed", "bankrupt"]),
+  }),
   z.object({ type: z.literal("playerRemoved"), playerId: playerIdSchema }),
   z.object({ type: z.literal("gameEnded"), winnerIds: z.array(playerIdSchema) }),
 ]);
@@ -255,6 +299,17 @@ export const logEntrySchema = z.object({
   seq: z.number().int().nonnegative(),
   event: gameEventSchema,
 });
+
+const tradeViewSchema = z.object({
+  id: z.number().int().min(1),
+  fromId: playerIdSchema,
+  toId: playerIdSchema,
+  offer: tradeSideSchema,
+  request: tradeSideSchema,
+  /** Interest in K$ each side pays on acceptance for received mortgaged squares. */
+  interest: z.object({ from: moneySchema, to: moneySchema }),
+});
+export type TradeViewMessage = z.infer<typeof tradeViewSchema>;
 
 const termsSchema = z.object({ mortgage: moneySchema, redeem: moneySchema, sell: moneySchema });
 
@@ -317,6 +372,10 @@ export const gameViewSchema = z.object({
     .nullable(),
   /** Squares still waiting for an auction (bankruptcy), in order. */
   auctionQueue: z.array(squareIndexSchema),
+  /** The open trade offer (phase "trade"), else null. */
+  trade: tradeViewSchema.nullable(),
+  /** Owned ownable square IDs in board order whose group has no buildings (ferries and utilities always). */
+  tradeable: z.array(z.string()),
   /** Number of kept jail-free cards per player. */
   jailCards: z.record(z.string(), z.number().int().nonnegative()),
   /** The last events, oldest first. */
@@ -337,6 +396,11 @@ export const gameViewSchema = z.object({
     bid: z.boolean(),
     passAuction: z.boolean(),
     useJailCard: z.boolean(),
+    /** Partner IDs the viewer may propose to; empty = not allowed. */
+    proposeTrade: z.array(z.string()),
+    acceptTrade: z.boolean(),
+    declineTrade: z.boolean(),
+    withdrawTrade: z.boolean(),
   }),
 });
 export type GameViewMessage = z.infer<typeof gameViewSchema>;

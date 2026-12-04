@@ -3,6 +3,7 @@ import type { BoardDefinition } from "@kapitalist/engine/board-data";
 import type { CardEffectMessage, GameEventMessage } from "@kapitalist/shared";
 import { squareName } from "./game-text.js";
 import { formatMoney } from "./money.js";
+import { tradeSideText } from "./trade-text.js";
 
 export interface EventTextContext {
   name: (id: string) => string;
@@ -116,8 +117,15 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
     }
     case "buildingBought":
       return `${n(event.playerId)} baut ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (${formatMoney(event.cost)}).`;
-    case "buildingSold":
-      return `${n(event.playerId)} verkauft ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (+${formatMoney(event.refund)}).`;
+    case "buildingSold": {
+      const gain = `(+${formatMoney(event.refund)})`;
+      if (event.from === 5 && event.level === 0) {
+        return `${n(event.playerId)} verkauft das Hotel auf ${sq(event.square)} ganz an die Bank ${gain}.`;
+      }
+      const count = event.from - event.level;
+      const what = event.from === 5 ? "ein Hotel" : count === 1 ? "ein Haus" : `${count} Häuser`;
+      return `${n(event.playerId)} verkauft ${what} auf ${sq(event.square)} ${gain}.`;
+    }
     case "mortgageTaken":
       return `${n(event.playerId)} nimmt eine Hypothek auf ${sq(event.square)} auf (+${formatMoney(event.amount)}).`;
     case "mortgageRedeemed":
@@ -164,6 +172,26 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `${n(event.playerId)} beendet den Zug.`;
     case "turnSkipped":
       return `${n(event.playerId)} wird übersprungen.`;
+    case "tradeProposed":
+      return `${n(event.playerId)} bietet ${n(event.partnerId)} ${tradeSideText(event.offer, ctx.board)} und möchte dafür ${tradeSideText(event.request, ctx.board)}.`;
+    case "tradeAccepted":
+      return `${n(event.playerId)} nimmt das Angebot von ${n(event.partnerId)} an: ${tradeSideText(event.offer, ctx.board)} gegen ${tradeSideText(event.request, ctx.board)}.`;
+    case "tradeDeclined":
+      return `${n(event.playerId)} lehnt das Angebot von ${n(event.partnerId)} ab.`;
+    case "tradeWithdrawn":
+      return `${n(event.playerId)} zieht das Angebot an ${n(event.partnerId)} zurück.`;
+    case "tradeLapsed":
+      switch (event.reason) {
+        case "invalid":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} ist nicht mehr gültig und verfällt.`;
+        case "skipped":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} wird vom Spielleiter beendet.`;
+        case "removed":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} verfällt, weil ein Spieler entfernt wurde.`;
+        case "bankrupt":
+          return `Das Angebot von ${n(event.playerId)} an ${n(event.partnerId)} verfällt wegen eines Bankrotts.`;
+      }
+      return null;
     case "playerRemoved":
       return `${n(event.playerId)} wurde aus der Partie entfernt.`;
     case "gameEnded":

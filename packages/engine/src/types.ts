@@ -24,9 +24,32 @@ export interface RuleConfig {}
 /**
  * `roll`: the active player has to roll (or pay the jail fee); `buy`: a purchase offer is open;
  * `end`: the turn can only be ended; `debt`: the current debtor (`debts[0]`) has to settle;
- * `auction`: `auction.bidderId` has to bid or pass.
+ * `auction`: `auction.bidderId` has to bid or pass; `trade`: an offer is open and `trade.toId` has to
+ * answer (the proposer may withdraw).
  */
-export type TurnPhase = "roll" | "buy" | "end" | "debt" | "auction";
+export type TurnPhase = "roll" | "buy" | "end" | "debt" | "auction" | "trade";
+
+/** What one side of a trade gives; Freibriefe are traded by count. */
+export interface TradeSide {
+  money: number;
+  squares: string[];
+  jailCards: number;
+}
+
+/** An open trade offer (phase `trade`). */
+export interface Trade {
+  id: number;
+  /** Proposer. */
+  fromId: PlayerId;
+  /** Recipient. */
+  toId: PlayerId;
+  /** Proposer to recipient. */
+  offer: TradeSide;
+  /** Recipient to proposer. */
+  request: TradeSide;
+  /** Phase restored when the offer closes. */
+  resumePhase: "roll" | "end" | "debt";
+}
 
 /** A running auction. `highBid` 0 means no bid yet. */
 export interface Auction {
@@ -116,6 +139,10 @@ export interface GameState {
   auction: Auction | null;
   /** Squares waiting for an auction after a bankruptcy, in board order. */
   auctionQueue: SquareIndex[];
+  /** The open trade offer, if any (phase `trade`). */
+  trade: Trade | null;
+  /** Highest trade id handed out so far. */
+  tradeSeq: number;
   /** Held Freibrief cards per player (only players with at least one have a key). */
   jailCards: Record<PlayerId, CardId[]>;
   /** The last `EVENT_LOG_SIZE` events. */
@@ -140,7 +167,11 @@ export type Action =
   | { type: "declareBankruptcy" }
   | { type: "bid"; amount: number }
   | { type: "passAuction" }
-  | { type: "useJailCard" };
+  | { type: "useJailCard" }
+  | { type: "proposeTrade"; partnerId: PlayerId; offer: TradeSide; request: TradeSide }
+  | { type: "acceptTrade"; tradeId: number }
+  | { type: "declineTrade"; tradeId: number }
+  | { type: "withdrawTrade" };
 
 /** Actions only the host can trigger. */
 export type HostAction =
@@ -168,7 +199,12 @@ export type ActionErrorCode =
   | "ALREADY_MORTGAGED"
   | "NOT_MORTGAGED"
   | "BID_TOO_LOW"
-  | "NO_JAIL_CARD";
+  | "NO_JAIL_CARD"
+  | "TRADE_PENDING"
+  | "INVALID_PARTNER"
+  | "INVALID_TRADE"
+  | "EMPTY_TRADE"
+  | "STALE_TRADE";
 
 export type SetupErrorCode = "INVALID_BOARD" | "INVALID_PLAYERS" | "INVALID_RULES";
 
@@ -223,6 +259,9 @@ export type GameEvent =
       type: "buildingSold";
       playerId: PlayerId;
       square: SquareIndex;
+      /** Level before the sale (1-5). */
+      from: number;
+      /** Level after the sale (0-4). */
       level: number;
       refund: number;
     }
@@ -271,6 +310,33 @@ export type GameEvent =
   | { type: "auctionPassed"; playerId: PlayerId; auto: boolean }
   | { type: "auctionWon"; playerId: PlayerId; square: SquareIndex; amount: number }
   | { type: "auctionEnded"; square: SquareIndex; reason: "noBids" | "cancelled" }
+  | {
+      type: "tradeProposed";
+      tradeId: number;
+      playerId: PlayerId;
+      partnerId: PlayerId;
+      offer: TradeSide;
+      request: TradeSide;
+    }
+  | {
+      type: "tradeAccepted";
+      tradeId: number;
+      /** The recipient. */
+      playerId: PlayerId;
+      partnerId: PlayerId;
+      offer: TradeSide;
+      request: TradeSide;
+    }
+  | { type: "tradeDeclined"; tradeId: number; playerId: PlayerId; partnerId: PlayerId }
+  | { type: "tradeWithdrawn"; tradeId: number; playerId: PlayerId; partnerId: PlayerId }
+  | {
+      type: "tradeLapsed";
+      tradeId: number;
+      /** The proposer. */
+      playerId: PlayerId;
+      partnerId: PlayerId;
+      reason: "invalid" | "skipped" | "removed" | "bankrupt";
+    }
   | { type: "turnEnded"; playerId: PlayerId; turn: number }
   | { type: "turnSkipped"; playerId: PlayerId; turn: number }
   | { type: "playerRemoved"; playerId: PlayerId }
@@ -330,6 +396,17 @@ export interface GameView {
     minBid: number;
   } | null;
   auctionQueue: SquareIndex[];
+  /** The open trade offer; `interest` is what each side pays on acceptance (proposer, recipient). */
+  trade: {
+    id: number;
+    fromId: PlayerId;
+    toId: PlayerId;
+    offer: TradeSide;
+    request: TradeSide;
+    interest: { from: number; to: number };
+  } | null;
+  /** Owned ownable square IDs in board order whose group has no buildings. */
+  tradeable: string[];
   /** Number of held Freibrief cards per player. */
   jailCards: Record<PlayerId, number>;
   /** What the viewer may do right now, so the client works out no rules. */
@@ -348,5 +425,10 @@ export interface GameView {
     bid: boolean;
     passAuction: boolean;
     useJailCard: boolean;
+    /** Partner IDs the viewer may propose to; empty = not allowed. */
+    proposeTrade: string[];
+    acceptTrade: boolean;
+    declineTrade: boolean;
+    withdrawTrade: boolean;
   };
 }

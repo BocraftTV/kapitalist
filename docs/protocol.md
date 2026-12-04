@@ -77,6 +77,12 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 { "type": "action", "reqId": "c12", "action": { "type": "bid", "amount": 120 } }
 { "type": "action", "reqId": "c13", "action": { "type": "passAuction" } }
 { "type": "action", "reqId": "c14", "action": { "type": "useJailCard" } }
+{ "type": "action", "reqId": "c15", "action": { "type": "proposeTrade", "partnerId": "9a2e…",
+  "offer": { "money": 100, "squares": ["kranufer"], "jailCards": 0 },
+  "request": { "money": 0, "squares": ["hafenstrasse"], "jailCards": 1 } } }
+{ "type": "action", "reqId": "c16", "action": { "type": "acceptTrade", "tradeId": 4 } }
+{ "type": "action", "reqId": "c17", "action": { "type": "declineTrade", "tradeId": 4 } }
+{ "type": "action", "reqId": "c18", "action": { "type": "withdrawTrade" } }
 ```
 
 - `hello` muss die erste Nachricht sein und binnen 5 s eintreffen, sonst (oder bei falschem Token/Raum)
@@ -97,8 +103,13 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Auktion und Karten: `bid` trägt `amount` (ganzzahlig 1–1.000.000; die Engine prüft Mindesthöhe `minBid`, sonst
   `BID_TOO_LOW`, und das eigene Geld, sonst `NOT_ENOUGH_MONEY`; jeder ganzzahlige Betrag dazwischen ist gültig), `passAuction` (aussteigen) und `useJailCard` (Freikarte einsetzen, sonst `NO_JAIL_CARD`) haben
   kein weiteres Feld.
+  Handel: `proposeTrade` trägt `partnerId` (1–64 Zeichen) sowie `offer` (was der Anbieter gibt) und `request` (was er
+  vom Partner möchte). Jede Seite ist strikt `{ money, squares, jailCards }`: `money` ganzzahlig 0–1.000.000,
+  `squares` höchstens 40 Grundstücks-IDs (1–64 Zeichen), `jailCards` ganzzahlig 0–16 (Freibriefe nur als Anzahl, nie
+  als Karten-IDs). `acceptTrade` und `declineTrade` tragen `tradeId` (ganzzahlig ≥ 1; eine veraltete ID ergibt
+  `STALE_TRADE`); `withdrawTrade` hat kein Feld. Die Engine prüft alles Weitere (`docs/rules.md` §9).
 - `host`: nur Host. `skipTurn` (`turn` ganzzahlig ≥ 1, muss die aktuelle `game.turn` sein, sonst `STALE_TURN`; der
-  Zug des aktiven Spielers endet) oder `removePlayer` (`playerId`, 1–64 Zeichen; in der Lobby wird der Sitz
+  Zug des aktiven Spielers endet; bei offenem Handelsangebot erlischt nur das Angebot) oder `removePlayer` (`playerId`, 1–64 Zeichen; in der Lobby wird der Sitz
   freigegeben, im Spiel scheidet der Spieler dauerhaft aus). Der Host kann sich nicht selbst entfernen
   (`CANNOT_REMOVE_SELF`). `transferHost` (`playerId`) gilt in Lobby, laufender und beendeter Partie und wird vom
   Server ohne Engine ausgeführt: nur an einen anderen, nicht entfernten, gerade verbundenen Spieler
@@ -153,6 +164,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "debts": [],
       "auction": null,
       "auctionQueue": [],
+      "trade": null,
+      "tradeable": ["kranufer"],
       "jailCards": {},
       "rents": { "kranufer": 195 },
       "ferryRents": [25, 50, 100, 200],
@@ -176,7 +189,11 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
         "declareBankruptcy": false,
         "bid": false,
         "passAuction": false,
-        "useJailCard": false
+        "useJailCard": false,
+        "proposeTrade": [],
+        "acceptTrade": false,
+        "declineTrade": false,
+        "withdrawTrade": false
       }
     }
   }
@@ -221,16 +238,33 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   (`moveTo`, `moveBy` mit auch negativen `steps`, `receive`, `pay`, `payPerBuilding`, `goToJail`, `jailFree`,
   `payEachPlayer`, `collectFromEachPlayer`, `moveToNearest` mit `kind` `ferry` oder `utility`); den deutschen Text liefert der Client aus den Brettdaten. Die
   Ablagestapel (`secret.discards`) verlassen den Server nie.
+- Handel: In Phase `trade` (ein Angebot ist offen) ist der Empfänger (`game.trade.toId`) am Zug, nicht der aktive
+  Spieler; der Anbieter darf nur `withdrawTrade` senden, der Empfänger nur `acceptTrade`/`declineTrade`. Jede andere
+  Action der beiden ergibt `TRADE_PENDING`, jeder Dritte `NOT_YOUR_TURN`. `game.trade` ist `null` ohne offenes Angebot,
+  sonst `{ id, fromId, toId, offer, request, interest }` (für alle Spieler sichtbar; Seiten wie in der Action).
+  `interest` ist `{ from, to }`: der Betrag in K$, den der Anbieter (`from`) bzw. der Empfänger (`to`) bei Annahme als
+  Zins für erhaltene beliehene Felder zahlt (vom Server berechnet). `game.tradeable` sind die handelbaren Felder aller
+  Besitzer (besessene Felder in Brettreihenfolge; Gruppe ohne Gebäude, Anleger und Werke immer); der Client zeigt
+  sie je Besitzer an. `allowed.proposeTrade` ist eine Liste von Partner-IDs (leer = nicht erlaubt; möglich
+  in den Phasen `roll`, `end` und `debt`, nur für den Akteur, ohne offenes Angebot), `allowed.acceptTrade` ist
+  nur `true`, wenn die Annahme den Tausch wirklich ausführen würde (erneute Prüfung besteht, Zins zahlbar), sonst
+  `false` bei weiterhin `true` für `declineTrade` (`acceptTrade` auf einem ungültigen Angebot wird trotzdem
+  angenommen und lässt es verfallen, `tradeLapsed` mit Grund `invalid`), `allowed.declineTrade` für den
+  Empfänger und `allowed.withdrawTrade` nur für den Anbieter. Nach Abschluss kehrt `game.turnPhase` in die vorherige
+  Phase zurück (`roll`, `end` oder `debt`).
 - `game.log`: die letzten 30 Ereignisse, älteste zuerst, je `{ seq, event }` mit streng steigendem `seq`. Alle
   Ereignisse sind öffentlich; die deutschen Texte schreibt der Client. Der Ereignistyp steht in `event.type`
-  (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold`,
-  `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
+  (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold` (mit `from` = Stufe vorher 1–5 und `level` = Stufe nachher 0–4;
+  `from` 5 und `level` 0 ist der Ganzverkauf eines Hotels in der Schuldenphase), `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
   `debtStarted`, `debtPaid`; `taxPaid`, `ferryRent` (mit `owned`, `baseRent`, `multiplier`, `amount`),
   `utilityRent` (mit `total`, `multiplier`, `amount`), `utilityDiceRolled` (Würfe für die Werkmiete nach einer Karte); Karten: `cardDrawn`, `deckShuffled`, `cardReceived`, `cardPaid`, `jailCardKept`,
-  `jailCardUsed`; Auktion: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`;
+  `jailCardUsed`; Handel: `tradeProposed`, `tradeAccepted` (je mit `tradeId`, `playerId`, `partnerId`, `offer`,
+  `request`; `playerId` ist bei `tradeProposed` der Anbieter, bei `tradeAccepted` der Empfänger), `tradeDeclined`
+  (`playerId` = Empfänger), `tradeWithdrawn` (`playerId` = Anbieter), `tradeLapsed` (`playerId` = Anbieter, `reason`
+  `invalid`, `skipped`, `removed` oder `bankrupt`); Auktion: `auctionStarted`, `bidPlaced`, `auctionPassed`, `auctionWon`, `auctionEnded`;
   `sentToJail` hat auch den Grund `card`).
 - `game.turnPhase`: `roll` (der aktive Spieler muss würfeln), `buy` (er steht auf einem freien Grundstück und
-  muss kaufen oder ablehnen; `game.offerSquare` ist der Feldindex) oder `end` (der Zug kann enden) oder `debt` (ein Schuldner muss zahlen oder aufgeben) oder `auction` (ein Feld wird versteigert). Nach einem
+  muss kaufen oder ablehnen; `game.offerSquare` ist der Feldindex) oder `end` (der Zug kann enden) oder `debt` (ein Schuldner muss zahlen oder aufgeben) oder `auction` (ein Feld wird versteigert) oder `trade` (ein Handelsangebot ist offen). Nach einem
   Pasch folgt statt `end` wieder `roll`.
 - `game.money`, `game.owners` (Grundstücks-ID → Besitzer; freie Felder fehlen), `game.jail` (Schlüssel vorhanden =
   im Gefängnis, Wert = Fehlversuche 0–2), `game.bankruptPlayerIds`, `game.doublesInTurn` und `game.jailFee`
@@ -248,7 +282,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   `GAME_OVER`, `UNKNOWN_ACTION`, `UNKNOWN_BOARD`, `STALE_TURN`, `UNKNOWN_PLAYER`, `PLAYER_REMOVED`, `NOT_ENOUGH_MONEY` (Kauf, Bau oder
   Gefängnisgebühr ohne genug Geld), `UNKNOWN_SQUARE`, `NOT_OWNER`, `GROUP_INCOMPLETE`, `GROUP_MORTGAGED`,
   `UNEVEN_BUILDING`, `MAX_LEVEL`, `NO_SUPPLY`, `NO_BUILDING`, `HAS_BUILDINGS`, `ALREADY_MORTGAGED`,
-  `NOT_MORTGAGED`, `BID_TOO_LOW` (Gebot unter dem Mindestgebot), `NO_JAIL_CARD`
+  `NOT_MORTGAGED`, `BID_TOO_LOW` (Gebot unter dem Mindestgebot), `NO_JAIL_CARD`,
+  Handel: `TRADE_PENDING`, `INVALID_PARTNER`, `INVALID_TRADE`, `EMPTY_TRADE`, `STALE_TRADE` (dazu gelten
+  `NOT_ENOUGH_MONEY`, `HAS_BUILDINGS`, `NOT_OWNER`, `UNKNOWN_SQUARE`, `NO_JAIL_CARD` auch für Angebote)
   (Bedeutung: `docs/rules.md`; `GAME_OVER` ist die Engine-Absicherung, der Server meldet nach Spielende vorher
   `NOT_IN_GAME`).
 

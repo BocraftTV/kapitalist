@@ -1,6 +1,7 @@
 import { isOwnable, type BoardDefinition } from "./board/types.js";
 import { releaseJailCards } from "./cards.js";
 import { propertyTerms } from "./terms.js";
+import { lapseTrade } from "./trade.js";
 import { nextTurn } from "./turn.js";
 import type { GameEvent, GameState, PlayerId } from "./types.js";
 
@@ -29,13 +30,19 @@ export function omit<V>(record: Record<string, V>, key: string): Record<string, 
  * if fewer than 2 players are alive.
  */
 export function transferBankruptcy(
-  state: GameState,
+  input: GameState,
   board: BoardDefinition,
   debtorId: PlayerId,
   creditorIds: PlayerId[],
   bankShare: boolean,
   events: GameEvent[],
 ): GameState {
+  // Safeguard: an offer involving the bankrupt player lapses first.
+  const open = input.trade;
+  const state =
+    open !== null && (open.fromId === debtorId || open.toId === debtorId)
+      ? lapseTrade(input, "bankrupt", events)
+      : input;
   const cash = state.money[debtorId] ?? 0;
   const money = { ...state.money, [debtorId]: 0 };
   const heir = creditorIds.length === 1 && !bankShare ? creditorIds[0]! : null;
@@ -64,7 +71,8 @@ export function transferBankruptcy(
       type: "buildingSold",
       playerId: debtorId,
       square: board.squares.findIndex((q) => q.id === squareId),
-      level,
+      from: level,
+      level: 0,
       refund,
     });
   }
@@ -130,6 +138,7 @@ export function transferBankruptcy(
     return {
       ...next,
       winnerIds: alive,
+      trade: null,
       auction: null,
       auctionQueue: [],
       debts: [],

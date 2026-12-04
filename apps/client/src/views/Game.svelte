@@ -13,6 +13,8 @@
   import PlayerLegend from "../components/PlayerLegend.svelte";
   import PropertyPanel from "../components/PropertyPanel.svelte";
   import StatusBar from "../components/StatusBar.svelte";
+  import TradeDialog from "../components/TradeDialog.svelte";
+  import TradeOfferPanel from "../components/TradeOfferPanel.svelte";
   import { seatColor } from "../lib/colors.js";
   import type { GameConnection } from "../lib/connection.svelte.js";
   import { backToLobbyMessage, canBackToLobby } from "../lib/host.js";
@@ -25,6 +27,7 @@
   const playerName = (id: string) => view.players.find((p) => p.id === id)?.name ?? "?";
   const myTurn = $derived(game.activePlayerId === view.you.playerId);
   const finished = $derived(view.status === "finished");
+  let trading = $state(false);
   const winners = $derived(game.winnerIds.map(playerName));
 </script>
 
@@ -65,6 +68,26 @@
       {playerName}
       onbid={(amount) => conn.sendAction({ type: "bid", amount })}
       onpass={() => conn.sendAction({ type: "passAuction" })}
+    />
+  {/if}
+  <TradeOfferPanel
+    {board}
+    {game}
+    me={view.you.playerId}
+    {playerName}
+    onstart={() => (trading = true)}
+    onaccept={(tradeId) => conn.sendAction({ type: "acceptTrade", tradeId })}
+    ondecline={(tradeId) => conn.sendAction({ type: "declineTrade", tradeId })}
+    onwithdraw={() => conn.sendAction({ type: "withdrawTrade" })}
+  />
+  {#if trading && board}
+    <TradeDialog
+      {board}
+      {game}
+      me={view.you.playerId}
+      {playerName}
+      onsend={(action) => conn.sendAction(action)}
+      onclose={() => (trading = false)}
     />
   {/if}
   <CardNotice {game} {board} {playerName} />

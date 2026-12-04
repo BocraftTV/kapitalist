@@ -38,9 +38,18 @@ describe("eventText", () => {
     expect(t({ type: "buildingBought", playerId: "b", square: 1, level: 5, cost: 50 })).toBe(
       `Ben baut ein Hotel auf ${sq1} (50 K$).`,
     );
-    expect(t({ type: "buildingSold", playerId: "b", square: 1, level: 2, refund: 25 })).toBe(
-      `Ben verkauft ein Haus auf ${sq1} (+25 K$).`,
-    );
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 3, level: 2, refund: 25 }),
+    ).toBe(`Ben verkauft ein Haus auf ${sq1} (+25 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 5, level: 4, refund: 25 }),
+    ).toBe(`Ben verkauft ein Hotel auf ${sq1} (+25 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 5, level: 0, refund: 125 }),
+    ).toBe(`Ben verkauft das Hotel auf ${sq1} ganz an die Bank (+125 K$).`);
+    expect(
+      t({ type: "buildingSold", playerId: "b", square: 1, from: 3, level: 0, refund: 75 }),
+    ).toBe(`Ben verkauft 3 Häuser auf ${sq1} (+75 K$).`);
     expect(t({ type: "mortgageTaken", playerId: "a", square: 1, amount: 50 })).toBe(
       `Anna nimmt eine Hypothek auf ${sq1} auf (+50 K$).`,
     );
@@ -198,5 +207,26 @@ describe("eventText", () => {
       "Rück vor zum nächsten Werk.",
     );
     expect(cardEffectText({ type: "jailFree" })).toBe("Du erhältst eine Freikarte fürs Gefängnis.");
+  });
+  it("texts the trade events", () => {
+    const offer = { money: 100, squares: [testbrett.squares[1]!.id], jailCards: 0 };
+    const none = { money: 0, squares: [], jailCards: 1 };
+    expect(
+      t({ type: "tradeProposed", tradeId: 1, playerId: "a", partnerId: "b", offer, request: none }),
+    ).toBe(`Anna bietet Ben ${sq1} und 100 K$ und möchte dafür 1 Freibrief.`);
+    expect(
+      t({ type: "tradeAccepted", tradeId: 1, playerId: "b", partnerId: "a", offer, request: none }),
+    ).toBe(`Ben nimmt das Angebot von Anna an: ${sq1} und 100 K$ gegen 1 Freibrief.`);
+    expect(t({ type: "tradeDeclined", tradeId: 1, playerId: "b", partnerId: "a" })).toBe(
+      "Ben lehnt das Angebot von Anna ab.",
+    );
+    expect(t({ type: "tradeWithdrawn", tradeId: 1, playerId: "a", partnerId: "b" })).toBe(
+      "Anna zieht das Angebot an Ben zurück.",
+    );
+    for (const reason of ["invalid", "skipped", "removed", "bankrupt"] as const) {
+      const text = t({ type: "tradeLapsed", tradeId: 1, playerId: "a", partnerId: "b", reason });
+      expect(text).toContain("Anna");
+      expect(text).toContain("Ben");
+    }
   });
 });

@@ -68,7 +68,10 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   for (const id of after.interestDue) expect(mortgaged.has(id)).toBe(true);
   // Known engine gap: a game ended by removePlayer or a host skip leaves the phase "auction"/"debt"
   // behind with nothing open, so the phase checks only apply while the game runs.
-  expect(after.debts.length > 0).toBe(after.turnPhase === "debt");
+  const resumesDebt = after.turnPhase === "trade" && after.trade?.resumePhase === "debt";
+  expect(after.debts.length > 0).toBe(after.turnPhase === "debt" || resumesDebt);
+  expect(after.trade !== null).toBe(after.turnPhase === "trade");
+  if (!running) expect(after.trade).toBeNull();
   expect(after.auction !== null).toBe(after.turnPhase === "auction");
   for (const sq of after.auctionQueue) {
     const def = board.squares[sq]!;
@@ -108,7 +111,8 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
       break;
     case "skipTurn":
       // In a debt or auction the host skip only bankrupts the debtor or passes the bidder.
-      if (before.turnPhase === "debt" || before.turnPhase === "auction")
+      if (before.turnPhase === "trade") expect(delta).toBe(0);
+      else if (before.turnPhase === "debt" || before.turnPhase === "auction")
         expect([0, 1]).toContain(delta);
       else expect(delta).toBe(1);
       break;
@@ -132,12 +136,25 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     case "redeem":
       expect(delta).toBe(0);
       break;
+    case "proposeTrade":
+    case "acceptTrade":
+    case "declineTrade":
+    case "withdrawTrade":
+      expect(delta).toBe(0);
+      break;
     case "declareBankruptcy":
       expect([0, 1]).toContain(delta);
       break;
     case "removePlayer":
       if (running) expect(delta).toBe(before.activePlayerId === action.playerId ? 1 : 0);
       break;
+  }
+
+  if (action.type === "acceptTrade" && events.some((e) => e.type === "tradeAccepted")) {
+    const t = before.trade!;
+    for (const id of t.offer.squares) expect(after.owners[id]).toBe(t.toId);
+    for (const id of t.request.squares) expect(after.owners[id]).toBe(t.fromId);
+    expect(after.turnPhase).toBe(t.resumePhase === "debt" ? "debt" : t.resumePhase);
   }
 
   // Money conservation.
@@ -184,6 +201,8 @@ function record(steps: Step[]): void {
       else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
       else if (e.type === "auctionStarted") seen.add(`auctionStarted:${e.reason}`);
       else seen.add(e.type);
+      if (e.type === "tradeAccepted" && s.before.trade?.resumePhase === "debt")
+        seen.add("tradeAccepted:debt");
       if (e.type === "ferryRent" && e.multiplier > 1) seen.add("ferryRent:card");
       if (e.type === "debtStarted" && e.playerId !== s.before.activePlayerId)
         seen.add("debtStartedOther");
@@ -233,7 +252,7 @@ describe("bot games on lindenhafen", () => {
         expect(playRandomGame(opts).final).toEqual(final);
       }
       console.warn(`lindenhafen ${players} players: ${ended}/10 ended`);
-      if (players <= 3) expect(ended).toBeGreaterThanOrEqual(8);
+      if (players <= 4) expect(ended).toBe(10);
     }, 300_000);
 });
 
@@ -288,6 +307,10 @@ describe("coverage", () => {
       "utilityRent",
       "utilityDiceRolled",
       "ferryRent:card",
+      "tradeProposed",
+      "tradeAccepted",
+      "tradeDeclined",
+      "tradeAccepted:debt",
     ])
       expect(seen.has(key), key).toBe(true);
   });

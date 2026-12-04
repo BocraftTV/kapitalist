@@ -10,7 +10,16 @@ import {
 import { actorOf } from "./actor.js";
 import { getBoard } from "./boards/registry.js";
 import type { Square } from "./board/types.js";
-import type { Action, GameEvent, GameState, HostAction, Rng, RuleConfig } from "./index.js";
+import type {
+  Action,
+  GameEvent,
+  GameState,
+  GameView,
+  HostAction,
+  Rng,
+  RuleConfig,
+  TradeSide,
+} from "./index.js";
 
 export interface Step {
   before: GameState;
@@ -68,6 +77,134 @@ function groupBlocked(state: GameState, playerId: string, squareIndex: number): 
   });
 }
 
+const TRADE_RESERVE = 100;
+const JAIL_CARD_VALUE = 50;
+
+function price(sq: Square | undefined): number {
+  return sq && (sq.kind === "property" || sq.kind === "ferry" || sq.kind === "utility")
+    ? sq.price
+    : 0;
+}
+
+function setSquares(board: { squares: Square[] }, key: string): Square[] {
+  return board.squares.filter((o) => setKey(o) === key);
+}
+
+function sideValue(board: { squares: Square[] }, side: TradeSide): number {
+  return (
+    side.money +
+    side.jailCards * JAIL_CARD_VALUE +
+    side.squares.reduce((t, id) => t + price(board.squares.find((s) => s.id === id)), 0)
+  );
+}
+
+/** Whether `actor` already proposed a trade since the last `turnStarted` in the log (none found: true). */
+function proposedThisTurn(state: GameState, actor: string): boolean {
+  for (let i = state.log.length - 1; i >= 0; i--) {
+    const e = state.log[i]!.event;
+    if (e.type === "turnStarted") return false;
+    if (e.type === "tradeProposed" && e.playerId === actor) return true;
+  }
+  return true;
+}
+
+/** The recipient's answer to the open offer. */
+function answerTrade(state: GameState, view: GameView, bot: Rng): Action {
+  const trade = view.trade!;
+  const me = trade.toId;
+  if (!view.allowed.acceptTrade) return { type: "declineTrade", tradeId: trade.id };
+  const board = getBoard(state.boardId)!;
+  const owner = (id: string): string | undefined =>
+    trade.offer.squares.includes(id)
+      ? me
+      : trade.request.squares.includes(id)
+        ? trade.fromId
+        : state.owners[id];
+  const completes = trade.offer.squares.some((id) => {
+    const key = setKey(board.squares.find((s) => s.id === id));
+    return key !== undefined && setSquares(board, key).every((o) => owner(o.id) === me);
+  });
+  const breaks = trade.request.squares.some((id) => {
+    const key = setKey(board.squares.find((s) => s.id === id));
+    if (key === undefined) return false;
+    const set = setSquares(board, key);
+    return set.filter((o) => state.owners[o.id] === me).length >= set.length - 1;
+  });
+  const gain = sideValue(board, trade.offer) >= sideValue(board, trade.request);
+  const ok = completes || (gain && !breaks);
+  if (ok && bot.int(10) !== 0) return { type: "acceptTrade", tradeId: trade.id };
+  return { type: "declineTrade", tradeId: trade.id };
+}
+
+/** Squares of `owner` that are tradeable and unmortgaged, in board order. */
+function freeSquares(state: GameState, view: GameView, owner: string): Square[] {
+  const board = getBoard(state.boardId)!;
+  return board.squares.filter(
+    (s) =>
+      view.tradeable.includes(s.id) &&
+      state.owners[s.id] === owner &&
+      !state.mortgaged.includes(s.id),
+  );
+}
+
+/** A trade that completes a set for the actor, or null. */
+function setProposal(state: GameState, view: GameView, actor: string): Action | null {
+  const board = getBoard(state.boardId)!;
+  const cash = state.money[actor] ?? 0;
+  const keys = [...new Set(board.squares.map(setKey).filter((k) => k !== undefined))];
+  for (const key of keys) {
+    const set = setSquares(board, key);
+    if (!set.every((s) => view.tradeable.includes(s.id))) continue;
+    const others = new Set(set.map((s) => state.owners[s.id]).filter((o) => o !== actor));
+    if (others.size !== 1 || set.every((s) => state.owners[s.id] !== actor)) continue;
+    const partner = [...others][0]!;
+    if (!view.allowed.proposeTrade.includes(partner!)) continue;
+    const wanted = set.filter((s) => state.owners[s.id] === partner);
+    if (wanted.some((s) => state.mortgaged.includes(s.id))) continue;
+    const worth = wanted.reduce((t, s) => t + price(s), 0);
+    const money = Math.max(0, Math.min(Math.ceil(worth * 1.5), cash - TRADE_RESERVE));
+    const squares: string[] = [];
+    let value = money;
+    if (value < worth) {
+      for (const sq of freeSquares(state, view, actor)) {
+        const k = setKey(sq);
+        if (k === undefined || k === key || value >= worth) continue;
+        const group = setSquares(board, k);
+        const mine = group.every((o) => state.owners[o.id] === actor);
+        const needed = group.some((o) => state.owners[o.id] === partner);
+        if (mine || !needed) continue;
+        squares.push(sq.id);
+        value += price(sq);
+      }
+      if (value < worth) continue;
+    }
+    return {
+      type: "proposeTrade",
+      partnerId: partner,
+      offer: { money, squares, jailCards: 0 },
+      request: { money: 0, squares: wanted.map((s) => s.id), jailCards: 0 },
+    };
+  }
+  return null;
+}
+
+/** In a debt the debtor cannot pay: sells one square at its price to the richest player who can pay. */
+function debtProposal(state: GameState, view: GameView, actor: string, bot: Rng): Action | null {
+  const mine = freeSquares(state, view, actor);
+  if (mine.length === 0) return null;
+  const sq = mine[bot.int(mine.length)]!;
+  const buyers = view.allowed.proposeTrade
+    .filter((id) => (state.money[id] ?? 0) >= price(sq))
+    .sort((x, y) => (state.money[y] ?? 0) - (state.money[x] ?? 0));
+  if (buyers.length === 0) return null;
+  return {
+    type: "proposeTrade",
+    partnerId: buyers[0]!,
+    offer: { money: 0, squares: [sq.id], jailCards: 0 },
+    request: { money: price(sq), squares: [], jailCards: 0 },
+  };
+}
+
 function pick(list: string[], bot: Rng): string {
   return list[bot.int(list.length)]!;
 }
@@ -91,7 +228,12 @@ export function chooseAction(state: GameState, bot: Rng): Action {
     if (a.passAuction) return { type: "passAuction" };
     throw new Error("no allowed action in auction");
   }
+  if (state.turnPhase === "trade") return answerTrade(state, view, bot);
   if (state.turnPhase === "debt") {
+    if (!a.payDebt && a.proposeTrade.length > 0 && !proposedThisTurn(state, actor)) {
+      const offer = debtProposal(state, view, actor, bot);
+      if (offer) return offer;
+    }
     if (a.payDebt) return { type: "payDebt" };
     if (a.sellBuilding.length > 0)
       return { type: "sellBuilding", squareId: pick(a.sellBuilding, bot) };
@@ -100,6 +242,10 @@ export function chooseAction(state: GameState, bot: Rng): Action {
     throw new Error("no allowed action in debt");
   }
   if (a.rollDice || a.endTurn) {
+    if (a.proposeTrade.length > 0 && !proposedThisTurn(state, actor)) {
+      const offer = setProposal(state, view, actor);
+      if (offer) return offer;
+    }
     const money = state.money[actor] ?? 0;
     if (a.build.length > 0 && money >= BUILD_RESERVE && bot.int(10) < 8)
       return { type: "build", squareId: pick(a.build, bot) };
