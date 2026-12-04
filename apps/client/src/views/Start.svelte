@@ -48,32 +48,38 @@
   <form class="card" onsubmit={joinByCode}>
     <h2>Raum beitreten</h2>
     <label for="room-code">Raumcode</label>
-    <input
-      id="room-code"
-      bind:value={code}
-      autocomplete="off"
-      autocapitalize="characters"
-      spellcheck="false"
-      placeholder="K7M-2XQ"
-    />
+    <div class="inline">
+      <input
+        id="room-code"
+        bind:value={code}
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        placeholder="K7M-2XQ"
+      />
+      <button type="submit">Weiter</button>
+    </div>
     {#if codeError}<p class="error" role="alert">{codeError}</p>{/if}
-    <p><button type="submit">Weiter</button></p>
   </form>
 
   <form class="card" onsubmit={create}>
     <h2>Raum erstellen</h2>
     <label for="host-name">Dein Name</label>
-    <input id="host-name" bind:value={hostName} maxlength="16" autocomplete="off" />
+    <input id="host-name" bind:value={hostName} maxlength="16" enterkeyhint="next" autocomplete="off" />
     <label for="create-code">Erstell-Code</label>
-    <input
-      id="create-code"
-      type="password"
-      bind:value={createCode}
-      autocomplete="off"
-      autocapitalize="off"
-    />
+    <div class="inline">
+      <input
+        id="create-code"
+        type="password"
+        bind:value={createCode}
+        enterkeyhint="go"
+        autocomplete="off"
+        autocapitalize="off"
+      />
+      <button type="submit" disabled={creating}>Raum erstellen</button>
+    </div>
     {#if createError}<p class="error" role="alert">{createError}</p>{/if}
-    <p><button type="submit" disabled={creating}>Raum erstellen</button></p>
   </form>
 </main>
 
@@ -91,7 +97,20 @@
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 14px;
-    padding: 1rem 1.1rem 0.4rem;
+    padding: 1rem 1.1rem;
     margin-top: 1.2rem;
+  }
+  .inline {
+    display: flex;
+    gap: 0.5rem;
+    scroll-margin-bottom: 1rem;
+  }
+  .inline input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .inline button {
+    flex: none;
+    min-height: var(--tap);
   }
 </style>

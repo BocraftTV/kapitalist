@@ -38,15 +38,18 @@
 
 <style>
   .card {
-    margin: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.4rem 0.7rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 12px;
   }
   h3 {
-    margin: 0 0 0.3rem;
-    font-size: 0.95rem;
+    margin: 0 0 0.1rem;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
   p {
     margin: 0;
@@ -55,7 +58,7 @@
     font-style: italic;
   }
   .effect {
-    margin-top: 0.3rem;
+    margin-top: 0.15rem;
     font-weight: 600;
   }
 </style>

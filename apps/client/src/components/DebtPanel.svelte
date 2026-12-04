@@ -54,20 +54,27 @@
 
 <style>
   .debts {
-    margin: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 12px;
   }
   .mine {
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.4rem;
     font-weight: 600;
   }
   .actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    gap: 0.5rem;
+  }
+  .actions button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: var(--tap);
+    touch-action: manipulation;
   }
   ul {
     margin: 0.4rem 0 0;

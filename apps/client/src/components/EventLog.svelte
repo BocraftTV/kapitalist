@@ -34,8 +34,25 @@
 </section>
 
 <style>
-  .log { background: var(--panel); padding: 0.5rem 0.75rem; }
-  h2 { font-size: 0.9rem; margin: 0 0 0.25rem; }
-  ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.85rem; }
-  li:first-child { font-weight: 600; }
+  .log {
+    background: var(--panel);
+    padding: 0.5rem 0.75rem;
+    margin: 0.5rem 0.75rem;
+    border-radius: 10px;
+  }
+  h2 {
+    font-size: 0.9rem;
+    margin: 0 0 0.25rem;
+  }
+  ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+  }
+  li:first-child {
+    font-weight: 600;
+  }
 </style>

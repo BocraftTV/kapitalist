@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getBoard } from "@kapitalist/engine/board-data";
 import {
+  finishedText,
   jailNotice,
   offerText,
   rollText,
@@ -13,6 +14,10 @@ import {
 const board = getBoard("testbrett")!;
 
 describe("game text", () => {
+  it("says the game is over", () => {
+    expect(finishedText()).toBe("Spiel beendet");
+  });
+
   it("names squares", () => {
     expect(squareName(board, 0)).toBe("Start");
     expect(squareName(board, 3)).toBe("Feld 3");

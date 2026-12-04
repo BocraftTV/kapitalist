@@ -25,7 +25,13 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
+  @media (min-width: 640px) {
+    button {
+      flex: 0 1 auto;
+    }
+  }
   button {
+    flex: 1 1 100%;
     min-height: var(--tap);
     touch-action: manipulation;
   }

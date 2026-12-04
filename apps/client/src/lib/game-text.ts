@@ -23,6 +23,11 @@ export function turnText(playerName: string, mine: boolean): string {
   return mine ? "Du bist am Zug" : `${playerName} ist am Zug`;
 }
 
+/** Status bar text once the game is over. */
+export function finishedText(): string {
+  return "Spiel beendet";
+}
+
 /** The end banner for the winners (names already resolved). */
 export function winnersText(names: string[]): string {
   if (names.length === 0) return "Die Partie ist beendet.";

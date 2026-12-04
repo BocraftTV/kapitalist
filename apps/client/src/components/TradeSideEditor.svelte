@@ -53,6 +53,7 @@
       <input
         type="text"
         inputmode="numeric"
+        enterkeyhint="done"
         pattern="[0-9]*"
         aria-invalid={!moneyValid}
         bind:value={moneyText}
@@ -91,6 +92,13 @@
     padding: 0 0.3rem;
     font-weight: 600;
   }
+  .squares {
+    min-width: 0;
+  }
+  .square {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .squares,
   .row,
   .stepper {
@@ -117,9 +125,11 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
   }
   input {
-    width: 8rem;
+    width: 6.5rem;
+    max-width: 100%;
     padding: 0 0.6rem;
     font-size: 1rem;
   }

@@ -9,6 +9,7 @@
     confirmTransferText,
     hostControls,
   } from "../lib/host.js";
+  import Sheet from "./Sheet.svelte";
   import ConfirmDialog from "./ConfirmDialog.svelte";
 
   let {
@@ -71,17 +72,19 @@
 {/if}
 
 {#if sheet && controls}
-  <div class="overlay">
-    <div class="sheet" role="dialog" aria-modal="true" aria-label={`Aktionen für ${name}`}>
+  <Sheet label={`Aktionen für ${name}`} width="26rem" onclose={() => (sheet = false)}>
+    <div class="actions">
       <h2>{name}</h2>
       {#if controls.skip}<button onclick={() => ask("skip")}>Zug überspringen</button>{/if}
       {#if controls.transfer}
         <button class="secondary" onclick={() => ask("transfer")}>Zum Host machen</button>
       {/if}
       {#if controls.remove}<button class="secondary" onclick={() => ask("remove")}>Entfernen</button>{/if}
-      <button class="secondary" onclick={() => (sheet = false)}>Schließen</button>
     </div>
-  </div>
+    {#snippet footer()}
+      <button class="secondary" onclick={() => (sheet = false)}>Schließen</button>
+    {/snippet}
+  </Sheet>
 {/if}
 
 {#if confirm}
@@ -103,28 +106,16 @@
     font-size: 1.3rem;
     line-height: 1;
   }
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 15;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.6);
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
-  }
-  .sheet {
-    width: min(26rem, 100%);
+  .actions {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    padding: 1rem;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px 14px 0 0;
   }
-  .sheet h2 {
+  .actions button {
+    min-height: var(--tap);
+    touch-action: manipulation;
+  }
+  h2 {
     margin: 0;
     font-size: 1.1rem;
   }

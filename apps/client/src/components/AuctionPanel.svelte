@@ -37,14 +37,16 @@
 {#if auction}
   <section class="auction" aria-label="Auktion">
     <h2>{auctionTitle(squareName(board, auction.square), auctionReason(game.log))}</h2>
-    <p>{highBidText(auction.highBid, auction.highBidderId === null ? null : playerName(auction.highBidderId))}</p>
-    <p>{auctionTurnText(playerName(auction.bidderId), auction.bidderId === me)}</p>
-    {#if auction.passedIds.length > 0}
-      <p class="hint">Gepasst: {auction.passedIds.map(playerName).join(", ")}</p>
-    {/if}
-    {#if queuedText(game.auctionQueue.length)}<p class="hint">{queuedText(game.auctionQueue.length)}</p>{/if}
+    <p class="high">
+      {highBidText(auction.highBid, auction.highBidderId === null ? null : playerName(auction.highBidderId))}
+    </p>
+    <p class="hint">
+      {auctionTurnText(playerName(auction.bidderId), auction.bidderId === me)}
+      {#if auction.passedIds.length > 0}· Gepasst: {auction.passedIds.map(playerName).join(", ")}{/if}
+      {#if queuedText(game.auctionQueue.length)}· {queuedText(game.auctionQueue.length)}{/if}
+    </p>
     {#if game.allowed.bid || game.allowed.passAuction}
-      <div class="buttons">
+      <div class="quick">
         <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid)}>
           {minBidLabel(auction.minBid)}
         </button>
@@ -52,7 +54,7 @@
         <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid + 100)}>+100</button>
       </div>
       <form
-        class="buttons"
+        class="bidrow"
         onsubmit={(e) => {
           e.preventDefault();
           if (typed !== null) onbid(typed);
@@ -61,6 +63,7 @@
         <input
           type="text"
           inputmode="numeric"
+          enterkeyhint="send"
           pattern="[0-9]*"
           aria-label="Gebot"
           placeholder="Gebot"
@@ -77,33 +80,62 @@
 
 <style>
   .auction {
-    margin: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 8px;
   }
   h2 {
-    margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    margin: 0 0 0.15rem;
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
   p {
-    margin: 0.2rem 0;
+    margin: 0.1rem 0;
   }
-  .buttons {
+  .high {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .hint {
+    font-size: 0.8rem;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+  .quick,
+  .bidrow {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
   }
-  .buttons button,
+  .quick button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.3rem;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+  .quick button:first-child {
+    flex: 2 1 0;
+  }
+  .bidrow button {
+    flex: none;
+  }
+  .quick button,
+  .bidrow button,
   input {
     min-height: var(--tap);
+    touch-action: manipulation;
   }
   input {
-    width: 8rem;
+    flex: 1 1 5rem;
+    min-width: 5rem;
+    box-sizing: border-box;
     padding: 0 0.6rem;
     font-size: 1rem;
+    scroll-margin-bottom: 1rem;
   }
 </style>

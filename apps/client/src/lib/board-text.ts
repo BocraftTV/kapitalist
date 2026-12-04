@@ -44,3 +44,8 @@ export function buildingText(level: number): string {
   if (level >= 5) return "Hotel";
   return level === 1 ? "1 Haus" : `${level} Häuser`;
 }
+
+/** Short roll summary for the zoom bar, e.g. "3 + 5 = 8". Values come from the view. */
+export function rollSummary(roll: { dice: [number, number]; total: number }): string {
+  return `${roll.dice[0]} + ${roll.dice[1]} = ${roll.total}`;
+}

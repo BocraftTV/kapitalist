@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getBoard, lindenhafen, testbrett } from "@kapitalist/engine/board-data";
-import { buildingText, ownerOf, squareLabel } from "./board-text.js";
+import { buildingText, ownerOf, rollSummary, squareLabel } from "./board-text.js";
 
 const nameOf = (id: string) => (id === "p1" ? "Anna" : "?");
 
@@ -73,5 +73,11 @@ describe("board-text", () => {
       expect(squareLabel(hafen, idx("utility"), {}, nameOf)).toBe("Werk 6, Werk, 150 K$, frei");
       expect(squareLabel(hafen, idx("tax"), {}, nameOf)).toBe("Steuer 3, Steuer 100 K$");
     });
+  });
+});
+
+describe("rollSummary", () => {
+  it("shows both dice and the sum", () => {
+    expect(rollSummary({ dice: [3, 5], total: 8 })).toBe("3 + 5 = 8");
   });
 });
