@@ -1,0 +1,186 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyAction,
+  applyHostAction,
+  createGame,
+  createSeededRng,
+  getBoard,
+  defaultRules,
+  viewFor,
+} from "@kapitalist/engine";
+import type { Action, GameEvent, GameState, HostAction, Rng } from "@kapitalist/engine";
+import { createDiceRng, makeState, playRandomGame } from "@kapitalist/engine/testing";
+import type { StateSpec } from "@kapitalist/engine/testing";
+import { gameViewSchema } from "./view.js";
+
+const EVENT_TYPES: Record<GameEvent["type"], true> = {
+  gameStarted: true,
+  turnStarted: true,
+  diceRolled: true,
+  passedStart: true,
+  propertyOffered: true,
+  propertyBought: true,
+  propertyDeclined: true,
+  offerLapsed: true,
+  rentPaid: true,
+  sentToJail: true,
+  jailFeePaid: true,
+  jailEscaped: true,
+  jailRollFailed: true,
+  bankrupt: true,
+  buildingBought: true,
+  buildingSold: true,
+  mortgageTaken: true,
+  mortgageRedeemed: true,
+  mortgageInterestPaid: true,
+  mortgageInterestDeferred: true,
+  taxPaid: true,
+  ferryRent: true,
+  utilityRent: true,
+  utilityDiceRolled: true,
+  rentWaived: true,
+  debtStarted: true,
+  debtPaid: true,
+  cardDrawn: true,
+  deckShuffled: true,
+  cardReceived: true,
+  cardPaid: true,
+  jailCardKept: true,
+  jailCardUsed: true,
+  auctionStarted: true,
+  bidPlaced: true,
+  auctionPassed: true,
+  auctionWon: true,
+  auctionEnded: true,
+  tradeProposed: true,
+  tradeAccepted: true,
+  tradeDeclined: true,
+  tradeWithdrawn: true,
+  tradeLapsed: true,
+  turnEnded: true,
+  turnSkipped: true,
+  playerRemoved: true,
+  gameEnded: true,
+};
+
+const seen = new Set<string>();
+
+function parseAll(state: GameState, context: string, events: GameEvent[]): void {
+  const types = events.map((e) => e.type).join(",");
+  for (const id of state.playerOrder) {
+    const parsed = gameViewSchema.safeParse(JSON.parse(JSON.stringify(viewFor(state, id))));
+    if (!parsed.success) {
+      const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+      throw new Error(`view for ${id} invalid at ${context} events [${types}]: ${issues}`);
+    }
+  }
+  for (const e of events) seen.add(e.type);
+}
+
+function bots(boardId: string, players: number, seed: number, maxActions: number, hostRate = 0) {
+  const { steps } = playRandomGame({ seed, boardId, players, maxActions, hostRate });
+  steps.forEach((step, i) => {
+    const kind = step.host ? "host " : "";
+    parseAll(
+      step.after,
+      `board ${boardId} seed ${seed} players ${players} step ${i} ${kind}action ${step.action.type}`,
+      step.events,
+    );
+  });
+  return steps.length;
+}
+
+describe("wire schema over bot games", () => {
+  it("2 players", () => void bots("lindenhafen", 2, 11, 2000));
+  it("3 players", () => void bots("lindenhafen", 3, 22, 2000));
+  it("4 players with host actions", () => void bots("lindenhafen", 4, 33, 2000, 0.03));
+  it("6 players", () => void bots("lindenhafen", 6, 44, 2000));
+});
+
+// Directed scenarios for events the bot games do not produce.
+const noDice = createDiceRng([]);
+
+function act(state: GameState, label: string, playerId: string, action: Action, rng: Rng = noDice) {
+  const r = applyAction(state, playerId, action, rng);
+  if (!r.ok) throw new Error(`${label}: ${action.type} rejected with ${r.code}`);
+  parseAll(r.state, `scenario ${label} action ${action.type}`, r.events);
+  return r.state;
+}
+
+function hostAct(state: GameState, label: string, action: HostAction, rng: Rng = noDice) {
+  const r = applyHostAction(state, action, rng);
+  if (!r.ok) throw new Error(`${label}: ${action.type} rejected with ${r.code}`);
+  parseAll(r.state, `scenario ${label} host action ${action.type}`, r.events);
+  return r.state;
+}
+
+const emptySide = { money: 0, squares: [], jailCards: 0 };
+const proposal = (): Action => ({
+  type: "proposeTrade",
+  partnerId: "p2",
+  offer: { money: 5, squares: [], jailCards: 0 },
+  request: emptySide,
+});
+const spec: StateSpec = { owners: { "feld-3": "p1", "feld-5": "p1" } };
+
+describe("wire schema over directed scenarios", () => {
+  it("gameStarted from createGame", () => {
+    const r = createGame({
+      board: getBoard("lindenhafen")!,
+      rules: defaultRules,
+      playerIds: ["p1", "p2", "p3"],
+      rng: createSeededRng(5),
+    });
+    if (!r.ok) throw new Error(r.code);
+    parseAll(r.state, "scenario createGame", r.events);
+  });
+
+  it("offerLapsed and turnSkipped: host skips an open purchase offer", () => {
+    const s = makeState({ ...spec, turnPhase: "buy", positions: { p1: 7 } });
+    hostAct(s, "skip offer", { type: "skipTurn", turn: 1 });
+  });
+
+  it("tradeWithdrawn: proposer withdraws", () => {
+    const open = act(makeState(spec), "withdraw", "p1", proposal());
+    act(open, "withdraw", "p1", { type: "withdrawTrade" });
+  });
+
+  it("tradeLapsed: host skips an open offer, host removes a party", () => {
+    const open = act(makeState(spec), "lapse", "p1", proposal());
+    hostAct(open, "lapse skipped", { type: "skipTurn", turn: 1 });
+    hostAct(open, "lapse removed", { type: "removePlayer", playerId: "p2" });
+  });
+
+  it("mortgageInterestDeferred: bankruptcy to a creditor without cash for the interest", () => {
+    const s = makeState({
+      ...spec,
+      turnPhase: "debt",
+      money: { p1: 0, p2: 0 },
+      mortgaged: ["feld-3", "feld-5"],
+      debts: [{ debtorId: "p1", creditors: [{ playerId: "p2", amount: 200 }], reason: "tax" }],
+      resume: { type: "phase", phase: "end" },
+    });
+    hostAct(s, "deferred interest", { type: "skipTurn", turn: 1 });
+  });
+
+  it("deckShuffled: drawing from an empty pile reshuffles the discards", () => {
+    const base = makeState({ turnPhase: "roll" });
+    const s: GameState = {
+      ...base,
+      secret: {
+        decks: { testkarten: [] },
+        discards: { testkarten: ["tk-gewinn", "tk-vor", "tk-zurueck", "tk-bau"] },
+      },
+    };
+    const shuffler = createSeededRng(7);
+    const rng: Rng = { int: (n) => (n === 6 ? 0 : shuffler.int(n)) };
+    act(s, "reshuffle", "p1", { type: "rollDice" }, rng);
+  });
+});
+
+describe("coverage", () => {
+  it("sees every event type", () => {
+    const missing = Object.keys(EVENT_TYPES).filter((t) => !seen.has(t));
+    expect(missing).toEqual([]);
+  });
+});
