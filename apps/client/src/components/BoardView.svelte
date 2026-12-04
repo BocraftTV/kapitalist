@@ -3,10 +3,12 @@
   import { isOwnable, type BoardDefinition } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
   import { groupColor } from "../boards/styles.js";
+  import { EMPTY_PLAN, planAnimations, type AnimationPlan } from "../lib/anim-plan.js";
   import { centreScroll, focusSquare } from "../lib/board-focus.js";
   import { ownerOf, rollSummary, squareLabel } from "../lib/board-text.js";
   import { rollText } from "../lib/game-text.js";
   import { formatMoney } from "../lib/money.js";
+  import { prefersReducedMotion } from "../lib/motion.js";
   import { ringLayout } from "../lib/ring.js";
   import DiceRoll from "./DiceRoll.svelte";
   import TokenLayer from "./TokenLayer.svelte";
@@ -49,6 +51,18 @@
   let zoomed = $state(true);
   let viewport = $state<HTMLElement>();
   let ringBox = $state<HTMLElement>();
+  // Animation plan for the current snapshot; marks and dice read it. `prev` is deliberately not reactive.
+  let plan = $state<AnimationPlan>(EMPTY_PLAN);
+  let prev: Game | null = null;
+  $effect.pre(() => {
+    const next = game;
+    plan = planAnimations(prev, next, board.squares.length);
+    prev = next;
+  });
+  const changed = (index: number) => {
+    const id = board.squares[index]?.id;
+    return plan.squares.find((c) => c.squareId === id);
+  };
   const focus = $derived(focusSquare(game, me));
 
   $effect(() => {
@@ -64,7 +78,7 @@
       { w: viewport.clientWidth, h: viewport.clientHeight },
       { w: ringBox.offsetWidth, h: ringBox.offsetHeight },
     );
-    viewport.scrollTo({ left: target.left, top: target.top });
+    viewport.scrollTo({ left: target.left, top: target.top, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   });
 </script>
 
@@ -88,11 +102,12 @@
   {@const owner = ownerOf(board, index, game.owners)}
   {#if isOwnable(sq)}
     <span class="price">{formatMoney(sq.price)}</span>
-    {#if owner !== undefined}<span class="owner" style:background={colorOf(owner)}></span>{/if}
+    {@const change = changed(index)}
+    {#if owner !== undefined}<span class="owner" class:pop={change?.owner} style:background={colorOf(owner)}></span>{/if}
     {#if sq.kind === "property" && (game.buildings[sq.id] ?? 0) > 0}
-      <span class="level" aria-hidden="true">{game.buildings[sq.id] === 5 ? "H" : game.buildings[sq.id]}</span>
+      <span class="level" class:pop={change?.level} aria-hidden="true">{game.buildings[sq.id] === 5 ? "H" : game.buildings[sq.id]}</span>
     {/if}
-    {#if game.mortgaged.includes(sq.id)}<span class="mortgage" aria-hidden="true"></span>{/if}
+    {#if game.mortgaged.includes(sq.id)}<span class="mortgage" class:fade={change?.mortgage} aria-hidden="true"></span>{/if}
   {:else if sq?.kind === "tax"}
     <span class="price">{formatMoney(sq.amount)}</span>
   {/if}
@@ -105,7 +120,7 @@
 
 {#snippet centre()}
   {#if lastRoll}
-    <DiceRoll dice={lastRoll.dice} />
+    {#key lastRoll.seq}<DiceRoll dice={lastRoll.dice} tumble={plan.dice} />{/key}
     <p class="roll" role="status">{rollText(lastRoll, rollerName, board)}</p>
   {:else}
     <p class="muted">Noch nicht gewürfelt.</p>
@@ -139,7 +154,7 @@
           {/each}
           <div class="centre" style:grid-area={`2 / 2 / ${side} / ${side}`}>{@render centre()}</div>
         </div>
-        <TokenLayer {layout} {side} {game} players={visible} {colorOf} />
+        <TokenLayer {layout} {side} {game} players={visible} {colorOf} {plan} />
       </div>
     </div>
   {:else}
@@ -187,6 +202,8 @@
   .owner { position: absolute; left: 0; right: 0; bottom: 0; flex: none; height: 0.4rem; border-top: 1px solid var(--owner-ring); box-sizing: border-box; }
   .level { flex: none; min-width: 1rem; padding: 0 0.2rem; text-align: center; font-size: 0.7rem; font-weight: 700; line-height: 1.2; background: var(--board-square); border: 1px solid var(--board-line); border-radius: 2px; box-sizing: border-box; }
   .mortgage { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(45deg, transparent 0 5px, var(--board-line) 5px 6px); opacity: 0.45; }
+  .pop { animation: k-pop var(--motion-base) var(--ease-out) both; }
+  .fade { animation: k-fade-in var(--motion-base) var(--ease-out) both; }
   .dense .square { padding: 0.15rem 0.15rem 0.45rem; }
   .dense .band { margin: -0.15rem -0.2rem 0; }
   .dense .name { font-size: 0.7rem; line-height: 1.1; -webkit-line-clamp: 2; line-clamp: 2; }

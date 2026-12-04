@@ -1,7 +1,7 @@
 <script lang="ts">
   // Player tokens above the ring. Tokens sit at their true position (CSS); animations only overlay a transform.
   import type { RoomView } from "@kapitalist/shared";
-  import { planAnimations, type MoveSegment } from "../lib/anim-plan.js";
+  import type { AnimationPlan, MoveSegment } from "../lib/anim-plan.js";
   import { motionMs, prefersReducedMotion, walkStepMs } from "../lib/motion.js";
   import { tokenSlot, type RingCell } from "../lib/ring.js";
 
@@ -18,12 +18,15 @@
     game,
     players,
     colorOf,
+    plan,
   }: {
     layout: RingCell[];
     side: number;
     game: Game;
     players: LayerPlayer[];
     colorOf: (id: string) => string;
+    /** Animation plan for this snapshot, computed once by BoardView. */
+    plan: AnimationPlan;
   } = $props();
 
   const ring = 2; // px: ring padding and gap, see BoardView
@@ -43,7 +46,6 @@
   let root = $state<HTMLElement>();
   let running: Animation[] = [];
   // Plain variable on purpose: it must not trigger the effect.
-  let prev: Game | null = null;
 
   /** Centre of a square in px inside the layer of width `width`. */
   function centre(index: number, width: number): { x: number; y: number } {
@@ -83,15 +85,13 @@
 
   $effect(() => {
     const next = game;
+    const current = plan;
     for (const a of running) a.cancel();
     running = [];
-    const before = prev;
-    prev = next;
-    if (!root || before === null || prefersReducedMotion()) return;
-    const plan = planAnimations(before, next, layout.length);
+    if (!root || prefersReducedMotion()) return;
     const width = root.offsetWidth;
     if (width <= 0) return;
-    for (const move of plan.moves) {
+    for (const move of current.moves) {
       const el = root.querySelector<HTMLElement>(`[data-player="${CSS.escape(move.playerId)}"]`);
       if (!el || typeof el.animate !== "function") continue;
       const frames = framesFor(move.from, move.segments, width);

@@ -37,6 +37,8 @@ jobs:
       - run: npm test
       - run: npm run format:check
       - run: npm run smoke
+      - run: npx playwright install --with-deps chromium
+      - run: npm run layout
 
   build:
     needs: check
