@@ -34,10 +34,12 @@
   {#if note}<p class="error" role="alert">{note}</p>{/if}
   <form onsubmit={submit}>
     <label for="join-name">Dein Name</label>
-    <input id="join-name" bind:value={name} maxlength="16" autocomplete="off" />
-    {#if error}<p class="error" role="alert">{error}</p>{/if}
-    <p class="row">
+    <div class="row">
+      <input id="join-name" bind:value={name} maxlength="16" enterkeyhint="go" autocomplete="off" />
       <button type="submit" disabled={busy}>Beitreten</button>
+    </div>
+    {#if error}<p class="error" role="alert">{error}</p>{/if}
+    <p>
       <button type="button" class="secondary" onclick={() => navigate(null)}>Zurück</button>
     </p>
   </form>
@@ -51,6 +53,15 @@
   }
   .row {
     display: flex;
-    gap: 0.6rem;
+    gap: 0.5rem;
+    scroll-margin-bottom: 1rem;
+  }
+  .row input {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .row button {
+    flex: none;
+    min-height: var(--tap);
   }
 </style>

@@ -57,18 +57,25 @@
 
 <style>
   .trade {
-    margin: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 8px;
   }
   .start {
-    margin: 0.6rem 1rem;
+    width: 100%;
+    margin: 0;
+  }
+  .start button {
+    width: 100%;
   }
   h2 {
-    margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    margin: 0 0 0.15rem;
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
   p {
@@ -77,9 +84,12 @@
   }
   .buttons {
     display: flex;
-    flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 0.5rem;
+    margin-top: 0.4rem;
+  }
+  .buttons button {
+    flex: 1 1 0;
+    min-width: 0;
   }
   button {
     min-height: var(--tap);

@@ -17,10 +17,12 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "smoke": "node scripts/smoke/main.mjs"
+    "smoke": "node scripts/smoke/main.mjs",
+    "layout": "node scripts/layout/main.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.4",
+    "playwright": "1.63.0",
     "prettier": "3.9.9",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

@@ -9,6 +9,8 @@
   --ok: #4cc38a;
   --line: #3a4656;
   --tap: 44px;
+  --z-sticky: 10;
+  --z-sheet: 30;
   font-family:
     system-ui,
     -apple-system,
@@ -35,8 +37,7 @@ body {
 }
 
 body {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-    env(safe-area-inset-left);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
 #app {

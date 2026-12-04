@@ -13,6 +13,9 @@
       "kapitalist-source": "./src/board-data.ts",
       "types": "./dist/board-data.d.ts",
       "default": "./dist/board-data.js"
+    },
+    "./testing": {
+      "kapitalist-source": "./src/testing.ts"
     }
   },
   "files": [

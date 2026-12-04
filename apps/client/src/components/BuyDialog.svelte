@@ -62,27 +62,37 @@
 
 <style>
   .offer {
-    margin: 0.6rem 1rem;
-    padding: 0.7rem 1rem;
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0.5rem 0.7rem;
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 8px;
   }
   h2 {
-    margin: 0 0 0.3rem;
-    font-size: 1.1rem;
+    margin: 0 0 0.15rem;
+    font-size: 1rem;
     overflow-wrap: anywhere;
   }
-  .facts,
+  .facts {
+    margin: 0.1rem 0 0.4rem;
+    font-size: 0.9rem;
+  }
   .hint {
-    margin: 0.2rem 0 0.6rem;
+    margin: 0.3rem 0 0;
+    font-size: 0.8rem;
+    color: var(--muted);
   }
   .buttons {
     display: flex;
-    flex-wrap: wrap;
     gap: 0.5rem;
   }
   .buttons button {
+    flex: 1 1 0;
+    min-width: 0;
     min-height: var(--tap);
+    touch-action: manipulation;
   }
 </style>

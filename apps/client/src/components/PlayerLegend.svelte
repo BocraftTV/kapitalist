@@ -6,7 +6,7 @@
   import { groupColor } from "../boards/styles.js";
   import { squareName } from "../lib/game-text.js";
   import { playerStatus } from "../lib/host.js";
-  import { formatMoney } from "../lib/money.js";
+  import MoneyCounter from "./MoneyCounter.svelte";
   import { jailText, ownedSquares, propertyCountText } from "../lib/player-text.js";
 
   type Game = NonNullable<RoomView["game"]>;
@@ -54,7 +54,7 @@
         {@render menu?.(id)}
       </div>
       <div class="row">
-        <span class="money">{formatMoney(game.money[id] ?? 0)}</span>
+        <span class="money"><MoneyCounter value={game.money[id] ?? 0} /></span>
         <span class="tag">{board ? squareName(board, game.positions[id] ?? 0) : `Feld ${game.positions[id] ?? 0}`}</span>
         {#if jail}<span class="tag jail">{jail}</span>{/if}
       </div>
@@ -80,21 +80,22 @@
 <style>
   .legend {
     list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
     margin: 0;
-    padding: 0.6rem 1rem 1rem;
+    padding: 0.4rem 0.7rem;
   }
   .legend > li {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
-    min-height: 2.75rem;
-    padding: 0.3rem 0.8rem;
+    gap: 0.1rem;
+    min-width: 0;
+    padding: 0.25rem 0.5rem;
     background: var(--panel);
     border: 1px solid transparent;
-    border-radius: 1rem;
+    border-radius: 0.75rem;
+    font-size: 0.9rem;
   }
   .row {
     display: flex;
@@ -104,6 +105,11 @@
   }
   .row > span {
     white-space: nowrap;
+  }
+  .name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .legend > li.active {
     border-color: var(--accent);
@@ -123,7 +129,7 @@
     display: flex;
     align-items: center;
     min-height: 2.75rem;
-    font-size: 0.85rem;
+    font-size: 0.8rem;
     color: var(--muted);
     cursor: pointer;
     touch-action: manipulation;
@@ -173,12 +179,13 @@
     clip-path: inset(50%);
   }
 
-  @media (orientation: landscape) {
+  @media (orientation: landscape) and (min-width: 640px) {
     .legend {
+      display: flex;
       flex-direction: column;
       flex-wrap: nowrap;
-      width: 14rem;
-      padding: 0.8rem 1rem;
+      width: auto;
+      padding: 0.6rem 0.7rem;
     }
   }
 </style>

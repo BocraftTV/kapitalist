@@ -1,8 +1,8 @@
 # Kapitalist
 
 Rundenbasiertes Wirtschafts-Brettspiel als Web-App für Freunde: Würfeln, über ein Rundbrett ziehen, Grundstücke
-kaufen, Miete kassieren, bis nur noch einer zahlungsfähig ist. Live gespielt, jeder auf seinem eigenen
-iPad/Browser (Safari zuerst). 2–6 Spieler. UI Deutsch; Bezeichner, Kommentare und Commits Englisch.
+kaufen, Miete kassieren, bis nur noch einer zahlungsfähig ist. Live gespielt, jeder auf seinem eigenen Gerät
+(Safari zuerst): iPad als Hauptgerät, Handy im Hochformat ab 375 px voll spielbar. 2–6 Spieler. UI Deutsch; Bezeichner, Kommentare und Commits Englisch.
 Schwesterprojekt von Wagnis, gleiche Infrastruktur.
 
 **Das Repo ist öffentlich.** Alles Committete ist für immer öffentlich: keine Secrets, keine echte Domain, keine
@@ -95,6 +95,9 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - `npm run build`: engine → shared → server (`tsc`), client (`vite build`).
 - `npm start`: `node apps/server/dist/index.js` (kein tsx, kein Build zur Laufzeit).
 - `npm run format` / `format:check`: Prettier. `npm run smoke`: End-to-End-Rauchtest gegen den gebauten Server.
+- `npm run layout`: Layout-Prüfung mit Playwright/Chromium gegen den gebauten Server (Überlauf, Tippflächen, Dialoge,
+  reduced motion) bei 375×667, 390×844, 667×375, 768×1024, 1024×768, 1366×1024. Braucht einmal
+  `npx playwright install chromium`.
 - Installation: `npm ci --ignore-scripts` (better-sqlite3 bringt ein fertiges Binary mit; ohne den Schalter startet
   node-gyp). In einem frischen Checkout vor den Client-Tests einmal `npm run build` (der Client löst
   `@kapitalist/shared` über `dist` auf).
@@ -106,7 +109,17 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   committet.
 - Client: Plain CSS, keine UI-/CSS-Bibliothek, keine Svelte-4-Syntax, keine externen Requests (keine CDNs,
   Webfonts, Analytics). Spielerfarben nur in `apps/client/src/styles/colors.css`.
-- iPad/Safari: Tippflächen ≥ 44 px, kein Hover, `touch-action: manipulation`, Safe-Area-Abstände.
+- iPad/Handy/Safari: Tippflächen ≥ 44 px, kein Hover, `touch-action: manipulation`, Safe-Area-Abstände, kein
+  horizontaler Überlauf (auch nicht mit `overflow-x: hidden` kaschiert).
+- Breakpoints: Seitenraster ab 640 px im Querformat zweispaltig (Brett links, Seitenspalte mit Aktionsleiste rechts),
+  sonst einspaltig mit Aktionsleiste unten. Das Brett entscheidet per Container Query über seine eigene Breite: unter
+  600 px Zoom-Ausschnitt mit Umschalter, Felder unter 600 px Ringbreite kompakt. Dialoge laufen über `Sheet.svelte`
+  (unter 640 px Bottom-Sheet, darüber zentriert; Tastatur über `--vv-height`/`--kb-inset` aus `lib/viewport.ts`).
+- Animationen: nur im Client und rein darstellend. Sie werden aus dem Unterschied zweier Snapshots abgeleitet
+  (`lib/anim-plan.ts`; Log-Einträge nur als Auslöser), der neue Snapshot ist sofort die Wahrheit, ein neuer Snapshot
+  bricht laufende Animationen ab. Nur `transform`/`opacity`, nichts über 1,2 s, keine Eingabe wird blockiert oder
+  verzögert. Dauern, Easing und Keyframes nur in `apps/client/src/styles/motion.css`; `prefers-reduced-motion` lässt
+  nur Blenden übrig.
 - Konfiguration nur über Umgebungsvariablen (`.env.example`): `PORT`, `KAPITALIST_CREATE_CODE`,
   `KAPITALIST_DB_PATH`, `TRUST_PROXY_HEADER`, `KAPITALIST_PUBLIC_URL`. `.env`, `data/` und `deploy/k8s/local.env`
   sind nicht im Repo.
@@ -149,6 +162,6 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Keine Secrets, echten Domains, privaten Adressen oder persönlichen Daten committen.
 - Keine weiteren Agents, Skills, Hooks oder Commands ohne OK des Projektinhabers (vorhanden: `planner`,
   `implementer`, `rules-reviewer`, `leak-auditor`; Skills `umsetzen`, `neue-variante`, `deploy`).
-- Nicht im Scope von Phase 4: Varianten/Spielmodi (Rundenlimit, Topf), Zug-Timer, Accounts, Chat,
-  KI-Mitspieler, Animationen, PWA-Offline.
+- Nicht im Scope von Phase 5a: Varianten/Spielmodi (Rundenlimit, Topf; kommen in 5b), Zug-Timer, Accounts, Chat,
+  KI-Mitspieler, PWA-Offline. Animationen sind seit Phase 5a erlaubt (Regeln unter „Konventionen“).
 - Keine gestarteten Prozesse nach dem Test laufen lassen.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ringLayout } from "./ring.js";
+import { cellBox, forwardPath, ringLayout, tokenSlot } from "./ring.js";
 
 describe("ringLayout", () => {
   it("lays 16 squares on the perimeter of a 5x5 grid", () => {
@@ -43,5 +43,54 @@ describe("ringLayout", () => {
     expect(ringLayout(10)).toBeNull();
     expect(ringLayout(0)).toBeNull();
     expect(ringLayout(2)).toBeNull();
+  });
+});
+
+describe("forwardPath", () => {
+  it("walks forward excluding the start", () => {
+    expect(forwardPath(3, 6, 40)).toEqual([4, 5, 6]);
+  });
+  it("wraps around the end", () => {
+    expect(forwardPath(38, 3, 40)).toEqual([39, 0, 1, 2, 3]);
+  });
+  it("is empty for equal or invalid squares", () => {
+    expect(forwardPath(5, 5, 40)).toEqual([]);
+    expect(forwardPath(-1, 5, 40)).toEqual([]);
+    expect(forwardPath(1, 40, 40)).toEqual([]);
+    expect(forwardPath(1, 2, 0)).toEqual([]);
+  });
+});
+
+describe("cellBox", () => {
+  it("returns percentages of the grid", () => {
+    expect(cellBox({ row: 1, col: 1 }, 11)).toEqual({
+      left: 0,
+      top: 0,
+      width: 100 / 11,
+      height: 100 / 11,
+    });
+    const last = cellBox({ row: 11, col: 11 }, 11);
+    expect(last.left + last.width).toBeCloseTo(100);
+    expect(last.top + last.height).toBeCloseTo(100);
+  });
+});
+
+describe("tokenSlot", () => {
+  it("centres a single token", () => {
+    expect(tokenSlot(0, 1)).toEqual({ x: 50, y: 50 });
+  });
+  it("gives every token of up to 6 its own slot inside the square", () => {
+    for (let n = 1; n <= 6; n++) {
+      const seen = new Set<string>();
+      for (let i = 0; i < n; i++) {
+        const { x, y } = tokenSlot(i, n);
+        expect(x).toBeGreaterThan(0);
+        expect(x).toBeLessThan(100);
+        expect(y).toBeGreaterThan(0);
+        expect(y).toBeLessThan(100);
+        seen.add(`${x},${y}`);
+      }
+      expect(seen.size).toBe(n);
+    }
   });
 });

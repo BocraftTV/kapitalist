@@ -14,8 +14,8 @@
   } = $props();
 </script>
 
-<div class="winner" role="status">{winnersText(winners)}</div>
-<section class="after" aria-label="Nach dem Spiel">
+<section class="over" aria-label="Spielende">
+  <div class="winner" role="status">{winnersText(winners)}</div>
   {#if canBack}
     <p class="muted">Alle kommen zurück in die Lobby und bleiben eingetragen.</p>
     <button onclick={onback}>Zurück zur Lobby</button>
@@ -25,23 +25,24 @@
 </section>
 
 <style>
-  .after {
+  .over {
+    animation: k-slide-up var(--motion-base) var(--ease-out) both;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.6rem 1rem;
+    width: 100%;
   }
-  .after p {
+  .over p {
     margin: 0;
   }
-  .after button {
+  .over button {
     min-height: var(--tap);
   }
   .winner {
-    padding: 0.8rem 1rem;
+    padding: 0.6rem 0.8rem;
     background: var(--accent);
     color: var(--bg);
+    border-radius: 10px;
     font-weight: 800;
     text-align: center;
   }

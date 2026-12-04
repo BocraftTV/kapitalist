@@ -9,5 +9,11 @@
     "types": []
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/testkit.ts", "src/test-rng.ts", "src/playbot.ts"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/testkit.ts",
+    "src/test-rng.ts",
+    "src/playbot.ts",
+    "src/testing.ts"
+  ]
 }
