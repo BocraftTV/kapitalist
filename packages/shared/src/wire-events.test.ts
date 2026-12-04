@@ -73,8 +73,9 @@ function parseAll(state: GameState, context: string, events: GameEvent[]): void 
       const issues = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
       throw new Error(`view for ${id} invalid at ${context} events [${types}]: ${issues}`);
     }
+    // Count an event type only once it has actually been parsed as part of a view's log.
+    for (const entry of parsed.data.log) seen.add(entry.event.type);
   }
-  for (const e of events) seen.add(e.type);
 }
 
 function bots(boardId: string, players: number, seed: number, maxActions: number, hostRate = 0) {
@@ -152,12 +153,13 @@ describe("wire schema over directed scenarios", () => {
   });
 
   it("mortgageInterestDeferred: bankruptcy to a creditor without cash for the interest", () => {
+    // p1 could still raise 60 K$ by mortgaging feld-7, so the 40 K$ rent debt is a legal debt phase.
     const s = makeState({
-      ...spec,
+      owners: { "feld-3": "p1", "feld-5": "p1", "feld-7": "p1" },
       turnPhase: "debt",
       money: { p1: 0, p2: 0 },
       mortgaged: ["feld-3", "feld-5"],
-      debts: [{ debtorId: "p1", creditors: [{ playerId: "p2", amount: 200 }], reason: "tax" }],
+      debts: [{ debtorId: "p1", creditors: [{ playerId: "p2", amount: 40 }], reason: "rent" }],
       resume: { type: "phase", phase: "end" },
     });
     hostAct(s, "deferred interest", { type: "skipTurn", turn: 1 });
@@ -169,7 +171,20 @@ describe("wire schema over directed scenarios", () => {
       ...base,
       secret: {
         decks: { testkarten: [] },
-        discards: { testkarten: ["tk-gewinn", "tk-vor", "tk-zurueck", "tk-bau"] },
+        discards: {
+          testkarten: [
+            "tk-ziehen",
+            "tk-vor",
+            "tk-zurueck",
+            "tk-gewinn",
+            "tk-teuer",
+            "tk-bau",
+            "tk-haft",
+            "tk-freibrief",
+            "tk-spende",
+            "tk-sammeln",
+          ],
+        },
       },
     };
     const shuffler = createSeededRng(7);
@@ -178,6 +193,7 @@ describe("wire schema over directed scenarios", () => {
   });
 });
 
+// Relies on the tests above having run in this file (full `vitest run`, no `-t` filter).
 describe("coverage", () => {
   it("sees every event type", () => {
     const missing = Object.keys(EVENT_TYPES).filter((t) => !seen.has(t));
