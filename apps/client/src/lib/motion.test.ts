@@ -44,19 +44,20 @@ describe("motion.css", () => {
     for (const n of ["fast", "base", "sheet", "dice", "step", "walk-max", "money", "badge"])
       expect(base, n).toMatch(new RegExp(`--motion-${n}:\\s*\\d+ms;`));
     for (const n of ["out", "in-out"]) expect(base, n).toMatch(new RegExp(`--ease-${n}:`));
-    for (const n of ["fade-in", "pop", "slide-up", "rise", "badge", "flip"])
+    for (const n of ["fade-in", "pop", "slide-up", "rise", "badge", "flip", "tumble"])
       expect(base, n).toContain(`@keyframes k-${n}`);
   });
   it("keeps every duration at 1200 ms or less", () => {
     for (const m of css.matchAll(/--motion-[\w-]+:\s*(\d+)ms;/g))
       expect(Number(m[1])).toBeLessThanOrEqual(1200);
   });
-  it("zeroes walk, dice and money under reduced motion", () => {
-    for (const n of ["dice", "step", "walk-max", "money"])
+  it("zeroes walk and money under reduced motion", () => {
+    for (const n of ["step", "walk-max", "money"])
       expect(reduce, n).toMatch(new RegExp(`--motion-${n}:\\s*0ms;`));
+    expect(reduce).toMatch(/--motion-dice:\s*var\(--motion-fast\);/);
   });
   it("redefines transform keyframes opacity-only under reduced motion", () => {
-    for (const n of ["pop", "slide-up", "rise", "badge", "flip"])
+    for (const n of ["pop", "slide-up", "rise", "badge", "flip", "tumble"])
       expect(reduce, n).toContain(`@keyframes k-${n}`);
     expect(reduce).not.toMatch(/transform/);
     expect(base).toMatch(/transform/);
