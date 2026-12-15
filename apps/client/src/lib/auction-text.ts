@@ -36,6 +36,21 @@ export function minBidLabel(minBid: number): string {
   return `Mindestgebot ${formatMoney(minBid)}`;
 }
 
+/** Quick-bid shortcuts above the minimum bid; client-side convenience, not rule values. */
+export const QUICK_BID_STEPS = [50, 100] as const;
+
+/** The quick bids for the current minimum, each marked whether the bidder's money covers it. */
+export function quickBids(
+  minBid: number,
+  money: number,
+): { step: number; amount: number; affordable: boolean }[] {
+  return QUICK_BID_STEPS.map((step) => ({
+    step,
+    amount: minBid + step,
+    affordable: minBid + step <= money,
+  }));
+}
+
 /** Parses the bid field: digits only, positive integer; otherwise null. */
 export function parseBid(input: string): number | null {
   const trimmed = input.trim();
