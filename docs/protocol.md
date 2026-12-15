@@ -15,6 +15,9 @@ Fehlerformat: `{ "error": { "code": "BAD_CREATE_CODE", "message": "Wrong create 
 Codes: `VALIDATION` 400, `BAD_CREATE_CODE` 403, `ROOM_NOT_FOUND` 404, `NOT_FOUND` 404,
 `ROOM_NOT_JOINABLE` 409, `ROOM_FULL` 409, `NAME_TAKEN` 409, `RATE_LIMITED` 429, `INTERNAL` 500.
 
+Rate-Limit-Schlüssel gelten pro IPv4-Adresse; IPv6-Adressen werden pro `/64`-Präfix zusammengefasst.
+IPv4-mapped-IPv6-Adressen zählen als die entsprechende IPv4-Adresse.
+
 HTTP-Antworten enthalten eine Content-Security-Policy mit Same-Origin-Quellen, `frame-ancestors 'none'` und
 `base-uri 'none'` (Inline-Styles und `data:`-Bilder sind erlaubt), `X-Frame-Options: DENY`,
 `X-Content-Type-Options: nosniff` und `Referrer-Policy: no-referrer`.
@@ -38,7 +41,7 @@ HTTP-Antworten enthalten eine Content-Security-Policy mit Same-Origin-Quellen, `
 ```
 
 Der Erstell-Code wird per SHA-256 + `timingSafeEqual` geprüft. Nur falsche Codes zählen für das Rate-Limit
-(5 in 10 Minuten pro IP).
+(5 in 10 Minuten pro Rate-Limit-Schlüssel).
 
 ### `POST /api/rooms/:id/join`
 
@@ -50,7 +53,7 @@ Der Erstell-Code wird per SHA-256 + `timingSafeEqual` geprüft. Nur falsche Code
 Unicode-Codepunkte (nach Trimmen und NFC-Normalisierung), im Raum eindeutig (Groß-/Kleinschreibung egal).
 Steuerzeichen und Formatzeichen (`Cc`/`Cf`) sind nicht erlaubt, außer U+200D (ZWJ) für zusammengesetzte Emoji;
 Variation-Selectoren sind nur in Emoji-Sequenzen erlaubt. Nur unbekannte Räume zählen für das Rate-Limit
-(30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`; Timeouts zählen nicht).
+(30 Fehlversuche in 10 Minuten pro Rate-Limit-Schlüssel, gemeinsam mit fehlgeschlagenem `hello`; Timeouts zählen nicht).
 
 ### Sonstige GET-Anfragen
 

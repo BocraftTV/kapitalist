@@ -118,4 +118,29 @@ describe("TRUST_PROXY_HEADER", () => {
       removeDir(dir);
     }
   });
+
+  it("shares failed join attempts across an IPv6 /64", async () => {
+    const dir = makeTmpDir();
+    const srv = await startServer(`${dir}/db.sqlite`, {
+      config: {
+        port: 0,
+        createCode: CREATE_CODE,
+        dbPath: `${dir}/db.sqlite`,
+        trustProxyHeader: "cf-connecting-ip",
+        publicUrl: undefined,
+      },
+    });
+    try {
+      const attempt = (ip: string) =>
+        post(`${srv.base}/api/rooms/ZZZZZZ/join`, { name: "A" }, { "cf-connecting-ip": ip });
+      for (let i = 0; i < 30; i++) {
+        expect((await attempt("2001:db8:abcd:12::1")).status).toBe(404);
+      }
+      expect((await attempt("2001:db8:abcd:12::2")).status).toBe(429);
+      expect((await attempt("2001:db8:abcd:13::1")).status).toBe(404);
+    } finally {
+      await srv.close();
+      removeDir(dir);
+    }
+  });
 });
