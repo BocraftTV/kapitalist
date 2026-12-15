@@ -175,6 +175,28 @@ describe("wire schema over directed scenarios", () => {
     hostAct(s, "deferred interest", { type: "skipTurn", turn: 1 });
   });
 
+  it("bankrupt with one player creditor and a bank share: properties are auctioned", () => {
+    const s = makeState({
+      players: ["p1", "p2", "p3", "p4"],
+      removed: ["p3"],
+      owners: { "feld-1": "p1" },
+      turnPhase: "debt",
+      money: { p1: 10 },
+      debts: [
+        {
+          debtorId: "p1",
+          creditors: [
+            { playerId: "p2", amount: 100 },
+            { playerId: "p3", amount: 100 },
+          ],
+          reason: "card",
+        },
+      ],
+      resume: { type: "phase", phase: "end" },
+    });
+    hostAct(s, "bank-share bankruptcy", { type: "skipTurn", turn: 1 });
+  });
+
   it("potWon: landing on a blank square pays out the pot", () => {
     const s = makeState({ boardId: "testhafen", rules: { pot: true }, pot: 120 });
     act(s, "pot payout", "p1", { type: "rollDice" }, createDiceRng([4, 5]));

@@ -89,6 +89,7 @@ describe("bankruptcy", () => {
       type: "bankrupt",
       playerId: "p1",
       creditorIds: ["p2"],
+      heirId: "p2",
       money: base(7) - 1,
       buildingSale: 0,
       toBank: 0,

@@ -30,6 +30,7 @@ describe("bankruptcy settlement", () => {
       type: "bankrupt",
       playerId: "p1",
       creditorIds: ["p2"],
+      heirId: "p2",
       money: 40 + 2 * sell,
       buildingSale: 2 * sell,
       toBank: 0,
@@ -84,6 +85,7 @@ describe("bankruptcy settlement", () => {
       type: "bankrupt",
       playerId: "p1",
       creditorIds: [],
+      heirId: null,
       money: 0,
       buildingSale: 0,
       toBank: 70,
@@ -105,10 +107,19 @@ describe("bankruptcy settlement", () => {
       type: "bankrupt",
       playerId: "p1",
       creditorIds: ["p2", "p3", "p4"],
+      heirId: null,
       money: 99,
       buildingSale: 0,
       toBank: 1,
     });
+  });
+  it("auctions properties when one player shares the bank as a creditor", () => {
+    const state = makeState({ owners: { "feld-1": "p1" } });
+    const events: GameEvent[] = [];
+    const r = transferBankruptcy(state, board, "p1", ["p2"], true, events);
+    expect(r.owners).toEqual({});
+    expect(r.auctionQueue).toContain(board.squares.findIndex((square) => square.id === "feld-1"));
+    expect(events[0]).toMatchObject({ type: "bankrupt", heirId: null });
   });
   it("ends the game when fewer than 2 players are alive", () => {
     const s = makeState({ players: ["p1", "p2"], money: { p1: 5 } });

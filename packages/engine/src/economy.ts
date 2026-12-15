@@ -113,6 +113,7 @@ export function transferBankruptcy(
     type: "bankrupt",
     playerId: debtorId,
     creditorIds: [...creditorIds],
+    heirId: heir,
     money: passed,
     buildingSale: sale,
     toBank: heir !== null ? 0 : cash - passed,

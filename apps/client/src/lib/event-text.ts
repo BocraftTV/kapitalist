@@ -118,11 +118,10 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `${n(event.playerId)} würfelt keinen Pasch (Fehlversuch ${event.attempts}).`;
     case "bankrupt": {
       const head = `${n(event.playerId)} ist bankrott`;
-      if (event.creditorIds.length === 0) return `${head}; der Besitz geht an die Bank.`;
-      if (event.creditorIds.length === 1) {
-        return `${head}; ${n(event.creditorIds[0]!)} übernimmt den Besitz.`;
-      }
-      return `${head}; ${joinNames(event.creditorIds.map(n))} teilen sich den Besitz.`;
+      if (event.heirId !== null) return `${head}; ${n(event.heirId)} übernimmt den Besitz.`;
+      const recipients =
+        event.creditorIds.length === 0 ? "die Bank" : joinNames(event.creditorIds.map(n));
+      return `${head}; Das Geld geht an ${recipients}, die Grundstücke werden versteigert.`;
     }
     case "buildingBought":
       return `${n(event.playerId)} baut ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (${formatMoney(event.cost)}).`;

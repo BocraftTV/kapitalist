@@ -266,7 +266,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Phase zurück (`roll`, `end` oder `debt`).
 - `game.log`: die letzten 30 Ereignisse, älteste zuerst, je `{ seq, event }` mit streng steigendem `seq`. Alle
   Ereignisse sind öffentlich; die deutschen Texte schreibt der Client. Der Ereignistyp steht in `event.type`
-  (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold` (mit `from` = Stufe vorher 1–5 und `level` = Stufe nachher 0–4;
+  (u. a. `bankrupt` mit `creditorIds`, `heirId` (Spieler-ID oder `null`), `money`, `buildingSale`, `toBank`; Grundstücke gehen nur bei nicht-null `heirId` an diesen Spieler, sonst werden sie versteigert; `buildingBought`, `buildingSold` (mit `from` = Stufe vorher 1–5 und `level` = Stufe nachher 0–4;
   `from` 5 und `level` 0 ist der Ganzverkauf eines Hotels in der Schuldenphase), `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
   `debtStarted`, `debtPaid`; `taxPaid`, `potWon`, `ferryRent` (mit `owned`, `baseRent`, `multiplier`, `amount`),
   `utilityRent` (mit `total`, `multiplier`, `amount`), `utilityDiceRolled` (Würfe für die Werkmiete nach einer Karte); Karten: `cardDrawn`, `deckShuffled`, `cardReceived`, `cardPaid`, `jailCardKept`,

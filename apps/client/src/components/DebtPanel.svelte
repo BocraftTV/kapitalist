@@ -41,7 +41,7 @@
   </section>
   {#if confirming}
     <ConfirmDialog
-      text="Wirklich Bankrott erklären? Dein Besitz geht an die Gläubiger."
+      text="Wirklich Bankrott erklären? Dein Besitz wird gemäß den Regeln abgewickelt."
       confirmLabel="Bankrott erklären"
       onconfirm={() => {
         confirming = false;

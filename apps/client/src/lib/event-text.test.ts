@@ -100,10 +100,17 @@ describe("eventText", () => {
   });
   it("texts bankruptcy", () => {
     const base = { type: "bankrupt", playerId: "b", money: 0, buildingSale: 0, toBank: 0 } as const;
-    expect(t({ ...base, creditorIds: ["a"] })).toBe("Ben ist bankrott; Anna übernimmt den Besitz.");
-    expect(t({ ...base, creditorIds: [] })).toBe("Ben ist bankrott; der Besitz geht an die Bank.");
-    expect(t({ ...base, creditorIds: ["a", "c"] })).toBe(
-      "Ben ist bankrott; Anna und Cara teilen sich den Besitz.",
+    expect(t({ ...base, creditorIds: ["a"], heirId: "a" })).toBe(
+      "Ben ist bankrott; Anna übernimmt den Besitz.",
+    );
+    expect(t({ ...base, creditorIds: ["a"], heirId: null })).toBe(
+      "Ben ist bankrott; Das Geld geht an Anna, die Grundstücke werden versteigert.",
+    );
+    expect(t({ ...base, creditorIds: [], heirId: null })).toBe(
+      "Ben ist bankrott; Das Geld geht an die Bank, die Grundstücke werden versteigert.",
+    );
+    expect(t({ ...base, creditorIds: ["a", "c"], heirId: null })).toBe(
+      "Ben ist bankrott; Das Geld geht an Anna und Cara, die Grundstücke werden versteigert.",
     );
   });
   it("falls back to Feld <n> without a board", () => {
