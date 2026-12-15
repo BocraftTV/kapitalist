@@ -1,0 +1,40 @@
+# Build, typecheck, tests, format check, smoke and layout tests. Runs on its own for pull requests and pushes to main
+# (the README badge shows the main result) and is called by image.yml before any image is built.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# github.workflow is the caller's name when called from image.yml, so the two never share a group.
+concurrency:
+  group: ${{ github.workflow }}-test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # --ignore-scripts as in the Dockerfile: no package needs an install script.
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run format:check
+      - run: npm run smoke
+      - run: npx playwright install --with-deps chromium
+      - run: npm run layout

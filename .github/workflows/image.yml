@@ -1,4 +1,4 @@
-# Tests, then one image per architecture on a native runner, then a multi-arch index over both.
+# Tests (test.yml, except on pull requests), then one image per architecture on a native runner, then a multi-arch index over both.
 # Tags: sha-<7>, main, and for v* tags <version>, <major.minor>, latest; every tag also exists as <tag>-arm64 and <tag>-amd64.
 name: image
 
@@ -20,28 +20,14 @@ env:
   IMAGE: ghcr.io/bocrafttv/kapitalist
 
 jobs:
+  # Pull requests run test.yml on their own; here the tests only gate images that get pushed.
   check:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: npm
-      # --ignore-scripts as in the Dockerfile: no package needs an install script.
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run format:check
-      - run: npm run smoke
-      - run: npx playwright install --with-deps chromium
-      - run: npm run layout
+    if: github.event_name != 'pull_request'
+    uses: ./.github/workflows/test.yml
 
   build:
     needs: check
+    if: ${{ !cancelled() && (needs.check.result == 'success' || needs.check.result == 'skipped') }}
     strategy:
       fail-fast: true
       matrix:

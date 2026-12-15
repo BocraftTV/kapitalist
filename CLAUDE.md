@@ -84,7 +84,8 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - `apps/server` (`@kapitalist/server`): Fastify 5, `@fastify/websocket`, `@fastify/static`, `node:sqlite` (`DatabaseSync`).
 - `apps/client` (`@kapitalist/client`): Svelte 5 (nur Runes) + Vite, reine SPA, kein SvelteKit.
 - `docs/`: `rules.md` (Regelwerk, offene Fragen), `protocol.md` (Schnittstellen).
-- `deploy/k8s/`: kustomize-Manifest (Namespace `kapitalist`); `.github/workflows/image.yml`: Prüfung und Images.
+- `deploy/k8s/`: kustomize-Manifest (Namespace `kapitalist`); `.github/workflows/test.yml`: Prüfung (eigener Lauf
+  bei PRs auf `main` und Pushes auf `main`, Badge im README); `.github/workflows/image.yml`: ruft `test.yml` auf, dann Images.
 - `.github/workflows/release.yml`: Einzelprogramme (Node SEA) für Linux/macOS (amd64, arm64) und Windows (amd64), auf
   nativen Runnern gebaut, in Pull Requests getestet, bei `v*`-Releases als Archive angehängt.
 - `.github/dependabot.yml`: monatliche Update-PRs für npm und Actions (Minor/Patch gebündelt, Majors einzeln); Node

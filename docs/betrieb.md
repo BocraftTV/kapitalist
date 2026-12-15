@@ -169,8 +169,10 @@ Der Rauchtest startet einen Server mit temporärer Datenbank und beendet ihn wie
 
 ## Image und Deployment auf k3s
 
-Das Image baut GitHub Actions (`.github/workflows/image.yml`): erst Build, Typprüfung, Tests, Formatprüfung und Rauchtest, dann je ein Image für
-`linux/amd64` und `linux/arm64` auf nativen Runnern und ein Multi-Arch-Index unter `ghcr.io/bocrafttv/kapitalist`. Das Image wird nie auf dem Pi gebaut.
+Das Image baut GitHub Actions (`.github/workflows/image.yml`): erst die Prüfung aus `.github/workflows/test.yml` (Build, Typprüfung, Tests,
+Formatprüfung, Rauch- und Layouttest), dann je ein Image für
+`linux/amd64` und `linux/arm64` auf nativen Runnern und ein Multi-Arch-Index unter `ghcr.io/bocrafttv/kapitalist`. Das Image wird nie auf dem Pi gebaut. Bei Pull Requests auf `main` läuft `test.yml` als eigener,
+sichtbarer Workflow und `image.yml` baut die Images nur zur Probe, ohne die Prüfung zu wiederholen.
 
 Der Workflow `.github/workflows/release.yml` baut die Server-Programme (Abschnitt „Ohne Container“) auf nativen Runnern für Linux, macOS und Windows
 und prüft sie mit `sea:smoke`. Er läuft auch bei Pull Requests (nur bauen und prüfen, nichts veröffentlichen); bei einem Git-Tag `v*` lädt er die
