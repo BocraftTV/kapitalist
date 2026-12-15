@@ -27,10 +27,14 @@ npm run build && npm start
 ## Docker
 
 ```sh
+printf 'Erstell-Code: '; read -rs KAPITALIST_CREATE_CODE; echo
 docker run -p 3000:3000 -v kapitalist-data:/data \
-  -e KAPITALIST_CREATE_CODE=<geheimer-code> \
+  -e KAPITALIST_CREATE_CODE \
   ghcr.io/bocrafttv/kapitalist:main
+unset KAPITALIST_CREATE_CODE
 ```
+
+Der Code landet so nicht in der Shell-Historie. In `docker inspect` ist er weiterhin sichtbar.
 
 | Tag       | Bedeutung                       |
 | --------- | ------------------------------- |
