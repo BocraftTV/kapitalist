@@ -42,6 +42,14 @@ export interface GameHook {
   settings(room: RoomRow, state: GameState | null): LobbySettings;
 }
 
+function asRecord(raw: unknown): Record<string, unknown> {
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+}
+
+export const DEFAULT_SETTINGS: LobbySettings = { pot: defaultRules.pot };
+
 function storedSettings(room: RoomRow): LobbySettings {
   let raw: unknown = {};
   try {
@@ -49,7 +57,9 @@ function storedSettings(room: RoomRow): LobbySettings {
   } catch {
     raw = {};
   }
-  return lobbySettingsSchema.catch({}).parse(raw);
+  return lobbySettingsSchema
+    .catch(DEFAULT_SETTINGS)
+    .parse({ ...DEFAULT_SETTINGS, ...asRecord(raw) });
 }
 
 export const kapitalistGame: GameHook = {
@@ -67,7 +77,11 @@ export const kapitalistGame: GameHook = {
   isRemoved: (state, playerId) => state.removedPlayerIds.includes(playerId),
   statusOf: (state) => (state.winnerIds.length > 0 ? "finished" : "playing"),
   settings(room, state) {
-    if (state) return lobbySettingsSchema.catch({}).parse({ ...state.rules });
+    if (state) {
+      return lobbySettingsSchema
+        .catch(DEFAULT_SETTINGS)
+        .parse({ ...DEFAULT_SETTINGS, ...state.rules });
+    }
     return storedSettings(room);
   },
 };

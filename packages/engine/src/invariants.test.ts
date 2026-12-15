@@ -175,12 +175,32 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
     else if (e.type === "cardPaid") {
       if (e.creditorId === null) expected -= e.amount;
     } else if (e.type === "taxPaid") expected -= e.amount;
+    else if (e.type === "potWon") expected += e.amount;
     else if (e.type === "debtPaid")
       for (const c of e.creditors) if (c.playerId === null) expected -= c.amount;
     if (e.type === "bankrupt") expected += e.buildingSale - e.toBank;
     else if (e.type === "playerRemoved") expected -= before.money[e.playerId]!;
   }
   expect(sum(after.money) - sum(before.money)).toBe(expected);
+
+  // Pot balance.
+  let potDelta = 0;
+  for (const e of events as GameEvent[]) {
+    if (e.type === "taxPaid" || e.type === "jailFeePaid") {
+      if (e.toPot) potDelta += e.amount;
+    } else if (e.type === "debtPaid") {
+      if (e.toPot) for (const c of e.creditors) if (c.playerId === null) potDelta += c.amount;
+    } else if (e.type === "potWon") potDelta -= e.amount;
+    if (!after.rules.pot) {
+      expect(e.type).not.toBe("potWon");
+      if (e.type === "taxPaid" || e.type === "jailFeePaid" || e.type === "debtPaid")
+        expect(e.toPot).toBe(false);
+    }
+  }
+  expect(after.pot - before.pot).toBe(potDelta);
+  expect(Number.isInteger(after.pot)).toBe(true);
+  expect(after.pot).toBeGreaterThanOrEqual(0);
+  if (!after.rules.pot) expect(after.pot).toBe(0);
 
   if (index % 25 === 0 || last)
     for (const id of after.playerOrder)
@@ -197,8 +217,13 @@ const seen = new Set<string>();
 function record(steps: Step[]): void {
   for (const s of steps)
     for (const e of s.events) {
-      if (e.type === "jailFeePaid") seen.add(`jailFeePaid:${e.forced}`);
-      else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
+      if (e.type === "jailFeePaid") {
+        seen.add(`jailFeePaid:${e.forced}`);
+        if (e.toPot) seen.add("jailFeePaid:pot");
+      } else if (e.type === "taxPaid") {
+        seen.add("taxPaid");
+        if (e.toPot) seen.add("taxPaid:pot");
+      } else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
       else if (e.type === "auctionStarted") seen.add(`auctionStarted:${e.reason}`);
       else seen.add(e.type);
       if (e.type === "tradeAccepted" && s.before.trade?.resumePhase === "debt")
@@ -212,28 +237,44 @@ function record(steps: Step[]): void {
 describe("bot games on testbrett", () => {
   for (const players of [2, 3, 4, 5, 6])
     for (const hostRate of [0, 0.05])
-      it(`ends with one winner: ${players} players, hostRate ${hostRate}`, () => {
-        for (let seed = 1; seed <= 20; seed++) {
-          const opts = {
-            seed,
-            boardId: "testbrett",
-            players,
-            hostRate,
-            rules: defaultRules,
-            maxActions: 5000,
-          };
-          const { final, steps } = run(opts);
-          record(steps);
-          expect(final.winnerIds).toHaveLength(1);
-          const winner = final.winnerIds[0]!;
-          expect(final.removedPlayerIds).not.toContain(winner);
-          expect(final.bankruptPlayerIds).not.toContain(winner);
-          expect(playRandomGame(opts).final).toEqual(final);
-        }
-      });
+      for (const pot of [false, true])
+        it(`ends with one winner: ${players} players, hostRate ${hostRate}, pot ${pot}`, () => {
+          for (let seed = 1; seed <= (pot ? 10 : 20); seed++) {
+            const opts = {
+              seed,
+              boardId: "testbrett",
+              players,
+              hostRate,
+              rules: { ...defaultRules, pot },
+              maxActions: 5000,
+            };
+            const { final, steps } = run(opts);
+            record(steps);
+            expect(final.winnerIds).toHaveLength(1);
+            const winner = final.winnerIds[0]!;
+            expect(final.removedPlayerIds).not.toContain(winner);
+            expect(final.bankruptPlayerIds).not.toContain(winner);
+            expect(playRandomGame(opts).final).toEqual(final);
+          }
+        });
 });
 
 describe("bot games on lindenhafen", () => {
+  for (const players of [2, 3, 4, 5, 6])
+    it(`keeps invariants with the pot: ${players} players`, () => {
+      for (let seed = 1; seed <= 5; seed++) {
+        const opts = {
+          seed,
+          boardId: "lindenhafen",
+          players,
+          rules: { pot: true },
+          maxTurns: 600,
+          maxActions: 15000,
+        };
+        const { steps } = run(opts);
+        record(steps);
+      }
+    }, 300_000);
   for (const players of [2, 3, 4, 5, 6])
     it(`keeps invariants: ${players} players`, () => {
       let ended = 0;
@@ -258,21 +299,22 @@ describe("bot games on lindenhafen", () => {
 
 describe("bot games on testhafen", () => {
   for (const players of [2, 3, 4])
-    it(`keeps invariants: ${players} players`, () => {
-      for (let seed = 1; seed <= 5; seed++) {
-        const opts = {
-          seed,
-          boardId: "testhafen",
-          players,
-          rules: defaultRules,
-          maxTurns: 300,
-          maxActions: 5000,
-        };
-        const { final, steps } = run(opts);
-        record(steps);
-        expect(playRandomGame(opts).final).toEqual(final);
-      }
-    }, 120_000);
+    for (const pot of [false, true])
+      it(`keeps invariants: ${players} players, pot ${pot}`, () => {
+        for (let seed = 1; seed <= 5; seed++) {
+          const opts = {
+            seed,
+            boardId: "testhafen",
+            players,
+            rules: { pot },
+            maxTurns: 300,
+            maxActions: 5000,
+          };
+          const { final, steps } = run(opts);
+          record(steps);
+          expect(playRandomGame(opts).final).toEqual(final);
+        }
+      }, 120_000);
 });
 
 describe("coverage", () => {
@@ -303,6 +345,9 @@ describe("coverage", () => {
       "auctionStarted:bankruptcy",
       "debtStartedOther",
       "taxPaid",
+      "taxPaid:pot",
+      "jailFeePaid:pot",
+      "potWon",
       "ferryRent",
       "utilityRent",
       "utilityDiceRolled",

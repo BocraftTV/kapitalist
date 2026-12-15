@@ -6,6 +6,7 @@ import { passAuction, placeBid, startAuction } from "./auction.js";
 import { useJailCard } from "./cards.js";
 import { build, sellBuilding } from "./building.js";
 import { charge, debtTotal, declareBankruptcyAction, liquidationValue, payDebt } from "./debt.js";
+import { paysIntoPot } from "./pot.js";
 import { settle } from "./flow.js";
 import { appendLog } from "./log.js";
 import { mortgage, redeem } from "./mortgage.js";
@@ -120,7 +121,13 @@ function applyActionInner(
               { type: "move", steps: total },
               events,
               rng,
-              (debt) => ({ type: "jailFeePaid", playerId, amount: debtTotal(debt), forced: true }),
+              (debt) => ({
+                type: "jailFeePaid",
+                playerId,
+                amount: debtTotal(debt),
+                forced: true,
+                toPot: paysIntoPot(s, "jailFee"),
+              }),
             ),
             events,
           };
@@ -172,10 +179,17 @@ function applyActionInner(
       const money = state.money[playerId] ?? 0;
       if (money < JAIL_FEE) return fail("NOT_ENOUGH_MONEY");
       const events: GameEvent[] = [
-        { type: "jailFeePaid", playerId, amount: JAIL_FEE, forced: false },
+        {
+          type: "jailFeePaid",
+          playerId,
+          amount: JAIL_FEE,
+          forced: false,
+          toPot: paysIntoPot(state, "jailFee"),
+        },
       ];
       const s: GameState = {
         ...state,
+        pot: paysIntoPot(state, "jailFee") ? state.pot + JAIL_FEE : state.pot,
         money: { ...state.money, [playerId]: money - JAIL_FEE },
         jail: omit(state.jail, playerId),
       };

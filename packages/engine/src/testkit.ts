@@ -11,6 +11,7 @@ import type {
   LogEntry,
   PlayerId,
   Resume,
+  RuleConfig,
   Trade,
   SquareIndex,
   TurnPhase,
@@ -42,6 +43,8 @@ export interface StateSpec {
   tradeSeq?: number;
   jailCards?: Record<PlayerId, CardId[]>;
   log?: LogEntry[];
+  rules?: Partial<RuleConfig>;
+  pot?: number;
 }
 
 export function makeState(spec: StateSpec = {}): GameState {
@@ -56,7 +59,8 @@ export function makeState(spec: StateSpec = {}): GameState {
   }
   return {
     boardId,
-    rules: { ...defaultRules },
+    rules: { ...defaultRules, ...spec.rules },
+    pot: spec.pot ?? 0,
     playerOrder: [...players],
     activePlayerId: spec.active ?? players[0]!,
     turnPhase: spec.turnPhase ?? "roll",
