@@ -15,6 +15,10 @@ Fehlerformat: `{ "error": { "code": "BAD_CREATE_CODE", "message": "Wrong create 
 Codes: `VALIDATION` 400, `BAD_CREATE_CODE` 403, `ROOM_NOT_FOUND` 404, `NOT_FOUND` 404,
 `ROOM_NOT_JOINABLE` 409, `ROOM_FULL` 409, `NAME_TAKEN` 409, `RATE_LIMITED` 429, `INTERNAL` 500.
 
+HTTP-Antworten enthalten eine Content-Security-Policy mit Same-Origin-Quellen, `frame-ancestors 'none'` und
+`base-uri 'none'` (Inline-Styles und `data:`-Bilder sind erlaubt), `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff` und `Referrer-Policy: no-referrer`.
+
 ### `GET /healthz`
 
 ```json

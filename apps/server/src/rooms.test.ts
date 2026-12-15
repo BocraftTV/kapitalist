@@ -179,6 +179,19 @@ describe("static client", () => {
     expect((await fetch(`${srv.base}/missing.js`)).status).toBe(404);
   });
 
+  it("does not add CSP directives from a malicious Host header", async () => {
+    const res = await srv.app.inject({
+      method: "GET",
+      url: "/r/ABC123",
+      headers: { host: "x;script-src *" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-security-policy"]).toBe(
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+    );
+    expect(res.headers["content-security-policy"]).not.toContain("script-src");
+  });
+
   it("sends no-store on API answers", async () => {
     const res = await post(`${srv.base}/api/rooms`, { createCode: "wrong", hostName: "Anna" });
     expect(res.headers.get("cache-control")).toBe("no-store");

@@ -244,7 +244,9 @@ function registerHttpRoutes(
 
 function webSocketOrigins(req: FastifyRequest): string {
   const host = req.headers.host;
-  if (!host) return "";
+  if (!host || !/^(?:[A-Za-z0-9.-]+(?::\d{1,5})?|\[[0-9A-Fa-f:.]+\](?::\d{1,5})?)$/.test(host)) {
+    return "";
+  }
   try {
     const url = new URL(`http://${host}`);
     if (
