@@ -20,6 +20,10 @@
   let confirming = $state(false);
   const current = $derived(game.debts[0]);
   const canAct = $derived(game.allowed.payDebt || game.allowed.declareBankruptcy);
+
+  $effect(() => {
+    if (confirming && !game.allowed.declareBankruptcy) confirming = false;
+  });
 </script>
 
 {#if current}
