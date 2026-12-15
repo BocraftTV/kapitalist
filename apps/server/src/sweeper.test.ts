@@ -89,6 +89,37 @@ describe("sweepIdleRooms with a steerable clock", () => {
 });
 
 describe("startSweeper", () => {
+  it("reports only safe error metadata and continues after failed sweeps", () => {
+    vi.useFakeTimers();
+    let calls = 0;
+    const errors: { name: string; code?: string }[] = [];
+    const store = {
+      deleteIdleRooms: () => {
+        calls++;
+        if (calls < 3) throw Object.assign(new Error("database details"), { code: "SQLITE_FULL" });
+        return 0;
+      },
+    };
+    const s = startSweeper({
+      store: store as unknown as Store,
+      hub: { connectedRoomIds: () => [] },
+      now: () => 10 * H,
+      maxIdleMs: 2 * H,
+      intervalMs: SWEEP_INTERVAL_MS,
+      onSweepError: (error) => errors.push(error),
+    });
+
+    expect(calls).toBe(1);
+    expect(errors).toEqual([{ name: "Error", code: "SQLITE_FULL" }]);
+    vi.advanceTimersByTime(SWEEP_INTERVAL_MS);
+    expect(calls).toBe(2);
+    expect(errors).toHaveLength(2);
+    vi.advanceTimersByTime(SWEEP_INTERVAL_MS);
+    expect(calls).toBe(3);
+    expect(errors).toHaveLength(2);
+    s.stop();
+  });
+
   it("runs once at the start and then every interval; stop ends it", () => {
     vi.useFakeTimers();
     const calls: number[] = [];

@@ -46,7 +46,7 @@ Der Erstell-Code wird per SHA-256 + `timingSafeEqual` geprüft. Nur falsche Code
 Unicode-Codepunkte (nach Trimmen und NFC-Normalisierung), im Raum eindeutig (Groß-/Kleinschreibung egal).
 Steuerzeichen und Formatzeichen (`Cc`/`Cf`) sind nicht erlaubt, außer U+200D (ZWJ) für zusammengesetzte Emoji;
 Variation-Selectoren sind nur in Emoji-Sequenzen erlaubt. Nur unbekannte Räume zählen für das Rate-Limit
-(30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`).
+(30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`; Timeouts zählen nicht).
 
 ### Sonstige GET-Anfragen
 
@@ -87,8 +87,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 { "type": "action", "reqId": "c18", "action": { "type": "withdrawTrade" } }
 ```
 
-- `hello` muss die erste Nachricht sein und binnen 5 s eintreffen, sonst (oder bei falschem Token/Raum)
-  schließt der Server mit Code 4001.
+- `hello` muss die erste Nachricht sein und binnen 5 s eintreffen. Bei Timeout oder ungültiger erster Nachricht
+  schließt der Server mit Code 4005; bei falschem Token/Raum mit Code 4001. Fehler im Server während der Anmeldung
+  schließen mit Code 1011.
 - `start`: nur Host, nur in der Lobby, ab 2 Spielern (`NOT_HOST`, `NOT_IN_LOBBY`, `NOT_ENOUGH_PLAYERS`,
   `START_FAILED`).
 - `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Die Felder stehen direkt in
@@ -299,10 +300,12 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 
 | Code  | Bedeutung                                                | Client                                       |
 | ----- | -------------------------------------------------------- | -------------------------------------------- |
-| 4001  | `hello` fehlt, ungültig oder Timeout                     | Token verwerfen, kein Reconnect              |
+| 4001  | Token oder Raum bei `hello` ungültig                     | Token verwerfen, kein Reconnect              |
 | 4002  | Von einer neueren Verbindung derselben Identität ersetzt | kein Reconnect, Button „Hier fortsetzen“     |
 | 4003  | Rate-Limit                                               | weiter mit Backoff                           |
 | 4004  | Vom Host entfernt                                        | Token verwerfen, kein Reconnect, Hinweis     |
+| 4005  | `hello` fehlt, ungültig oder Timeout                     | Reconnect mit Backoff                        |
+| 1011  | Interner Serverfehler während `hello`                    | Reconnect mit Backoff                        |
 | sonst | Verbindung verloren                                      | Reconnect, Backoff 0,5 s bis 5 s, unbegrenzt |
 
 ### Heartbeat

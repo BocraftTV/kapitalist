@@ -154,6 +154,7 @@ function startBackgroundTasks(
     maxIdleMs: options.idleMs ?? IDLE_MS,
     intervalMs: options.sweepIntervalMs ?? SWEEP_INTERVAL_MS,
     onSwept: (deleted) => app.log.info({ deleted }, "idle rooms removed"),
+    onSweepError: (error) => app.log.error(error, "idle room sweep failed"),
   });
 }
 

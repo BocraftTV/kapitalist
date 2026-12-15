@@ -27,11 +27,27 @@ export function sweepIdleRooms(deps: SweepDeps): number {
  * alive. `onSwept` gets only the number of deleted rooms (the one thing that may be logged: no codes, names, tokens).
  */
 export function startSweeper(
-  deps: SweepDeps & { intervalMs: number; onSwept?: (deleted: number) => void },
+  deps: SweepDeps & {
+    intervalMs: number;
+    onSwept?: (deleted: number) => void;
+    onSweepError?: (error: { name: string; code?: string }) => void;
+  },
 ): { stop: () => void } {
   const run = (): void => {
-    const deleted = sweepIdleRooms(deps);
-    if (deleted > 0) deps.onSwept?.(deleted);
+    try {
+      const deleted = sweepIdleRooms(deps);
+      if (deleted > 0) deps.onSwept?.(deleted);
+    } catch (error) {
+      const name = error instanceof Error ? error.name : "unknown error";
+      const code =
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        typeof error.code === "string"
+          ? error.code
+          : undefined;
+      deps.onSweepError?.({ name, ...(code === undefined ? {} : { code }) });
+    }
   };
   run();
   const timer = setInterval(run, deps.intervalMs);
