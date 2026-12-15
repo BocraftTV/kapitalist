@@ -24,11 +24,21 @@ describe("playerNameSchema", () => {
     expect(playerNameSchema.safeParse("An\u0000na").success).toBe(false);
     expect(playerNameSchema.safeParse("An\nna").success).toBe(false);
   });
-  it("normalizes to NFC and rejects invisible and bidi controls", () => {
+  it("normalizes to NFC and rejects format controls and non-emoji variation selectors", () => {
     expect(playerNameSchema.parse("Jo\u0308rg")).toBe("Jörg");
     for (const control of [
+      "\u00AD",
+      "\u061C",
+      "\u180E",
+      "\u200C",
+      "\u200E",
+      "\u200F",
       "\u200B",
       "\u2060",
+      "\u2061",
+      "\u2062",
+      "\u2063",
+      "\u2064",
       "\uFEFF",
       "\u202A",
       "\u202B",
@@ -43,6 +53,9 @@ describe("playerNameSchema", () => {
       expect(playerNameSchema.safeParse(`An${control}na`).success).toBe(false);
     }
     expect(playerNameSchema.safeParse("\uFEFFAnna").success).toBe(false);
+    expect(playerNameSchema.safeParse("Anna\uFE0F").success).toBe(false);
+    expect(playerNameSchema.safeParse("漢\u{E0100}").success).toBe(false);
+    expect(playerNameSchema.safeParse("❤️").success).toBe(true);
     expect(playerNameSchema.safeParse("👨‍👩‍👧‍👦").success).toBe(true);
   });
 });

@@ -43,8 +43,10 @@ Der Erstell-Code wird per SHA-256 + `timingSafeEqual` geprüft. Nur falsche Code
 ```
 
 `200`: `{ "playerId": "…", "playerToken": "…" }`. Nur im Status `lobby`, höchstens 6 Spieler, Name 1–16
-Zeichen (nach Trimmen), im Raum eindeutig (Groß-/Kleinschreibung egal). Nur unbekannte Räume zählen für das
-Rate-Limit (30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`).
+Unicode-Codepunkte (nach Trimmen und NFC-Normalisierung), im Raum eindeutig (Groß-/Kleinschreibung egal).
+Steuerzeichen und Formatzeichen (`Cc`/`Cf`) sind nicht erlaubt, außer U+200D (ZWJ) für zusammengesetzte Emoji;
+Variation-Selectoren sind nur in Emoji-Sequenzen erlaubt. Nur unbekannte Räume zählen für das Rate-Limit
+(30 Fehlversuche in 10 Minuten pro IP, gemeinsam mit fehlgeschlagenem `hello`).
 
 ### Sonstige GET-Anfragen
 
