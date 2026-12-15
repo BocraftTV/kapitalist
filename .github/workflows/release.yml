@@ -14,6 +14,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".node-version"
+      - "tsconfig.base.json"
       - ".github/workflows/release.yml"
   workflow_dispatch:
 
