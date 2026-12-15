@@ -5,6 +5,7 @@ import {
   MAX_PLAYERS,
   MIN_PLAYERS,
   WS_CLOSE_HELLO_FAILED,
+  WS_CLOSE_HELLO_RETRY,
   WS_CLOSE_RATE_LIMITED,
   WS_CLOSE_REMOVED,
   clientMessageSchema,
@@ -288,10 +289,11 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
     const ip = clientIp(request.headers, request.ip, deps.trustProxyHeader);
     let conn: Conn | undefined;
 
-    const rejectHello = (): void => {
-      joinLimiter.recordFailure(ip);
+    const rejectHello = (closeCode: number, countFailure: boolean): void => {
+      clearTimeout(helloTimer);
+      if (countFailure) joinLimiter.recordFailure(ip);
       fail(socket, "NOT_AUTHENTICATED");
-      socket.close(WS_CLOSE_HELLO_FAILED);
+      socket.close(closeCode);
     };
 
     if (joinLimiter.isBlocked(ip)) {
@@ -301,7 +303,7 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
     }
 
     const helloTimer = setTimeout(() => {
-      if (!conn) rejectHello();
+      if (!conn) rejectHello(WS_CLOSE_HELLO_RETRY, false);
     }, deps.helloTimeoutMs);
 
     socket.on("pong", () => {
@@ -318,10 +320,11 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
       const parsed = clientMessageSchema.safeParse(json);
 
       if (!conn) {
-        if (!parsed.success || parsed.data.type !== "hello") return rejectHello();
+        if (!parsed.success || parsed.data.type !== "hello")
+          return rejectHello(WS_CLOSE_HELLO_RETRY, true);
         const roomId = normalizeRoomId(parsed.data.roomId);
         const playerId = authenticate(store, roomId, parsed.data.token);
-        if (playerId === undefined) return rejectHello();
+        if (playerId === undefined) return rejectHello(WS_CLOSE_HELLO_FAILED, true);
         clearTimeout(helloTimer);
         conn = { socket, roomId, playerId, missedPongs: 0 };
         hub.register(conn);
@@ -341,6 +344,10 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
         // Never let a handler error escape into the process; log identifiers only, no message text.
         app.log.error({ name: (err as Error).name }, "websocket handler error");
         fail(socket, "INTERNAL");
+        if (!conn) {
+          clearTimeout(helloTimer);
+          socket.close(1011);
+        }
       }
     });
 

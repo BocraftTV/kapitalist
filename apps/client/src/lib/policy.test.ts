@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WS_CLOSE_HELLO_RETRY } from "@kapitalist/shared";
 import type { RoomView } from "@kapitalist/shared";
 import { acceptSnapshot, actionForClose, backoffDelay } from "./policy.js";
 import { httpErrorText, wsErrorText } from "./messages.js";
@@ -31,6 +32,7 @@ describe("actionForClose", () => {
     expect(actionForClose(4002)).toBe("replaced");
     expect(actionForClose(4003)).toBe("reconnect");
     expect(actionForClose(4004)).toBe("removed"); // removed by the host: forget the token, no reconnect
+    expect(actionForClose(WS_CLOSE_HELLO_RETRY)).toBe("reconnect");
     expect(actionForClose(1006)).toBe("reconnect");
     expect(actionForClose(1000)).toBe("reconnect");
   });

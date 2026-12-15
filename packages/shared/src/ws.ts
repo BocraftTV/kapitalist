@@ -86,6 +86,8 @@ export const WS_CLOSE_REPLACED = 4002;
 export const WS_CLOSE_RATE_LIMITED = 4003;
 /** The host removed this player: the client drops its token and does not reconnect. */
 export const WS_CLOSE_REMOVED = 4004;
+/** Hello timed out or its first message was invalid; the client may retry. */
+export const WS_CLOSE_HELLO_RETRY = 4005;
 
 export const wsErrorCodeSchema = z.enum([
   // protocol

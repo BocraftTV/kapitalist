@@ -94,24 +94,46 @@ describe("hello and snapshots", () => {
     expect((await c.latestView()).roomId).toBe(host.roomId);
   });
 
-  it("closes with 4001 on a wrong token, unknown room, or a non-hello first message", async () => {
+  it("closes with 4001 only on a wrong token or unknown room", async () => {
     const host = await createRoom(srv);
     const wrong = await connect({ ...host, token: "nope" });
     expect(await wrong.closed()).toBe(4001);
     const unknown = await connect({ ...host, roomId: "ZZZZZZ" });
     expect(await unknown.closed()).toBe(4001);
+  });
+
+  it("closes with 4005 on a non-hello first message", async () => {
     const early = await TestClient.connect(srv);
     early.send({ type: "start" });
-    expect(await early.closed()).toBe(4001);
+    clients.push(early);
+    expect(await early.closed()).toBe(4005);
     expect(early.views()).toHaveLength(0);
   });
 
-  it("closes a connection that sends no hello within the timeout", async () => {
+  it("closes a connection that sends no hello with a retryable code without counting a failure", async () => {
     await srv.close();
-    srv = await startServer(dbPath, { helloTimeoutMs: 150 });
+    srv = await startServer(dbPath, { helloTimeoutMs: 150, joinFailureLimit: 1 });
+    const host = await createRoom(srv);
     const c = await TestClient.connect(srv);
     clients.push(c);
-    expect(await c.closed()).toBe(4001);
+    expect(await c.closed()).toBe(4005);
+    const wrong = await connect({ ...host, token: "nope" });
+    expect(await wrong.closed()).toBe(4001);
+    const blocked = await TestClient.connect(srv, host);
+    clients.push(blocked);
+    expect(await blocked.closed()).toBe(4003);
+  });
+
+  it("closes immediately with 1011 when hello authentication throws", async () => {
+    const host = await createRoom(srv);
+    const originalGetPlayers = srv.store.getPlayers.bind(srv.store);
+    srv.store.getPlayers = () => {
+      throw new Error("database failure");
+    };
+    const c = await connect(host);
+    expect(await c.closed()).toBe(1011);
+    expect(c.messages).toContainEqual({ type: "error", code: "INTERNAL" });
+    srv.store.getPlayers = originalGetPlayers;
   });
 
   it("tells presence changes to others with an unchanged version", async () => {
