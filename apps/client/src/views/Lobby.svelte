@@ -5,6 +5,7 @@
   import LobbyOptions from "../components/LobbyOptions.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import QrCode from "../components/QrCode.svelte";
+  import Sheet from "../components/Sheet.svelte";
   import { seatColor } from "../lib/colors.js";
   import { qrHint, qrTarget } from "../lib/qr/target.js";
 
@@ -97,19 +98,19 @@
 </main>
 
 {#if big && target.kind === "url"}
-  <div class="overlay">
-    <div class="sheet" role="dialog" aria-modal="true" aria-label="QR-Code groß">
-      <div class="tile">
-        <QrCode
-          text={target.url}
-          available={Math.min(innerWidth, innerHeight) - 160}
-          label="QR-Code mit der Adresse dieses Raums"
-        />
-      </div>
-      <p class="muted addr">{target.url}</p>
-      <button onclick={() => (big = false)}>Schließen</button>
+  <Sheet label="QR-Code groß" onclose={() => (big = false)}>
+    <div class="tile">
+      <QrCode
+        text={target.url}
+        available={Math.min(innerWidth, innerHeight) - 160}
+        label="QR-Code mit der Adresse dieses Raums"
+      />
     </div>
-  </div>
+    <p class="muted addr">{target.url}</p>
+    {#snippet footer()}
+      <button onclick={() => (big = false)}>Schließen</button>
+    {/snippet}
+  </Sheet>
 {/if}
 
 <style>
@@ -143,28 +144,6 @@
     margin: 0.4rem 0 0.6rem;
     font-size: 0.9rem;
     overflow-wrap: anywhere;
-  }
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 15;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.7);
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
-      env(safe-area-inset-left);
-  }
-  .sheet {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.6rem;
-    max-width: 100%;
-    padding: 1rem;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 14px;
   }
   .muted {
     color: var(--muted);
