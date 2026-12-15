@@ -89,6 +89,18 @@ describe("removePlayer", () => {
     expect(r.ok && r.state.turnPhase).toBe("roll");
     expect(r.ok && r.state.turn).toBe(2);
   });
+  it("lapses the active player's buy offer before removing him", () => {
+    const r = host(
+      { turnPhase: "buy", positions: { p1: 7 } },
+      { type: "removePlayer", playerId: "p1" },
+    );
+    expect(r.ok && r.events.map((e) => e.type)).toEqual([
+      "offerLapsed",
+      "playerRemoved",
+      "turnStarted",
+    ]);
+    expect(r.ok && r.events[0]).toEqual({ type: "offerLapsed", playerId: "p1", square: 7 });
+  });
   it("frees properties and zeroes money", () => {
     const r = host(
       { owners: { "feld-1": "p2", "feld-5": "p3" }, jail: { p2: 1 } },

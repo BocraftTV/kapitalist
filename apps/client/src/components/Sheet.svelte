@@ -25,7 +25,11 @@
   const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled])";
 
   $effect(() => {
+    const prev = document.activeElement as HTMLElement | null;
     box?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    return () => {
+      if (prev?.isConnected) prev.focus();
+    };
   });
 
   function onkeydown(e: KeyboardEvent) {

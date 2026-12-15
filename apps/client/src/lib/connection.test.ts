@@ -256,12 +256,17 @@ describe("GameConnection", () => {
     expect(h.conn.notice).toBe("Keine Verbindung.");
   });
 
-  it("stop() closes the socket and cancels retries", () => {
+  it("stop() clears the cached view before joining again with a new token", () => {
     const h = harness();
     h.conn.start("K7M2XQ", "tok");
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(snapshot(1));
     h.sockets[0]!.serverClose(1006);
     h.conn.stop();
     expect(h.timers.every((t) => !t.active)).toBe(true);
     expect(h.conn.status).toBe("idle");
+    expect(h.conn.view).toBeNull();
+    h.conn.start("K7M2XQ", "new-token");
+    expect(h.conn.view).toBeNull();
   });
 });

@@ -72,6 +72,7 @@ export class GameConnection {
     this.stopped = true;
     this.cancelRetry();
     this.detach();
+    this.view = null;
     this.status = "idle";
   }
 

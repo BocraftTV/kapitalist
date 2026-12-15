@@ -58,7 +58,7 @@ export function cardEffectText(effect: CardEffectMessage, board?: BoardDefinitio
     case "goToJail":
       return "Du gehst ins Gefängnis.";
     case "jailFree":
-      return "Du erhältst eine Freikarte fürs Gefängnis.";
+      return "Du erhältst einen Freibrief fürs Gefängnis.";
     case "payEachPlayer":
       return `Du zahlst jedem Mitspieler ${formatMoney(effect.amount)}.`;
     case "collectFromEachPlayer":
@@ -154,7 +154,7 @@ export function eventText(
     case "mortgageRedeemed":
       return `${n(event.playerId)} löst die Hypothek auf ${sq(event.square)} ein (${formatMoney(event.amount)}).`;
     case "mortgageInterestPaid":
-      return `${n(event.playerId)} zahlt ${formatMoney(event.amount)} Hypothekszinsen für ${sq(event.square)}.`;
+      return `${n(event.playerId)} zahlt ${formatMoney(event.amount)} Hypothekenzinsen für ${sq(event.square)}.`;
     case "mortgageInterestDeferred":
       return `${n(event.playerId)} schiebt die Zinsen für ${sq(event.square)} auf.`;
     case "debtStarted":
@@ -174,9 +174,9 @@ export function eventText(
         ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} an die Bank.`
         : `${n(event.playerId)} zahlt ${n(event.creditorId)} ${formatMoney(event.amount)}.`;
     case "jailCardKept":
-      return `${n(event.playerId)} behält die Freikarte fürs Gefängnis.`;
+      return `${n(event.playerId)} behält den Freibrief fürs Gefängnis.`;
     case "jailCardUsed":
-      return `${n(event.playerId)} setzt die Freikarte ein und kommt frei.`;
+      return `${n(event.playerId)} setzt den Freibrief ein und kommt frei.`;
     case "auctionStarted":
       return event.reason === "bankruptcy"
         ? `${sq(event.square)} wird nach dem Bankrott versteigert.`
@@ -223,7 +223,9 @@ export function eventText(
       return event.winnerIds.length === 0
         ? "Die Partie ist beendet."
         : `Die Partie ist beendet: ${joinNames(event.winnerIds.map(n))} gewinnt.`;
-    default:
+    default: {
+      const _exhaustive: never = event;
       return null;
+    }
   }
 }

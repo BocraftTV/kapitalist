@@ -66,8 +66,6 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   expect(supply).toEqual({ houses: HOUSE_SUPPLY - houses, hotels: HOTEL_SUPPLY - hotels });
   for (const id of after.mortgaged) expect(after.owners[id]).toBeDefined();
   for (const id of after.interestDue) expect(mortgaged.has(id)).toBe(true);
-  // Known engine gap: a game ended by removePlayer or a host skip leaves the phase "auction"/"debt"
-  // behind with nothing open, so the phase checks only apply while the game runs.
   const resumesDebt = after.turnPhase === "trade" && after.trade?.resumePhase === "debt";
   expect(after.debts.length > 0).toBe(after.turnPhase === "debt" || resumesDebt);
   expect(after.trade !== null).toBe(after.turnPhase === "trade");
@@ -226,6 +224,13 @@ function record(steps: Step[]): void {
       } else if (e.type === "sentToJail") seen.add(`sentToJail:${e.reason}`);
       else if (e.type === "auctionStarted") seen.add(`auctionStarted:${e.reason}`);
       else seen.add(e.type);
+      if (e.type === "tradeProposed" || e.type === "tradeAccepted") {
+        const sides = [e.offer, e.request];
+        if (sides.some((side) => side.money > 0)) seen.add("trade:money");
+        if (sides.some((side) => side.jailCards > 0)) seen.add("trade:jailCard");
+        if (sides.some((side) => side.squares.some((id) => s.before.mortgaged.includes(id))))
+          seen.add("trade:mortgaged");
+      }
       if (e.type === "tradeAccepted" && s.before.trade?.resumePhase === "debt")
         seen.add("tradeAccepted:debt");
       if (e.type === "ferryRent" && e.multiplier > 1) seen.add("ferryRent:card");
@@ -317,6 +322,29 @@ describe("bot games on testhafen", () => {
       }, 120_000);
 });
 
+describe("randomized trade invariant trials", () => {
+  for (const boardId of ["testbrett", "testhafen", "lindenhafen"])
+    for (const players of [2, 3, 4, 5, 6])
+      for (const pot of [false, true])
+        it(`${boardId}: ${players} players, pot ${pot}`, () => {
+          for (let seed = 1; seed <= 12; seed++) {
+            const opts = {
+              seed,
+              boardId,
+              players,
+              rules: { ...defaultRules, pot },
+              hostRate: 0.05,
+              tradeRate: 0.3,
+              withdrawRate: 0.25,
+              maxTurns: 80,
+              maxActions: 5000,
+            };
+            const { steps } = run(opts);
+            record(steps);
+          }
+        }, 120_000);
+});
+
 describe("coverage", () => {
   it("covers the main events across all games", () => {
     for (const key of [
@@ -355,6 +383,10 @@ describe("coverage", () => {
       "tradeProposed",
       "tradeAccepted",
       "tradeDeclined",
+      "tradeWithdrawn",
+      "trade:money",
+      "trade:jailCard",
+      "trade:mortgaged",
       "tradeAccepted:debt",
     ])
       expect(seen.has(key), key).toBe(true);

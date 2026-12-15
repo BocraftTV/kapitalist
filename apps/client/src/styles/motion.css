@@ -85,9 +85,21 @@
   }
 }
 
+@keyframes k-tumble {
+  0% {
+    transform: rotate(calc(var(--spin) * -540deg)) scale(0.5);
+  }
+  70% {
+    transform: rotate(calc(var(--spin) * 20deg)) scale(1.15);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-dice: 0ms;
+    --motion-dice: var(--motion-fast);
     --motion-step: 0ms;
     --motion-walk-max: 0ms;
     --motion-money: 0ms;
@@ -136,6 +148,15 @@
   }
 
   @keyframes k-flip {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes k-tumble {
     from {
       opacity: 0;
     }

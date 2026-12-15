@@ -62,6 +62,10 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
         pending !== null && (pending.fromId === id || pending.toId === id)
           ? lapseTrade(state, "removed", events)
           : state;
+      if (id === state.activePlayerId && state.turnPhase === "buy") {
+        const square = state.positions[id] ?? 0;
+        events.push({ type: "offerLapsed", playerId: id, square });
+      }
       events.push({ type: "playerRemoved", playerId: id });
       // The money goes to the bank and the properties become free.
       const owners: Record<string, string> = {};

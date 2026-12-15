@@ -9,6 +9,7 @@ import {
 } from "./index.js";
 import { actorOf } from "./actor.js";
 import { getBoard } from "./boards/registry.js";
+import { tradeInterest } from "./trade.js";
 import type { Square } from "./board/types.js";
 import type {
   Action,
@@ -41,6 +42,10 @@ export interface PlayOptions {
   maxTurns?: number;
   /** Chance (0-1) of a random host action (`skipTurn` or `removePlayer`) before a player action. */
   hostRate?: number;
+  /** Chance (0-1) of proposing a random legal trade when one is available. */
+  tradeRate?: number;
+  /** Chance (0-1) of withdrawing an open offer as its proposer. */
+  withdrawRate?: number;
   /** Deep-freeze the state before each apply, so any mutation throws. */
   freeze?: boolean;
 }
@@ -205,12 +210,51 @@ function debtProposal(state: GameState, view: GameView, actor: string, bot: Rng)
   };
 }
 
+function randomSide(state: GameState, view: GameView, owner: string, bot: Rng): TradeSide {
+  const squares = view.tradeable.filter((id) => state.owners[id] === owner);
+  for (let i = squares.length - 1; i > 0; i--) {
+    const j = bot.int(i + 1);
+    [squares[i], squares[j]] = [squares[j]!, squares[i]!];
+  }
+  const cards = state.jailCards[owner]?.length ?? 0;
+  return {
+    money: bot.int((state.money[owner] ?? 0) + 1),
+    squares: squares.slice(0, bot.int(squares.length + 1)),
+    jailCards: bot.int(cards + 1),
+  };
+}
+
+/** A random legal proposal, including assets that are usually ignored by the strategic bot. */
+function randomProposal(state: GameState, view: GameView, actor: string, bot: Rng): Action | null {
+  const board = getBoard(state.boardId)!;
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const partnerId = pick(view.allowed.proposeTrade, bot);
+    const offer = randomSide(state, view, actor, bot);
+    const request = randomSide(state, view, partnerId, bot);
+    if (
+      offer.money === 0 &&
+      offer.squares.length === 0 &&
+      offer.jailCards === 0 &&
+      request.money === 0 &&
+      request.squares.length === 0 &&
+      request.jailCards === 0
+    )
+      continue;
+    const interest = tradeInterest(state, board, { offer, request });
+    const actorCash = (state.money[actor] ?? 0) - offer.money + request.money;
+    const partnerCash = (state.money[partnerId] ?? 0) - request.money + offer.money;
+    if (actorCash < interest.from || partnerCash < interest.to) continue;
+    return { type: "proposeTrade", partnerId, offer, request };
+  }
+  return null;
+}
+
 function pick(list: string[], bot: Rng): string {
   return list[bot.int(list.length)]!;
 }
 
 /** Picks a random legal action for the current actor (`actorOf`). */
-export function chooseAction(state: GameState, bot: Rng): Action {
+export function chooseAction(state: GameState, bot: Rng, tradeRate = 0): Action {
   const actor = actorOf(state);
   const view = viewFor(state, actor);
   const a = view.allowed;
@@ -231,6 +275,10 @@ export function chooseAction(state: GameState, bot: Rng): Action {
   if (state.turnPhase === "trade") return answerTrade(state, view, bot);
   if (state.turnPhase === "debt") {
     if (!a.payDebt && a.proposeTrade.length > 0 && !proposedThisTurn(state, actor)) {
+      if (tradeRate > 0 && bot.int(1000) < tradeRate * 1000) {
+        const offer = randomProposal(state, view, actor, bot);
+        if (offer) return offer;
+      }
       const offer = debtProposal(state, view, actor, bot);
       if (offer) return offer;
     }
@@ -243,6 +291,10 @@ export function chooseAction(state: GameState, bot: Rng): Action {
   }
   if (a.rollDice || a.endTurn) {
     if (a.proposeTrade.length > 0 && !proposedThisTurn(state, actor)) {
+      if (tradeRate > 0 && bot.int(1000) < tradeRate * 1000) {
+        const offer = randomProposal(state, view, actor, bot);
+        if (offer) return offer;
+      }
       const offer = setProposal(state, view, actor);
       if (offer) return offer;
     }
@@ -294,6 +346,8 @@ export function playRandomGame(opts: PlayOptions): { final: GameState; steps: St
   const steps: Step[] = [];
   const max = opts.maxActions ?? 5000;
   const hostRate = opts.hostRate ?? 0;
+  const tradeRate = opts.tradeRate ?? 0;
+  const withdrawRate = opts.withdrawRate ?? 0;
   for (let i = 0; i < max && state.winnerIds.length === 0; i++) {
     if (opts.maxTurns !== undefined && state.turn >= opts.maxTurns) break;
     if (hostRate > 0 && bot.int(1000) < hostRate * 1000) {
@@ -318,8 +372,18 @@ export function playRandomGame(opts: PlayOptions): { final: GameState; steps: St
       state = r.state;
       continue;
     }
+    if (state.trade !== null && withdrawRate > 0 && bot.int(1000) < withdrawRate * 1000) {
+      if (opts.freeze) deepFreeze(state);
+      const playerId = state.trade.fromId;
+      const action: Action = { type: "withdrawTrade" };
+      const r = applyAction(state, playerId, action, rng);
+      if (!r.ok) throw new Error(`action rejected: ${r.code}`);
+      steps.push({ before: state, playerId, action, after: r.state, events: r.events });
+      state = r.state;
+      continue;
+    }
     if (opts.freeze) deepFreeze(state);
-    const action = chooseAction(state, bot);
+    const action = chooseAction(state, bot, tradeRate);
     const playerId = actorOf(state);
     const r = applyAction(state, playerId, action, rng);
     if (!r.ok) throw new Error(`action rejected: ${r.code}`);
