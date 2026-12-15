@@ -164,8 +164,26 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
   doppelte Grundmiete, keine Gebäude.
 - **Steuerfelder:** Wer hier landet, zahlt den Betrag des Feldes an die Bank (Ereignis `taxPaid`). Kann er nicht
   sofort zahlen, wird eine Schuld mit Grund `tax` daraus (Abschnitt 10.1, Frage 30).
-- **Ruhefeld** (Stadtpark): keine Wirkung. Eine Topf-Variante kommt frühestens in Phase 5.
+- **Ruhefeld** (Stadtpark): keine Wirkung; mit der Variante „Topf“ zahlt es den Topf aus (Abschnitt 5.1).
 - **Kartenfelder:** der Spieler zieht eine Karte, ihre Wirkung tritt sofort ein (Abschnitt 7).
+
+### 5.1 Variante „Topf“ [Phase 5b]
+
+Lobby-Wahl des Hosts, Standard **aus** (`rules.pot`, Fragen 45 bis 48).
+
+- **Einzahlungen** (Frage 45): Mit der Variante gehen Steuerfelder (`tax`) und die Gefängnisgebühr in den Topf statt
+  an die Bank. Das gilt für die freiwillige (`payJailFee`) und die erzwungene Gebühr nach dem dritten Fehlversuch, und
+  auch, wenn eine solche Schuld später in der Schuldenphase mit `payDebt` bezahlt wird. Alle anderen Zahlungen an die
+  Bank (Karten, Kauf, Bauen, Zinsen, Auktionen) gehen weiter an die Bank.
+- **Startbetrag** (Frage 46): Der Topf beginnt mit 0 K$ und ist nach dem Auszahlen wieder leer; die Bank legt nichts
+  dazu.
+- **Auszahlung** (Frage 47): Wer auf einem Ruhefeld (`blank`; Lindenhafen: Stadtpark) zum Stehen kommt, durch einen
+  Wurf oder eine Karte, bekommt den ganzen Topf (Ereignis `potWon`). Passieren zählt nicht. Ist der Topf leer,
+  passiert nichts und es gibt kein Ereignis.
+- **Bankrott und Entfernen** (Frage 48): Geld, das dabei an die Bank geht, geht nie in den Topf, auch nicht bei einer
+  Steuer- oder Gefängnisgebühr-Schuld. Der Topf bleibt unberührt.
+- **Sichtbarkeit:** Der Topfbetrag steht im View aller Spieler (ohne Variante nicht vorhanden).
+- Ohne Variante ändert sich nichts.
 
 ## 6. Gefängnis [umgesetzt]
 
@@ -658,5 +676,15 @@ Entschieden zu Phase 4 (Handel und Hotelverkauf, Fragen 26 sowie 34 bis 44):
 - **44 Handel in der Schuldenphase:** Handel ist dort erlaubt, auch Geschenke. Nach einem angenommenen Handel gibt es
   keine neue Sofort-Bankrott-Prüfung; der Schuldner bleibt in der Schuldenphase. Das erlaubt, vor einem Bankrott
   Werte zu verschenken (9, 10.1).
+
+Entschieden zu Phase 5b (Variante „Topf“, Fragen 45 bis 48, Abschnitt 5.1):
+
+- **45 Einzahlungen:** Steuerfelder und Gefängnisgebühr (freiwillig, erzwungen, auch als später bezahlte Schuld) gehen
+  in den Topf; alle anderen Zahlungen an die Bank nicht.
+- **46 Startbetrag:** 0 K$, kein Sockel, auch nicht nach dem Auszahlen.
+- **47 Auszahlung:** nur beim Landen auf dem Ruhefeld (Wurf oder Karte) der ganze Topf; Passieren zählt nicht.
+- **48 Bankrott und Entfernen:** Geld an die Bank bleibt bei der Bank, der Topf bleibt unberührt.
+
+Als Standard-Annahmen gelten: jedes Ruhefeld (`blank`) zahlt aus, bei leerem Topf kein Ereignis.
 
 Offen: keine.
