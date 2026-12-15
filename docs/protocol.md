@@ -94,6 +94,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 - `hello` muss die erste Nachricht sein und binnen 5 s eintreffen. Bei Timeout oder ungültiger erster Nachricht
   schließt der Server mit Code 4005; bei falschem Token/Raum mit Code 4001. Fehler im Server während der Anmeldung
   schließen mit Code 1011.
+- Nach erfolgreichem `hello` gilt pro authentifizierter Verbindung ein Token-Bucket-Limit von 20 Nachrichten pro
+  Sekunde mit einem Burst von 20 Nachrichten. Bei Überschreitung sendet der Server `RATE_LIMITED` und schließt
+  mit Code 4003.
 - `start`: nur Host, nur in der Lobby, ab 2 Spielern (`NOT_HOST`, `NOT_IN_LOBBY`, `NOT_ENOUGH_PLAYERS`,
   `START_FAILED`).
 - `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Die Felder stehen direkt in
@@ -302,15 +305,15 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
 
 ### Close-Codes
 
-| Code  | Bedeutung                                                | Client                                       |
-| ----- | -------------------------------------------------------- | -------------------------------------------- |
-| 4001  | Token oder Raum bei `hello` ungültig                     | Token verwerfen, kein Reconnect              |
-| 4002  | Von einer neueren Verbindung derselben Identität ersetzt | kein Reconnect, Button „Hier fortsetzen“     |
-| 4003  | Rate-Limit                                               | weiter mit Backoff                           |
-| 4004  | Vom Host entfernt                                        | Token verwerfen, kein Reconnect, Hinweis     |
-| 4005  | `hello` fehlt, ungültig oder Timeout                     | Reconnect mit Backoff                        |
-| 1011  | Interner Serverfehler während `hello`                    | Reconnect mit Backoff                        |
-| sonst | Verbindung verloren                                      | Reconnect, Backoff 0,5 s bis 5 s, unbegrenzt |
+| Code  | Bedeutung                                                   | Client                                       |
+| ----- | ----------------------------------------------------------- | -------------------------------------------- |
+| 4001  | Token oder Raum bei `hello` ungültig                        | Token verwerfen, kein Reconnect              |
+| 4002  | Von einer neueren Verbindung derselben Identität ersetzt    | kein Reconnect, Button „Hier fortsetzen“     |
+| 4003  | Rate-Limit bei `hello` oder Nachrichtenlimit der Verbindung | weiter mit Backoff                           |
+| 4004  | Vom Host entfernt                                           | Token verwerfen, kein Reconnect, Hinweis     |
+| 4005  | `hello` fehlt, ungültig oder Timeout                        | Reconnect mit Backoff                        |
+| 1011  | Interner Serverfehler während `hello`                       | Reconnect mit Backoff                        |
+| sonst | Verbindung verloren                                         | Reconnect, Backoff 0,5 s bis 5 s, unbegrenzt |
 
 ### Heartbeat
 

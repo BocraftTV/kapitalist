@@ -133,8 +133,6 @@ export class Hub {
     let room = this.store.getRoom(roomId);
     if (!room) return undefined;
     const players = this.store.getPlayers(roomId);
-    const me = players.find((p) => p.id === playerId);
-    if (!me || me.removed) return undefined;
     const loaded = loadState(this.store, room, this.now(), this.log);
     // An unsupported state ended the room just now: read the row again (status, version, no state)
     if (loaded.ended) {
