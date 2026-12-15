@@ -24,6 +24,7 @@ import type { GameHook } from "./game.js";
 import { Hub, send } from "./hub.js";
 import type { Conn } from "./hub.js";
 import { clientIp } from "./ip.js";
+import { TokenBucketLimiter } from "./rate-limit.js";
 import type { FailureLimiter } from "./rate-limit.js";
 import { loadState } from "./state.js";
 import type { StateLog } from "./state.js";
@@ -45,6 +46,8 @@ export interface WsDeps {
 }
 
 const MAX_MISSED_PONGS = 2;
+const MESSAGE_RATE_CAPACITY = 20;
+const MESSAGE_RATE_PER_SECOND = 20;
 
 /** What every handler needs; `log` is the app logger (codes and version numbers only). */
 interface WsContext {
@@ -305,12 +308,22 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
     const helloTimer = setTimeout(() => {
       if (!conn) rejectHello(WS_CLOSE_HELLO_RETRY, false);
     }, deps.helloTimeoutMs);
+    let messageLimiter: TokenBucketLimiter | undefined;
+    let rateLimited = false;
 
     socket.on("pong", () => {
       if (conn) conn.missedPongs = 0;
     });
 
     const onMessage = (data: Buffer, isBinary: boolean): void => {
+      if (rateLimited) return;
+      if (conn && messageLimiter && !messageLimiter.take()) {
+        rateLimited = true;
+        fail(socket, "RATE_LIMITED");
+        socket.close(WS_CLOSE_RATE_LIMITED);
+        return;
+      }
+
       let json: unknown;
       try {
         json = isBinary ? undefined : JSON.parse(data.toString());
@@ -327,6 +340,11 @@ export async function registerWebSocket(app: FastifyInstance, deps: WsDeps): Pro
         if (playerId === undefined) return rejectHello(WS_CLOSE_HELLO_FAILED, true);
         clearTimeout(helloTimer);
         conn = { socket, roomId, playerId, missedPongs: 0 };
+        messageLimiter = new TokenBucketLimiter(
+          MESSAGE_RATE_CAPACITY,
+          MESSAGE_RATE_PER_SECOND,
+          deps.now,
+        );
         hub.register(conn);
         touch(ctx, roomId); // a connection counts as activity (the idle clock restarts when it ends)
         hub.broadcast(roomId); // snapshot for this player, presence update for the others
