@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { GameViewMessage } from "@kapitalist/shared";
 import {
   auctionReason,
+  auctionStartSequence,
   auctionTitle,
   auctionTurnText,
   highBidText,
@@ -16,9 +18,24 @@ describe("auction text", () => {
     const log = [
       { seq: 1, turn: 1, event: { type: "auctionStarted", square: 1, reason: "declined" } },
       { seq: 2, turn: 1, event: { type: "auctionStarted", square: 2, reason: "bankruptcy" } },
-    ] as never;
+    ] as unknown as GameViewMessage["log"];
     expect(auctionReason(log)).toBe("bankruptcy");
     expect(auctionReason([])).toBe("declined");
+  });
+
+  it("keeps the active auction sequence when its start falls out of the log", () => {
+    const log = [
+      { seq: 1, turn: 1, event: { type: "auctionStarted", square: 1, reason: "declined" } },
+      ...Array.from({ length: 30 }, (_, index) => ({
+        seq: index + 2,
+        turn: 1,
+        event: { type: "bidPlaced", playerId: "p1", amount: index + 1 },
+      })),
+    ] as unknown as GameViewMessage["log"];
+
+    expect(log).toHaveLength(31);
+    expect(auctionStartSequence(log.slice(1), 1)).toBe(1);
+    expect(auctionStartSequence(log, null)).toBe(1);
   });
 
   it("formats texts", () => {

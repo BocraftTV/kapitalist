@@ -4,6 +4,7 @@
   import type { GameViewMessage } from "@kapitalist/shared";
   import {
     auctionReason,
+    auctionStartSequence,
     auctionTitle,
     auctionTurnText,
     highBidText,
@@ -34,6 +35,24 @@
   let input = $state("");
   const typed = $derived(parseBid(input));
   const quick = $derived(auction ? quickBids(auction.minBid, game.money[me] ?? 0) : []);
+  let lastAuctionStartSeq: number | null = null;
+  let lastAuctionId: string | null = null;
+
+  $effect(() => {
+    lastAuctionStartSeq = auctionStartSequence(game.log, lastAuctionStartSeq);
+    const auctionId = auction
+      ? `${auction.square}:${lastAuctionStartSeq ?? "missing"}`
+      : null;
+    if (auctionId !== lastAuctionId) {
+      input = "";
+      lastAuctionId = auctionId;
+    }
+  });
+
+  function submitBid(amount: number) {
+    input = "";
+    onbid(amount);
+  }
 </script>
 
 {#if auction}
@@ -49,18 +68,18 @@
     </p>
     {#if game.allowed.bid || game.allowed.passAuction}
       <div class="quick">
-        <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid)}>
+        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid)}>
           {minBidLabel(auction.minBid)}
         </button>
         {#each quick as q (q.step)}
-          <button disabled={!game.allowed.bid || !q.affordable} onclick={() => onbid(q.amount)}>+{q.step}</button>
+          <button disabled={!game.allowed.bid || !q.affordable} onclick={() => submitBid(q.amount)}>+{q.step}</button>
         {/each}
       </div>
       <form
         class="bidrow"
         onsubmit={(e) => {
           e.preventDefault();
-          if (typed !== null) onbid(typed);
+          if (typed !== null) submitBid(typed);
         }}
       >
         <input

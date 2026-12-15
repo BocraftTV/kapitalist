@@ -3,6 +3,22 @@ import { formatMoney } from "./money.js";
 
 export type AuctionReason = "declined" | "bankruptcy";
 
+/** Keeps the newest auction-start sequence even after that event leaves the bounded log. */
+export function auctionStartSequence(
+  log: GameViewMessage["log"],
+  previousSequence: number | null,
+): number | null {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const entry = log[i];
+    if (entry?.event.type === "auctionStarted") {
+      return previousSequence === null || entry.seq > previousSequence
+        ? entry.seq
+        : previousSequence;
+    }
+  }
+  return previousSequence;
+}
+
 /** The reason of the running auction: the newest `auctionStarted` entry of the log (default: declined). */
 export function auctionReason(log: GameViewMessage["log"]): AuctionReason {
   for (let i = log.length - 1; i >= 0; i--) {
