@@ -3,7 +3,7 @@
 # Must match .node-version; the build command passes it from the file.
 ARG NODE_VERSION=24.18.0
 
-FROM node:${NODE_VERSION}-bookworm-slim AS build
+FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/engine/package.json packages/engine/
@@ -17,7 +17,7 @@ COPY packages packages
 COPY apps apps
 RUN npm run build
 
-FROM node:${NODE_VERSION}-bookworm-slim AS deps
+FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/engine/package.json packages/engine/
@@ -26,7 +26,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/client/package.json apps/client/
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:${NODE_VERSION}-bookworm-slim AS runtime
+FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
 ENV NODE_ENV=production PORT=3000 KAPITALIST_DB_PATH=/data/kapitalist.db
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules

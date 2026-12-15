@@ -88,8 +88,9 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   bei PRs auf `main` und Pushes auf `main`, Badge im README); `.github/workflows/image.yml`: ruft `test.yml` auf, dann Images.
 - `.github/workflows/release.yml`: Einzelprogramme (Node SEA) für Linux/macOS (amd64, arm64) und Windows (amd64), auf
   nativen Runnern gebaut, in Pull Requests getestet, bei `v*`-Releases als Archive angehängt.
-- `.github/dependabot.yml`: monatliche Update-PRs für npm und Actions (Minor/Patch gebündelt, Majors einzeln); Node
-  (`.node-version`, Dockerfile) und `@types/node`-Majors von Hand. Merge nur mit OK des Projektinhabers.
+- `.github/dependabot.yml`: monatliche Update-PRs für npm und Actions (Minor/Patch gebündelt, Majors einzeln)
+  sowie Docker-Image-Digests; Node (`.node-version`, Dockerfile) und `@types/node`-Majors von Hand. Merge nur mit OK
+  des Projektinhabers.
 - Paket-`exports`: Bedingung `kapitalist-source` → `src`, `default` → `dist`.
 
 ## Befehle (Root)
