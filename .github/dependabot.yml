@@ -1,0 +1,24 @@
+# Monthly version updates as pull requests; nothing is merged or deployed automatically.
+# Minor/patch updates are grouped into one PR per ecosystem, majors come one PR each.
+# Node itself (.node-version, Dockerfile ARG) is updated by hand.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    ignore:
+      # Follows the Node major in .node-version, bumped together by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
