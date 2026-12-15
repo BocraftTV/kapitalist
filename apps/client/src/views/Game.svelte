@@ -2,6 +2,7 @@
   // The game screen: wires the display components to the view and sends intents. No rule logic here.
   import { getBoard } from "@kapitalist/engine/board-data";
   import type { RoomView } from "@kapitalist/shared";
+  import { isolatePlayerName } from "../lib/player-name.js";
   import BoardView from "../components/BoardView.svelte";
   import ActionDock from "../components/ActionDock.svelte";
   import AuctionPanel from "../components/AuctionPanel.svelte";
@@ -26,7 +27,7 @@
 
   const board = $derived(getBoard(game.boardId));
   const colorOf = (id: string) => seatColor(id, view.players);
-  const playerName = (id: string) => view.players.find((p) => p.id === id)?.name ?? "?";
+  const playerName = (id: string) => isolatePlayerName(view.players.find((p) => p.id === id)?.name ?? "?");
   const myTurn = $derived(game.activePlayerId === view.you.playerId);
   const finished = $derived(view.status === "finished");
   let trading = $state(false);

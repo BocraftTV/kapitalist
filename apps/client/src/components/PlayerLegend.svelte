@@ -45,7 +45,7 @@
     <li class:active={id === game.activePlayerId} class:out={status !== "active"}>
       <div class="row">
         <span class="swatch" style:background={colorOf(id)}></span>
-        <span class="name">{p?.name ?? "?"}{id === me ? " (du)" : ""}</span>
+        <span class="name"><bdi>{p?.name ?? "?"}</bdi>{id === me ? " (du)" : ""}</span>
         <span class="presence" class:online={p?.connected} aria-hidden="true">{p?.connected ? "●" : "○"}</span>
         <span class="sr">{p?.connected ? "verbunden" : "getrennt"}</span>
         {#if p?.isHost}<span class="tag">Host</span>{/if}

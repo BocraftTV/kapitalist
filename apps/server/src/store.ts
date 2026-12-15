@@ -34,6 +34,8 @@ export type AddPlayerResult =
   | { ok: true }
   | { ok: false; code: "ROOM_NOT_FOUND" | "ROOM_NOT_JOINABLE" | "ROOM_FULL" | "NAME_TAKEN" };
 
+const normalizeName = (name: string) => name.normalize("NFC");
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS rooms (
   id TEXT PRIMARY KEY,
@@ -174,7 +176,7 @@ export class Store {
         .prepare(
           "INSERT INTO players (id, room_id, name, token_hash, seat, is_host) VALUES (?, ?, ?, ?, 0, 1)",
         )
-        .run(host.id, roomId, host.name, host.tokenHash);
+        .run(host.id, roomId, normalizeName(host.name), host.tokenHash);
     });
   }
 
@@ -190,8 +192,9 @@ export class Store {
       if (room.status !== "lobby") return { ok: false, code: "ROOM_NOT_JOINABLE" };
       const players = this.getPlayers(roomId);
       if (players.length >= MAX_PLAYERS) return { ok: false, code: "ROOM_FULL" };
-      const key = player.name.toLowerCase();
-      if (players.some((p) => p.name.toLowerCase() === key))
+      const name = normalizeName(player.name);
+      const key = name.toLowerCase();
+      if (players.some((p) => normalizeName(p.name).toLowerCase() === key))
         return { ok: false, code: "NAME_TAKEN" };
       // The lowest free seat: a seat freed by removing a lobby player is used again
       let seat = 0;
@@ -200,7 +203,7 @@ export class Store {
         .prepare(
           "INSERT INTO players (id, room_id, name, token_hash, seat, is_host) VALUES (?, ?, ?, ?, ?, 0)",
         )
-        .run(player.id, roomId, player.name, player.tokenHash, seat);
+        .run(player.id, roomId, name, player.tokenHash, seat);
       this.bumpVersion(roomId, now);
       return { ok: true };
     });

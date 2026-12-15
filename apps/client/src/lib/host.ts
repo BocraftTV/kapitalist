@@ -2,6 +2,7 @@
 // decided by the server (host, room status, turn, target), never here. The `turn` of a skip always comes from
 // the view, never from a calculation.
 import type { ClientMessage, GameViewMessage, LobbySettings, RoomView } from "@kapitalist/shared";
+import { isolatePlayerName } from "./player-name.js";
 
 type Game = NonNullable<RoomView["game"]>;
 
@@ -78,15 +79,16 @@ export function genitive(name: string): string {
   return /[sßxz]$/i.test(name) ? `${name}'` : `${name}s`;
 }
 
-export const confirmSkipText = (name: string): string => `${genitive(name)} Zug beenden?`;
+export const confirmSkipText = (name: string): string =>
+  `${isolatePlayerName(genitive(name))} Zug beenden?`;
 
 export const confirmRemoveText = (name: string, status: RoomView["status"]): string =>
   status === "lobby"
-    ? `${name} entfernen? Der Platz wird frei, ${name} kann neu beitreten.`
-    : `${name} entfernen? ${name} scheidet aus der Partie aus. Das lässt sich nicht rückgängig machen.`;
+    ? `${isolatePlayerName(name)} entfernen? Der Platz wird frei, ${isolatePlayerName(name)} kann neu beitreten.`
+    : `${isolatePlayerName(name)} entfernen? ${isolatePlayerName(name)} scheidet aus der Partie aus. Das lässt sich nicht rückgängig machen.`;
 
 export const confirmTransferText = (name: string): string =>
-  `${name} zum Host machen? Du verlierst die Host-Rechte (Zug beenden, Entfernen, Einstellungen). ${name} kann dich danach entfernen.`;
+  `${isolatePlayerName(name)} zum Host machen? Du verlierst die Host-Rechte (Zug beenden, Entfernen, Einstellungen). ${isolatePlayerName(name)} kann dich danach entfernen.`;
 
 /** Name with the mark for removed players ("Anna (entfernt)"). */
 export const nameWithMark = (name: string, removed: boolean): string =>

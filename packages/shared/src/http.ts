@@ -5,11 +5,21 @@ export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 
 const hasControlChars = (s: string) => /\p{Cc}/u.test(s);
+const hasDisallowedFormatChars = (s: string) =>
+  [...s].some((c) => /\p{Cf}/u.test(c) && c !== "\u200D");
+const hasVariationSelectorsOutsideEmoji = (s: string) =>
+  /[\uFE00-\uFE0D]|[\u{E0100}-\u{E01EF}]|(?<!\p{Emoji})[\uFE0E\uFE0F]/u.test(s);
 
-/** 1-16 code points after trimming, no control characters. */
+/** 1-16 NFC-normalized code points after trimming; no control characters or invisible formatting. */
 export const playerNameSchema = z
   .string()
+  .refine((s) => !hasDisallowedFormatChars(s), "name must not contain format control characters")
+  .refine(
+    (s) => !hasVariationSelectorsOutsideEmoji(s),
+    "name must not contain invisible variation selectors",
+  )
   .trim()
+  .transform((s) => s.normalize("NFC"))
   .refine(
     (s) => [...s].length >= 1 && [...s].length <= MAX_NAME_LENGTH,
     "name must be 1-16 characters",

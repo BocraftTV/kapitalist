@@ -9,6 +9,7 @@
   import { rollText } from "../lib/game-text.js";
   import { formatMoney } from "../lib/money.js";
   import { prefersReducedMotion } from "../lib/motion.js";
+  import { isolatePlayerName } from "../lib/player-name.js";
   import { ringLayout } from "../lib/ring.js";
   import DiceRoll from "./DiceRoll.svelte";
   import TokenLayer from "./TokenLayer.svelte";
@@ -42,8 +43,8 @@
   const visible = $derived(
     players.filter((p) => !p.removed && !game.bankruptPlayerIds.includes(p.id)),
   );
-  const rollerName = $derived(players.find((p) => p.id === lastRoll?.playerId)?.name ?? "?");
-  const nameOf = (id: string) => players.find((p) => p.id === id)?.name ?? "?";
+  const rollerName = $derived(isolatePlayerName(players.find((p) => p.id === lastRoll?.playerId)?.name ?? "?"));
+  const nameOf = (id: string) => isolatePlayerName(players.find((p) => p.id === id)?.name ?? "?");
   const onSquare = (index: number) => visible.filter((p) => (game.positions[p.id] ?? 0) === index);
   const inJail = (id: string) => Object.hasOwn(game.jail, id);
 
@@ -91,7 +92,9 @@
         class:jailed={inJail(p.id)}
         style:background={colorOf(p.id)}
         role="img"
-        aria-label={inJail(p.id) ? `${p.name} (im Gefängnis)` : p.name}
+        aria-label={inJail(p.id)
+          ? `${isolatePlayerName(p.name)} (im Gefängnis)`
+          : isolatePlayerName(p.name)}
       ></span>
     {/each}
   </span>

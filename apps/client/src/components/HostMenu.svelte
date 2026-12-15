@@ -3,6 +3,7 @@
   // before anything is sent. Which actions are offered comes from `hostControls` (display only); the server decides.
   import type { RoomView } from "@kapitalist/shared";
   import type { GameConnection } from "../lib/connection.svelte.js";
+  import { isolatePlayerName } from "../lib/player-name.js";
   import {
     confirmRemoveText,
     confirmSkipText,
@@ -65,16 +66,16 @@
 {#if any}
   <button
     class="secondary menu"
-    aria-label={`Aktionen für ${name}`}
+    aria-label={`Aktionen für ${isolatePlayerName(name)}`}
     aria-haspopup="dialog"
     onclick={() => (sheet = true)}>⋯</button
   >
 {/if}
 
 {#if sheet && controls}
-  <Sheet label={`Aktionen für ${name}`} width="26rem" onclose={() => (sheet = false)}>
+  <Sheet label={`Aktionen für ${isolatePlayerName(name)}`} width="26rem" onclose={() => (sheet = false)}>
     <div class="actions">
-      <h2>{name}</h2>
+      <h2><bdi>{name}</bdi></h2>
       {#if controls.skip}<button onclick={() => ask("skip")}>Zug überspringen</button>{/if}
       {#if controls.transfer}
         <button class="secondary" onclick={() => ask("transfer")}>Zum Host machen</button>

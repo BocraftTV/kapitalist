@@ -55,6 +55,18 @@ describe("rooms and players", () => {
     expect(s.addPlayer("R1", p("b", "ANNA"), 11)).toEqual({ ok: false, code: "NAME_TAKEN" });
   });
 
+  it("stores NFC names and rejects canonically equivalent names", () => {
+    const s = mem();
+    s.createRoom("R1", p("a", "Jo\u0308rg"), 10);
+    expect(s.getPlayers("R1")[0]?.name).toBe("Jörg");
+    expect(s.addPlayer("R1", p("b", "Jörg"), 11)).toEqual({ ok: false, code: "NAME_TAKEN" });
+    expect(s.addPlayer("R1", p("b2", "JÖRG"), 11)).toEqual({ ok: false, code: "NAME_TAKEN" });
+
+    s.createRoom("R2", p("c", "Anna"), 10);
+    expect(s.addPlayer("R2", p("d", "Jo\u0308rg"), 11)).toEqual({ ok: true });
+    expect(s.getPlayers("R2")[1]?.name).toBe("Jörg");
+  });
+
   it("rejects the 7th player, unknown rooms and running games", () => {
     const s = mem();
     s.createRoom("R1", p("p0"), 1);
