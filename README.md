@@ -1,5 +1,7 @@
 # Kapitalist
 
+[![test](https://github.com/bocrafttv/kapitalist/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/bocrafttv/kapitalist/actions/workflows/test.yml)
+
 Rundenbasiertes Wirtschafts-Brettspiel als Web-App für Freunde. 2–6 Spieler würfeln live, jeder auf seinem eigenen
 Gerät (Safari zuerst, iPad). Der Server entscheidet, die Clients zeigen nur an.
 
