@@ -1,9 +1,8 @@
 # Kapitalist server image. Published for linux/arm64 and linux/amd64 as ghcr.io/bocrafttv/kapitalist by .github/workflows/image.yml.
-# Local build: docker buildx build --platform linux/arm64 --build-arg NODE_VERSION=$(cat .node-version) -t kapitalist:<tag> --load .
-# Must match .node-version; the build command passes it from the file.
-ARG NODE_VERSION=24.18.0
+# Local build: docker buildx build --platform linux/arm64 -t kapitalist:<tag> --load .
+# Keep the base-image Node version in sync with .node-version.
 
-FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS build
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/engine/package.json packages/engine/
@@ -17,7 +16,7 @@ COPY packages packages
 COPY apps apps
 RUN npm run build
 
-FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS deps
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY packages/engine/package.json packages/engine/
@@ -26,7 +25,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/client/package.json apps/client/
 RUN npm ci --omit=dev --ignore-scripts
 
-FROM node:${NODE_VERSION}-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
 ENV NODE_ENV=production PORT=3000 KAPITALIST_DB_PATH=/data/kapitalist.db
 WORKDIR /app
 COPY --from=deps /app/node_modules node_modules
