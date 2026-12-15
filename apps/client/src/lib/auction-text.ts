@@ -3,6 +3,22 @@ import { formatMoney } from "./money.js";
 
 export type AuctionReason = "declined" | "bankruptcy";
 
+/** Keeps the newest auction-start sequence even after that event leaves the bounded log. */
+export function auctionStartSequence(
+  log: GameViewMessage["log"],
+  previousSequence: number | null,
+): number | null {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const entry = log[i];
+    if (entry?.event.type === "auctionStarted") {
+      return previousSequence === null || entry.seq > previousSequence
+        ? entry.seq
+        : previousSequence;
+    }
+  }
+  return previousSequence;
+}
+
 /** The reason of the running auction: the newest `auctionStarted` entry of the log (default: declined). */
 export function auctionReason(log: GameViewMessage["log"]): AuctionReason {
   for (let i = log.length - 1; i >= 0; i--) {
@@ -34,6 +50,21 @@ export function queuedText(count: number): string {
 
 export function minBidLabel(minBid: number): string {
   return `Mindestgebot ${formatMoney(minBid)}`;
+}
+
+/** Quick-bid shortcuts above the minimum bid; client-side convenience, not rule values. */
+export const QUICK_BID_STEPS = [50, 100] as const;
+
+/** The quick bids for the current minimum, each marked whether the bidder's money covers it. */
+export function quickBids(
+  minBid: number,
+  money: number,
+): { step: number; amount: number; affordable: boolean }[] {
+  return QUICK_BID_STEPS.map((step) => ({
+    step,
+    amount: minBid + step,
+    affordable: minBid + step <= money,
+  }));
 }
 
 /** Parses the bid field: digits only, positive integer; otherwise null. */

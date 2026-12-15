@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type { GameViewMessage } from "@kapitalist/shared";
 import {
   auctionReason,
+  auctionStartSequence,
   auctionTitle,
   auctionTurnText,
   highBidText,
@@ -8,6 +10,7 @@ import {
   minBidLabel,
   parseBid,
   queuedText,
+  quickBids,
 } from "./auction-text.js";
 
 describe("auction text", () => {
@@ -15,9 +18,24 @@ describe("auction text", () => {
     const log = [
       { seq: 1, turn: 1, event: { type: "auctionStarted", square: 1, reason: "declined" } },
       { seq: 2, turn: 1, event: { type: "auctionStarted", square: 2, reason: "bankruptcy" } },
-    ] as never;
+    ] as unknown as GameViewMessage["log"];
     expect(auctionReason(log)).toBe("bankruptcy");
     expect(auctionReason([])).toBe("declined");
+  });
+
+  it("keeps the active auction sequence when its start falls out of the log", () => {
+    const log = [
+      { seq: 1, turn: 1, event: { type: "auctionStarted", square: 1, reason: "declined" } },
+      ...Array.from({ length: 30 }, (_, index) => ({
+        seq: index + 2,
+        turn: 1,
+        event: { type: "bidPlaced", playerId: "p1", amount: index + 1 },
+      })),
+    ] as unknown as GameViewMessage["log"];
+
+    expect(log).toHaveLength(31);
+    expect(auctionStartSequence(log.slice(1), 1)).toBe(1);
+    expect(auctionStartSequence(log, null)).toBe(1);
   });
 
   it("formats texts", () => {
@@ -33,6 +51,16 @@ describe("auction text", () => {
     expect(minBidLabel(10)).toBe("Mindestgebot 10 K$");
     expect(jailCardText(1)).toBe("1 Freibrief");
     expect(jailCardText(2)).toBe("2 Freibriefe");
+  });
+
+  it("marks quick bids the bidder cannot afford", () => {
+    expect(quickBids(10, 1500)).toEqual([
+      { step: 50, amount: 60, affordable: true },
+      { step: 100, amount: 110, affordable: true },
+    ]);
+    expect(quickBids(10, 80).map((q) => q.affordable)).toEqual([true, false]);
+    expect(quickBids(10, 110).map((q) => q.affordable)).toEqual([true, true]);
+    expect(quickBids(10, 59).map((q) => q.affordable)).toEqual([false, false]);
   });
 
   it("parses bids", () => {

@@ -1,15 +1,17 @@
 <script lang="ts">
-  // Running auction. Buttons are enabled only by `game.allowed`; amounts come from the view.
+  // Running auction. Buttons are enabled by `game.allowed`; amounts and own money come from the view.
   import type { BoardDefinition } from "@kapitalist/engine/board-data";
   import type { GameViewMessage } from "@kapitalist/shared";
   import {
     auctionReason,
+    auctionStartSequence,
     auctionTitle,
     auctionTurnText,
     highBidText,
     minBidLabel,
     parseBid,
     queuedText,
+    quickBids,
   } from "../lib/auction-text.js";
   import { squareName } from "../lib/game-text.js";
 
@@ -32,12 +34,14 @@
   const auction = $derived(game.auction);
   let input = $state("");
   const typed = $derived(parseBid(input));
+  const quick = $derived(auction ? quickBids(auction.minBid, game.money[me] ?? 0) : []);
+  let lastAuctionStartSeq: number | null = null;
   let lastAuctionId: string | null = null;
 
   $effect(() => {
-    const latestAuctionStart = game.log.findLast((entry) => entry.event.type === "auctionStarted");
+    lastAuctionStartSeq = auctionStartSequence(game.log, lastAuctionStartSeq);
     const auctionId = auction
-      ? `${auction.square}:${latestAuctionStart?.seq ?? "missing"}`
+      ? `${auction.square}:${lastAuctionStartSeq ?? "missing"}`
       : null;
     if (auctionId !== lastAuctionId) {
       input = "";
@@ -67,8 +71,9 @@
         <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid)}>
           {minBidLabel(auction.minBid)}
         </button>
-        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid + 50)}>+50</button>
-        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid + 100)}>+100</button>
+        {#each quick as q (q.step)}
+          <button disabled={!game.allowed.bid || !q.affordable} onclick={() => submitBid(q.amount)}>+{q.step}</button>
+        {/each}
       </div>
       <form
         class="bidrow"
