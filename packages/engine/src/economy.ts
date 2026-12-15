@@ -2,7 +2,6 @@ import { isOwnable, type BoardDefinition } from "./board/types.js";
 import { releaseJailCards } from "./cards.js";
 import { propertyTerms } from "./terms.js";
 import { lapseTrade } from "./trade.js";
-import { nextTurn } from "./turn.js";
 import type { GameEvent, GameState, PlayerId } from "./types.js";
 
 /** Players in seat order who are neither removed nor bankrupt. */
@@ -153,18 +152,4 @@ export function transferBankruptcy(
     isOwnable(q) && owned.has(q.id) ? [index] : [],
   );
   return { ...next, auctionQueue: [...next.auctionQueue, ...freed] };
-}
-
-/** `transferBankruptcy`, then the next player's turn begins if the debtor was active. */
-export function bankruptAndPass(
-  state: GameState,
-  board: BoardDefinition,
-  debtorId: PlayerId,
-  creditorIds: PlayerId[],
-  bankShare: boolean,
-  events: GameEvent[],
-): GameState {
-  const next = transferBankruptcy(state, board, debtorId, creditorIds, bankShare, events);
-  if (next.winnerIds.length > 0) return next;
-  return debtorId === next.activePlayerId ? nextTurn(next, events) : next;
 }
