@@ -570,7 +570,7 @@ Seiten leer), `STALE_TRADE` (`tradeId` passt nicht zum offenen Angebot). `NOT_EN
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
-Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 6). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
+Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 7). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
 nicht geladen, der Raum wird beendet (`STATE_UNSUPPORTED`) und im UI erscheint ein Hinweis. Es gibt keine
 Migration; die Datenbank darf zurückgesetzt werden.
 

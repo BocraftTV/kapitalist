@@ -5,7 +5,8 @@ import { cardEffectText, eventText } from "./event-text.js";
 
 const names: Record<string, string> = { a: "Anna", b: "Ben", c: "Cara" };
 const ctx = { name: (id: string) => names[id] ?? "?", board: testbrett };
-const t = (e: GameEventMessage) => eventText(e, ctx);
+const t = (e: GameEventMessage, followingEvents: readonly GameEventMessage[] = []) =>
+  eventText(e, ctx, followingEvents);
 const sq1 = testbrett.squares[1]!.name;
 
 describe("eventText", () => {
@@ -100,11 +101,29 @@ describe("eventText", () => {
   });
   it("texts bankruptcy", () => {
     const base = { type: "bankrupt", playerId: "b", money: 0, buildingSale: 0, toBank: 0 } as const;
-    expect(t({ ...base, creditorIds: ["a"] })).toBe("Ben ist bankrott; Anna übernimmt den Besitz.");
-    expect(t({ ...base, creditorIds: [] })).toBe("Ben ist bankrott; der Besitz geht an die Bank.");
-    expect(t({ ...base, creditorIds: ["a", "c"] })).toBe(
-      "Ben ist bankrott; Anna und Cara teilen sich den Besitz.",
+    expect(t({ ...base, creditorIds: ["a"], heirId: "a" })).toBe(
+      "Ben ist bankrott; Anna übernimmt den Besitz.",
     );
+    expect(t({ ...base, creditorIds: ["a"], heirId: null })).toBe(
+      "Ben ist bankrott; das Geld geht an Anna, die Grundstücke werden versteigert.",
+    );
+    expect(t({ ...base, creditorIds: [], heirId: null })).toBe(
+      "Ben ist bankrott; das Geld geht an die Bank, die Grundstücke werden versteigert.",
+    );
+    expect(t({ ...base, creditorIds: ["a", "c"], heirId: null })).toBe(
+      "Ben ist bankrott; das Geld geht an Anna und Cara, die Grundstücke werden versteigert.",
+    );
+    expect(
+      t({ ...base, creditorIds: ["a"], heirId: null }, [{ type: "gameEnded", winnerIds: ["a"] }]),
+    ).toBe(
+      "Ben ist bankrott; das Geld geht an Anna, die Grundstücke werden nicht mehr versteigert, da die Partie endet.",
+    );
+    expect(
+      t({ ...base, creditorIds: ["a"], heirId: null }, [
+        { type: "turnStarted", playerId: "a", turn: 2 },
+        { type: "gameEnded", winnerIds: ["a"] },
+      ]),
+    ).toBe("Ben ist bankrott; das Geld geht an Anna, die Grundstücke werden versteigert.");
   });
   it("falls back to Feld <n> without a board", () => {
     expect(

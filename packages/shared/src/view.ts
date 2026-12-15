@@ -157,6 +157,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     type: z.literal("bankrupt"),
     playerId: playerIdSchema,
     creditorIds: z.array(playerIdSchema),
+    heirId: playerIdSchema.nullable(),
     /** Passed to players. */
     money: moneySchema,
     /** Paid by the bank for sold buildings. */

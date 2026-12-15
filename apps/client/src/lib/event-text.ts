@@ -12,6 +12,14 @@ export interface EventTextContext {
 
 type Creditors = Extract<GameEventMessage, { type: "debtStarted" }>["creditors"];
 
+function bankruptcyEndsGame(followingEvents: readonly GameEventMessage[]): boolean {
+  for (const event of followingEvents) {
+    if (event.type === "gameEnded") return true;
+    if (event.type !== "bankrupt") return false;
+  }
+  return false;
+}
+
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} und ${names[names.length - 1]}`;
@@ -63,7 +71,11 @@ export function cardEffectText(effect: CardEffectMessage, board?: BoardDefinitio
 }
 
 /** One log line for an event, or null when the event has no text. */
-export function eventText(event: GameEventMessage, ctx: EventTextContext): string | null {
+export function eventText(
+  event: GameEventMessage,
+  ctx: EventTextContext,
+  followingEvents: readonly GameEventMessage[] = [],
+): string | null {
   const n = ctx.name;
   const sq = (i: number) => (ctx.board ? squareName(ctx.board, i) : `Feld ${i}`);
   switch (event.type) {
@@ -118,11 +130,13 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
       return `${n(event.playerId)} würfelt keinen Pasch (Fehlversuch ${event.attempts}).`;
     case "bankrupt": {
       const head = `${n(event.playerId)} ist bankrott`;
-      if (event.creditorIds.length === 0) return `${head}; der Besitz geht an die Bank.`;
-      if (event.creditorIds.length === 1) {
-        return `${head}; ${n(event.creditorIds[0]!)} übernimmt den Besitz.`;
-      }
-      return `${head}; ${joinNames(event.creditorIds.map(n))} teilen sich den Besitz.`;
+      if (event.heirId !== null) return `${head}; ${n(event.heirId)} übernimmt den Besitz.`;
+      const recipients =
+        event.creditorIds.length === 0 ? "die Bank" : joinNames(event.creditorIds.map(n));
+      const propertyOutcome = bankruptcyEndsGame(followingEvents)
+        ? "die Grundstücke werden nicht mehr versteigert, da die Partie endet."
+        : "die Grundstücke werden versteigert.";
+      return `${head}; das Geld geht an ${recipients}, ${propertyOutcome}`;
     }
     case "buildingBought":
       return `${n(event.playerId)} baut ${event.level === 5 ? "ein Hotel" : "ein Haus"} auf ${sq(event.square)} (${formatMoney(event.cost)}).`;

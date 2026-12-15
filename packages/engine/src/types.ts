@@ -245,6 +245,7 @@ export type GameEvent =
       type: "bankrupt";
       playerId: PlayerId;
       creditorIds: PlayerId[];
+      heirId: PlayerId | null;
       /** Passed on to players. */
       money: number;
       /** Paid by the bank for sold buildings. */

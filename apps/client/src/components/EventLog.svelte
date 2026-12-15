@@ -17,8 +17,15 @@
   const MAX_LINES = 8;
   const lines = $derived(
     [...log]
+      .map((e, index, entries) => ({
+        seq: e.seq,
+        text: eventText(
+          e.event,
+          { name: playerName, board },
+          entries.slice(index + 1).map((next) => next.event),
+        ),
+      }))
       .reverse()
-      .map((e) => ({ seq: e.seq, text: eventText(e.event, { name: playerName, board }) }))
       .filter((l): l is { seq: number; text: string } => l.text !== null)
       .slice(0, MAX_LINES),
   );

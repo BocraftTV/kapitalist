@@ -111,7 +111,7 @@ describe("createGame", () => {
       pot: 0,
       rules: { pot: false },
     });
-    expect(s.stateVersion).toBe(6);
+    expect(s.stateVersion).toBe(7);
     expect(s.log.map((e) => e.event.type)).toEqual(["gameStarted", "turnStarted"]);
     expect(s.logSeq).toBe(2);
     expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);
