@@ -49,8 +49,12 @@
 {#if !identity}
   <JoinForm {roomId} {note} onjoined={joined} />
 {:else}
-  {#if conn.status === "reconnecting"}
-    <div class="banner" role="status">Verbindung wird wiederhergestellt …</div>
+  {#if conn.status === "reconnecting" || conn.status === "updateRequired"}
+    <div class="banner" role="status">
+      {conn.status === "updateRequired"
+        ? "Neue Version verfügbar – bitte Seite neu laden"
+        : "Verbindung wird wiederhergestellt …"}
+    </div>
   {/if}
 
   {#if conn.status === "replaced"}
