@@ -1,14 +1,15 @@
 # Roadmap
 
-| Phase | Inhalt                                                                                                                       | Stand                                                       |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden)         | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung          |
-| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                              | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung          |
-| 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                               | gemergt (PR #3); „erledigt“ erst nach iPad-Prüfung          |
-| 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern                     | gemergt (PR #4); „erledigt“ erst nach iPad-Prüfung          |
-| 4     | Handeln (Angebote mit Geld, Feldern, Freibriefen; auch in der Schuldenphase), Hotelverkauf in der Schuldenphase              | gemergt (PR #5); „erledigt“ erst nach iPad-Prüfung          |
-| 5a    | Feinschliff: Schema-Test aller Events, Layout für Handy und iPad (zoombarer Ring, Aktionsleiste, Bottom-Sheets), Animationen | PR offen; „erledigt“ erst nach Prüfung am iPad UND am Handy |
-| 5b    | Spielmodi (Rundenlimit, Topf)                                                                                                | offen                                                       |
+| Phase | Inhalt                                                                                                                       | Stand                                                                                            |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1     | Grundgerüst: Monorepo, Räume, Lobby, WebSocket, Persistenz, Deploy, Platzhalter-Spiel (würfeln, ziehen, Zug beenden)         | gemergt (PR #1); „erledigt“ erst nach iPad-Prüfung                                               |
+| 2     | Kernspiel (Kaufen, Miete, Los-Geld, Pasch, Gefängnis, Bankrott, Spielende), Brett „Lindenhafen“                              | gemergt (PR #2); „erledigt“ erst nach iPad-Prüfung                                               |
+| 3     | Häuser/Hotels, Hypotheken, Schuldenphase, Karten, Auktionen, Ereignismeldungen                                               | gemergt (PR #3); „erledigt“ erst nach iPad-Prüfung                                               |
+| 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern                     | gemergt (PR #4); „erledigt“ erst nach iPad-Prüfung                                               |
+| 4     | Handeln (Angebote mit Geld, Feldern, Freibriefen; auch in der Schuldenphase), Hotelverkauf in der Schuldenphase              | gemergt (PR #5); „erledigt“ erst nach iPad-Prüfung                                               |
+| 5a    | Feinschliff: Schema-Test aller Events, Layout für Handy und iPad (zoombarer Ring, Aktionsleiste, Bottom-Sheets), Animationen | PR offen; „erledigt“ erst nach Prüfung am iPad UND am Handy                                      |
+| 5b    | Spielmodi (Rundenlimit, Topf)                                                                                                | offen                                                                                            |
+| 5c    | Server als Einzelprogramm (Node SEA) für Linux, macOS, Windows in GitHub Releases; `node:sqlite` statt better-sqlite3        | PR offen; „erledigt“ erst nach erstem Release-Lauf auf allen 5 Runnern und Start auf Mac/Windows |
 
 ## Offene Punkte
 
@@ -33,6 +34,9 @@
   Server-Tests mit festem Rng.
 - Erstes Deployment: manuelle Schritte (GHCR-Paket öffentlich, Secret, `deploy/k8s/local.env`, cloudflared-Eintrag), siehe
   [docs/betrieb.md](docs/betrieb.md).
+- Einzelprogramme (5c): erster Tag- bzw. PR-Lauf auf allen fünf Runnern prüfen (macOS-`codesign`; Windows nur in CI
+  getestet). Gatekeeper/SmartScreen sind nur von Hand testbar. Fallback, falls GitHub `macos-15-intel` abschaltet: den
+  plattformunabhängigen Blob in ein heruntergeladenes darwin-x64-Node auf einem arm64-Runner injizieren und dort signieren.
 - Spieler-Farbkontrast: Die farbenblind-sicheren Spielerfarben erreichen auf hellen Feldern nicht alle 3:1; Figuren haben
   deshalb eine dunkle Kontur (`--token-outline`). Am iPad prüfen.
 
@@ -43,6 +47,8 @@
   auf „Lindenhafen“ enden mit 2, 3 und 4 Spielern je 10 von 10 innerhalb von 2000 Zügen. Ein Gegenversuch mit wahllos
   kaufenden Bots (80 % Kaufquote) endete ebenfalls 10 von 10; das Problem ist damit für Bots behoben, ob echte Runden
   genug handeln, zeigt erst das Spiel.
+- Das Einzelprogramm ist rund 121 MB groß (Archiv rund 42 MB), weil die Node-Laufzeit enthalten ist; die Programme sind
+  unsigniert (Warnungen beim ersten Start).
 - Engine-Tests dauern wegen der Bot-Partien auf „Lindenhafen“ rund 30–40 s.
 - Ältere Safari-Versionen ohne Container Queries (vor iOS 16) zeigen den Ring auch auf dem Handy in voller Breite
   ohne Zoom-Umschalter.

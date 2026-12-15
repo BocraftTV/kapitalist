@@ -28,7 +28,7 @@ describe("extractClientAssets", () => {
       "client/assets/img/logo@2x.bin": bin,
     });
     expect(isAbsolute(out)).toBe(true);
-    expect(out).toBe(join(dir, "client"));
+    expect(out).toBe(join(dir, "kapitalist-client"));
     expect(readFileSync(join(out, "index.html"), "utf8")).toBe("<html></html>");
     expect(new Uint8Array(readFileSync(join(out, "assets/img/logo@2x.bin")))).toEqual(bin);
   });
@@ -64,7 +64,7 @@ describe("extractClientAssets", () => {
   ])("rejects invalid path %s and writes nothing", (key) => {
     const dir = tmp();
     expect(() => run(dir, { "client/index.html": enc("i"), [key]: enc("x") })).toThrow();
-    expect(existsSync(join(dir, "client"))).toBe(false);
+    expect(existsSync(join(dir, "kapitalist-client"))).toBe(false);
     expect(readdirSync(dir)).toEqual([]);
   });
 
@@ -76,17 +76,24 @@ describe("extractClientAssets", () => {
 
   it("removes leftover tmp dirs but keeps the DB and unrelated dirs", () => {
     const dir = tmp();
-    mkdirSync(join(dir, "client.tmp-abc123"));
-    writeFileSync(join(dir, "client.tmp-abc123", "f"), "x");
-    mkdirSync(join(dir, "client.tmp-xyz"));
+    mkdirSync(join(dir, "kapitalist-client.tmp-abc123"));
+    writeFileSync(join(dir, "kapitalist-client.tmp-abc123", "f"), "x");
+    mkdirSync(join(dir, "kapitalist-client.tmp-xyz"));
     mkdirSync(join(dir, "other"));
+    mkdirSync(join(dir, "client"));
     writeFileSync(join(dir, "kapitalist.db"), "db");
     run(dir, { "client/index.html": enc("i") });
-    expect(existsSync(join(dir, "client.tmp-abc123"))).toBe(false);
-    expect(existsSync(join(dir, "client.tmp-xyz"))).toBe(true);
+    expect(existsSync(join(dir, "kapitalist-client.tmp-abc123"))).toBe(false);
+    expect(existsSync(join(dir, "kapitalist-client.tmp-xyz"))).toBe(true);
     expect(existsSync(join(dir, "other"))).toBe(true);
     expect(readFileSync(join(dir, "kapitalist.db"), "utf8")).toBe("db");
-    expect(readdirSync(dir).sort()).toEqual(["client", "client.tmp-xyz", "kapitalist.db", "other"]);
+    expect(readdirSync(dir).sort()).toEqual([
+      "client",
+      "kapitalist-client",
+      "kapitalist-client.tmp-xyz",
+      "kapitalist.db",
+      "other",
+    ]);
   });
 
   it("ignores keys without the client/ prefix", () => {
@@ -97,7 +104,7 @@ describe("extractClientAssets", () => {
       "server/x.js": enc("x"),
     });
     expect(readdirSync(out)).toEqual(["index.html"]);
-    expect(readdirSync(dir)).toEqual(["client"]);
+    expect(readdirSync(dir)).toEqual(["kapitalist-client"]);
   });
 
   it("creates the data dir if missing", () => {

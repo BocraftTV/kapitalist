@@ -38,7 +38,7 @@ async function main(): Promise<void> {
       envFileExists = prepared.existed;
       if (prepared.generated) {
         console.log(
-          `Erstell-Code erzeugt und in ${prepared.envFile} gespeichert (dort nachlesen).`,
+          "Erstell-Code erzeugt und in kapitalist.env neben dem Programm gespeichert (dort nachlesen).",
         );
       }
     }

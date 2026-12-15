@@ -7,8 +7,7 @@ spitzen Klammern sind Platzhalter, die du selbst ersetzt (`<server-ip>`, `<pi-be
 ## Voraussetzungen
 
 - Node in der Version aus `.node-version` (derzeit 24.18.0) und npm.
-- Im Repo-Root einmalig `npm ci --ignore-scripts` (exakt die Versionen aus `package-lock.json`). `--ignore-scripts` ist nötig: better-sqlite3
-  bringt eine fertige Binärdatei mit, ohne das Flag würde npm versuchen, sie zu kompilieren. In einem frischen Checkout danach `npm run build`,
+- Im Repo-Root einmalig `npm ci --ignore-scripts` (exakt die Versionen aus `package-lock.json`). In einem frischen Checkout danach `npm run build`,
   sonst schlagen Client-Tests fehl.
 - Nichts global installieren, kein sudo.
 
@@ -51,6 +50,65 @@ npm start
   liefert den gebauten Client, die HTTP-Schnittstelle und den WebSocket auf `PORT`; im Browser `http://<server-ip>:3000` öffnen.
 - Beim Start legt der Server die Datenbank an und der Aufräumer läuft einmal. `GET /healthz` antwortet mit `{ "ok": true }` und prüft nur, dass der
   Prozess Anfragen annimmt.
+
+## Ohne Container: Server-Programm (Release)
+
+Für Freunde ohne Node und ohne Docker gibt es den Server als einzelnes Programm. Es enthält Server, Client und Node; die Datenbank ist SQLite über
+`node:sqlite`. Dasselbe Programm läuft auf dem eigenen Rechner im Heimnetz.
+
+**Download:** Auf der Release-Seite des Repos (Git-Tag `v*`) liegen fünf Archive und eine Prüfsummendatei:
+
+| Datei                           | Für                              |
+| ------------------------------- | -------------------------------- |
+| `kapitalist-linux-amd64.tar.gz` | Linux, Intel/AMD                 |
+| `kapitalist-linux-arm64.tar.gz` | Linux, ARM (z. B. Raspberry Pi)  |
+| `kapitalist-macos-arm64.tar.gz` | Mac mit Apple-Chip               |
+| `kapitalist-macos-amd64.tar.gz` | Mac mit Intel-Prozessor          |
+| `kapitalist-windows-amd64.zip`  | Windows, Intel/AMD               |
+| `SHA256SUMS`                    | SHA-256-Prüfsummen aller Archive |
+
+Jedes Archiv enthält einen Ordner `kapitalist-<os>-<arch>/` mit dem Programm `kapitalist` (Windows: `kapitalist.exe`) und
+`THIRD-PARTY-NOTICES.txt` (Lizenzhinweise). Das Programm ist rund 121 MB groß, das Archiv rund 42 MB.
+
+**Prüfsumme prüfen** (optional, Archiv und `SHA256SUMS` im selben Ordner):
+
+```
+shasum -a 256 -c SHA256SUMS --ignore-missing      # macOS
+sha256sum -c --ignore-missing SHA256SUMS          # Linux
+Get-FileHash .\kapitalist-windows-amd64.zip -Algorithm SHA256   # PowerShell, Wert mit der Zeile in SHA256SUMS vergleichen
+```
+
+**Entpacken:** `tar -xzf kapitalist-<os>-<arch>.tar.gz` (Linux, macOS) bzw. im Explorer Rechtsklick → „Alle extrahieren“ (Windows). Den Ordner an einen
+Ort legen, in dem du schreiben darfst (Benutzerordner, nicht `Programme`).
+
+**Starten:** Am besten im Terminal (`./kapitalist` im Ordner; Windows: `.\kapitalist.exe`), damit die Meldungen sichtbar sind; ein Doppelklick
+funktioniert auch. Die Konsole zeigt nur Warnungen und die Startzeile „Kapitalist läuft auf Port …“. Beenden mit Strg-C.
+
+- **Erster Start:** Das Programm legt `kapitalist.env` neben sich an, mit einem zufälligen Erstell-Code. Der Code wird **nicht ausgegeben**: aus der Datei
+  lesen (Rechte `0600`; unter Windows gelten die Rechte des Ordners, deshalb das Programm in einem eigenen Benutzerordner ablegen). Eine vorhandene Datei wird nie verändert.
+- **Konfiguration:** `kapitalist.env` kennt dieselben Schlüssel wie `.env` (siehe Tabelle oben). Echte Umgebungsvariablen haben Vorrang; leere Werte zählen
+  als nicht gesetzt. Ein relativer `KAPITALIST_DB_PATH` gilt ab dem Programmordner.
+- **Daten:** `data/` neben dem Programm enthält die Datenbank (`data/kapitalist.db`) und den entpackten Client (`data/kapitalist-client`, wird bei jedem Start neu
+  geschrieben).
+- **Mitspieler im selben WLAN:** `http://<IP-des-Rechners>:3000` öffnen (Port aus `PORT`). Für den QR-Code in der Lobby `KAPITALIST_PUBLIC_URL`
+  in `kapitalist.env` setzen. Die Firewall des Systems fragt beim ersten Start evtl. nach Erlaubnis für eingehende Verbindungen: erlauben.
+
+**Warnungen beim ersten Öffnen** (die Programme sind nicht signiert):
+
+- **macOS:** Gatekeeper blockiert das Programm. Ein Control-Klick-Umweg gibt es ab macOS 15 nicht mehr. Stattdessen einmal starten (wird abgelehnt), dann
+  Systemeinstellungen → Datenschutz & Sicherheit → „Dennoch öffnen“; oder im Terminal `xattr -d com.apple.quarantine kapitalist`.
+- **Windows:** SmartScreen meldet „Der Computer wurde durch Windows geschützt“: „Weitere Informationen“ → „Trotzdem ausführen“.
+
+**Aktualisieren:** Neues Archiv entpacken, das Programm im alten Ordner ersetzen; `kapitalist.env` und `data/` bleiben. Wie im Container kann die
+Datenbank bei einer unverträglichen Version zurückgesetzt werden (siehe „Aktualisieren und Zurückrollen“).
+
+**Selbst bauen** (Node in der Version aus `.node-version`):
+
+```
+npm run build && npm run sea && npm run sea:smoke
+```
+
+Das Ergebnis liegt unter `.sea/dist/` (Archiv für das eigene System); `sea:smoke` startet das gebaute Programm kurz und prüft es.
 
 ## Raum, QR-Code und Mitspieler
 
@@ -104,6 +162,8 @@ Im Repo-Root, nie im Watch-Modus:
 | `npm run typecheck`    | `tsc --noEmit` pro Paket, im Client `svelte-check`                                |
 | `npm run format:check` | Prettier (`npm run format` schreibt; `.svelte`-Dateien formatiert Prettier nicht) |
 | `npm run smoke`        | End-to-End-Rauchtest gegen den gebauten Server (braucht vorher `npm run build`)   |
+| `npm run sea`          | baut das Server-Programm und das Archiv unter `.sea/dist/` (nach `npm run build`) |
+| `npm run sea:smoke`    | Rauchtest gegen das gebaute Server-Programm (nach `npm run sea`)                  |
 
 Der Rauchtest startet einen Server mit temporärer Datenbank und beendet ihn wieder. Nach jedem Test darf kein gestarteter Prozess weiterlaufen.
 
@@ -111,6 +171,10 @@ Der Rauchtest startet einen Server mit temporärer Datenbank und beendet ihn wie
 
 Das Image baut GitHub Actions (`.github/workflows/image.yml`): erst Build, Typprüfung, Tests, Formatprüfung und Rauchtest, dann je ein Image für
 `linux/amd64` und `linux/arm64` auf nativen Runnern und ein Multi-Arch-Index unter `ghcr.io/bocrafttv/kapitalist`. Das Image wird nie auf dem Pi gebaut.
+
+Der Workflow `.github/workflows/release.yml` baut die Server-Programme (Abschnitt „Ohne Container“) auf nativen Runnern für Linux, macOS und Windows
+und prüft sie mit `sea:smoke`. Er läuft auch bei Pull Requests (nur bauen und prüfen, nichts veröffentlichen); bei einem Git-Tag `v*` lädt er die
+Archive plus `SHA256SUMS` als Release hoch.
 
 | Tag                          | Bedeutung                                                |
 | ---------------------------- | -------------------------------------------------------- |
@@ -219,11 +283,12 @@ dem Einspielen sofort leer.
 
 - Alle Räume, Spieler und Spielstände liegen in einer SQLite-Datei (`KAPITALIST_DB_PATH`, Standard `./data/kapitalist.db`, WAL-Modus; daneben `-wal`
   und `-shm`, alle drei gehören zusammen). `data/` ist nicht im Repo.
+- Server-Programm: bei gestopptem Programm `data/kapitalist.db` samt `-wal` und `-shm` kopieren.
 - Lokal: am besten bei gestopptem Server die Datei samt `-wal` und `-shm` kopieren.
 - Im Cluster ohne Unterbrechung, WAL-sicher über die SQLite-Sicherungsfunktion im laufenden Container:
 
   ```
-  kubectl -n kapitalist exec deployment/kapitalist -- node -e "const D=require('better-sqlite3'); const d=new D('/data/kapitalist.db'); d.backup('/tmp/backup.db').then(() => d.close())"
+  kubectl -n kapitalist exec deployment/kapitalist -- node -e "const {DatabaseSync}=require('node:sqlite'); const d=new DatabaseSync('/data/kapitalist.db'); d.exec(\"VACUUM INTO '/tmp/backup.db'\"); d.close()"
   kubectl -n kapitalist exec deployment/kapitalist -- cat /tmp/backup.db > <sicherungsordner>/kapitalist-$(date +%Y%m%d-%H%M).db
   kubectl -n kapitalist exec deployment/kapitalist -- rm /tmp/backup.db
   chmod 600 <sicherungsordner>/kapitalist-*.db
@@ -249,6 +314,13 @@ dem Einspielen sofort leer.
 - **Verbindung wird „entfernt“ beendet (Code 4004):** Der Host hat den Spieler entfernt; neu beitreten (Lobby) oder Host fragen.
 - **Raum plötzlich beendet, Hinweis zur Version:** `STATE_UNSUPPORTED` nach einem Update; der Host kann zurück zur Lobby und neu starten.
 - **Räume sind weg:** Der Aufräumer löscht nach 48 Stunden Leerlauf, auch Zeiten, in denen der Server aus war. Auch die Uhrzeit des Pi prüfen (NTP).
+- **Server-Programm: „Der Ordner neben dem Programm ist nicht beschreibbar“:** Das Programm braucht Schreibrechte für `kapitalist.env` und `data/`.
+  In einen Benutzerordner verschieben (nicht `Programme`, nicht ein schreibgeschütztes Laufwerk).
+- **Server-Programm: Erstell-Code vergessen:** in `kapitalist.env` neben dem Programm nachlesen.
+- **Server-Programm: „Der Port ist bereits belegt“:** `PORT` in `kapitalist.env` ändern oder das andere Programm beenden.
+- **macOS: „kann nicht geöffnet werden“ / Windows: SmartScreen:** siehe „Warnungen beim ersten Öffnen“.
+- **Server-Programm: Mitspieler erreichen den Rechner nicht:** gleiches WLAN, Firewall-Abfrage erlaubt, richtige Adresse und Port; Test mit
+  `http://<IP-des-Rechners>:3000/healthz`.
 - **Frischer Worktree, Tests rot:** `npm ci --ignore-scripts` und `npm run build` vergessen.
 - **`ErrImagePull` / `ImagePullBackOff`:** Der Tag existiert nicht (Workflow noch nicht fertig oder rot, Tippfehler in `newTag`) oder der Pi erreicht
   `ghcr.io` nicht (`kubectl -n kapitalist describe pod`). Bei `denied` ist das Paket nicht öffentlich.

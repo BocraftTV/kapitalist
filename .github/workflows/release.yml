@@ -5,6 +5,16 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # Pull requests build and smoke-test every platform so a tag never meets a broken build; they never publish.
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "scripts/sea/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".node-version"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:

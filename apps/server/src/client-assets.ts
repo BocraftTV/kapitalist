@@ -11,7 +11,7 @@ import { dirname, join, resolve } from "node:path";
 export const CLIENT_ASSET_PREFIX = "client/";
 
 const SEGMENT = /^[A-Za-z0-9._@-]+$/;
-const LEFTOVER = /^client\.tmp-[0-9a-f]+$/;
+const LEFTOVER = /^kapitalist-client\.tmp-[0-9a-f]+$/;
 
 function validateRelPath(rel: string): string[] {
   if (rel.startsWith("/") || rel.includes("\\"))
@@ -25,7 +25,7 @@ function validateRelPath(rel: string): string[] {
   return segments;
 }
 
-/** Writes all `client/...` assets to `<dataDir>/client` and returns that absolute path. */
+/** Writes all `client/...` assets to `<dataDir>/kapitalist-client` and returns that absolute path. */
 export function extractClientAssets(
   dataDir: string,
   keys: readonly string[],
@@ -42,8 +42,8 @@ export function extractClientAssets(
 
   const root = resolve(dataDir);
   mkdirSync(root, { recursive: true });
-  const target = join(root, "client");
-  const tmp = join(root, `client.tmp-${randomBytes(6).toString("hex")}`);
+  const target = join(root, "kapitalist-client");
+  const tmp = join(root, `kapitalist-client.tmp-${randomBytes(6).toString("hex")}`);
   mkdirSync(tmp);
   for (const { key, segments } of entries) {
     const file = join(tmp, ...segments);

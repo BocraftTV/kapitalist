@@ -168,8 +168,8 @@ try {
 
   check(existsSync(path.join(dir, "data", "kapitalist.db")), "data/kapitalist.db exists");
   check(
-    existsSync(path.join(dir, "data", "client", "index.html")),
-    "data/client/index.html exists",
+    existsSync(path.join(dir, "data", "kapitalist-client", "index.html")),
+    "data/kapitalist-client/index.html exists",
   );
   await stop();
 
