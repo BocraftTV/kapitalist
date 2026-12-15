@@ -81,6 +81,14 @@ export function settle(
     if (!resume) return s.turnPhase === "auction" ? { ...s, turnPhase: "end" } : s;
     s = { ...s, resume: null };
     if (resume.type === "phase") return { ...s, turnPhase: resume.phase };
-    return moveAndResolve(s, board, s.activePlayerId, resume.steps, events, rng);
+    const playerId = s.activePlayerId;
+    const from = s.positions[playerId] ?? 0;
+    const to =
+      (((from + resume.steps) % board.squares.length) + board.squares.length) %
+      board.squares.length;
+    const moved = moveAndResolve(s, board, playerId, resume.steps, events, rng);
+    return moved.lastRoll?.playerId === playerId
+      ? { ...moved, lastRoll: { ...moved.lastRoll, to } }
+      : moved;
   }
 }
