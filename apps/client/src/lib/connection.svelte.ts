@@ -3,7 +3,8 @@ import type { ActionMessage, ClientMessage, RoomView } from "@kapitalist/shared"
 import { wsErrorText } from "./messages.js";
 import { acceptSnapshot, actionForClose, backoffDelay } from "./policy.js";
 
-export type ConnStatus = "idle" | "connecting" | "open" | "reconnecting" | "replaced" | "rejected";
+export type ConnStatus =
+  "idle" | "connecting" | "open" | "reconnecting" | "replaced" | "rejected" | "updateRequired";
 
 /** The subset of WebSocket the connection uses (lets tests inject a fake). */
 export interface SocketLike {
@@ -128,7 +129,14 @@ export class GameConnection {
       return;
     }
     const msg = serverMessageSchema.safeParse(json);
-    if (!msg.success) return;
+    if (!msg.success) {
+      if (typeof json === "object" && json !== null && "type" in json && json.type === "snapshot") {
+        this.status = "updateRequired";
+        this.cancelRetry();
+        this.detach();
+      }
+      return;
+    }
     if (msg.data.type === "snapshot") {
       if (acceptSnapshot(this.view, msg.data.view)) this.view = msg.data.view;
       this.attempt = 0;
@@ -140,7 +148,7 @@ export class GameConnection {
 
   private handleClose(code: number): void {
     this.socket = null;
-    if (this.stopped) return;
+    if (this.stopped || this.status === "updateRequired") return;
     const action = actionForClose(code);
     if (action === "rejected" || action === "removed") {
       this.status = "rejected";
@@ -161,7 +169,13 @@ export class GameConnection {
 
   /** Connect right now (page became visible, network came back). */
   reconnectNow(): void {
-    if (this.stopped || this.status === "replaced" || this.status === "rejected") return;
+    if (
+      this.stopped ||
+      this.status === "replaced" ||
+      this.status === "rejected" ||
+      this.status === "updateRequired"
+    )
+      return;
     this.attempt = 0;
     if (this.status === "open") this.status = "reconnecting";
     this.open();

@@ -112,6 +112,29 @@ describe("GameConnection", () => {
     expect(h.timers.at(-1)?.ms).toBe(500);
   });
 
+  it("stops reconnecting when a snapshot does not match the client schema", () => {
+    const h = harness();
+    h.conn.start("K7M2XQ", "tok");
+    h.sockets[0]!.open();
+    h.sockets[0]!.receive(snapshot(1));
+    h.sockets[0]!.serverClose(1006);
+    h.fire();
+
+    const socket = h.sockets[1]!;
+    socket.open();
+    socket.receive({
+      ...snapshot(2),
+      view: { ...snapshot(2).view, status: "future-status" },
+    });
+
+    expect(h.conn.status).toBe("updateRequired");
+    expect(h.conn.view?.version).toBe(1);
+    expect(socket.closedByClient).toBe(true);
+    h.conn.onOnline();
+    expect(h.conn.status).toBe("updateRequired");
+    expect(h.sockets).toHaveLength(2);
+  });
+
   it("keeps the delay at 5 s and never gives up", () => {
     const h = harness();
     h.conn.start("K7M2XQ", "tok");
