@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@fastify/static": "10.1.12",
+    "@fastify/static": "11.0.0",
     "@fastify/websocket": "11.3.8",
     "@kapitalist/engine": "0.0.0",
     "@kapitalist/shared": "0.0.0",
