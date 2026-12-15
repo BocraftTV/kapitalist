@@ -66,8 +66,6 @@ function checkStep(step: Step, boardId: string, index: number, last: boolean): v
   expect(supply).toEqual({ houses: HOUSE_SUPPLY - houses, hotels: HOTEL_SUPPLY - hotels });
   for (const id of after.mortgaged) expect(after.owners[id]).toBeDefined();
   for (const id of after.interestDue) expect(mortgaged.has(id)).toBe(true);
-  // Known engine gap: a game ended by removePlayer or a host skip leaves the phase "auction"/"debt"
-  // behind with nothing open, so the phase checks only apply while the game runs.
   const resumesDebt = after.turnPhase === "trade" && after.trade?.resumePhase === "debt";
   expect(after.debts.length > 0).toBe(after.turnPhase === "debt" || resumesDebt);
   expect(after.trade !== null).toBe(after.turnPhase === "trade");
