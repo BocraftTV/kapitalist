@@ -25,7 +25,7 @@ function isPlainObject(v: unknown): boolean {
 
 export interface CreateGameInput {
   board: BoardDefinition;
-  rules: RuleConfig;
+  rules: Partial<RuleConfig>;
   playerIds: PlayerId[];
   rng: Rng;
 }
@@ -38,6 +38,8 @@ export interface CreateGameInput {
 export function createGame(input: CreateGameInput): SetupResult {
   const { board, rules, playerIds, rng } = input;
   if (!isPlainObject(rules) || Object.keys(rules).some((k) => !Object.hasOwn(defaultRules, k)))
+    return { ok: false, code: "INVALID_RULES" };
+  if (rules.pot !== undefined && typeof rules.pot !== "boolean")
     return { ok: false, code: "INVALID_RULES" };
   const decks = getDecks(board.id) ?? [];
   if (!validateBoard(board).ok || !validateDecks(board, decks).ok)
@@ -68,7 +70,8 @@ export function createGame(input: CreateGameInput): SetupResult {
   const first = playerOrder[0]!;
   const state: GameState = {
     boardId: board.id,
-    rules: { ...rules },
+    rules: { ...defaultRules, ...rules },
+    pot: 0,
     playerOrder,
     activePlayerId: first,
     turnPhase: "roll",

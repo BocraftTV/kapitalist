@@ -38,6 +38,7 @@ export function viewFor(state: GameState, playerId: PlayerId): GameView {
   const price = isOwnable(offered) ? offered.price : Infinity;
   return {
     boardId: state.boardId,
+    pot: state.rules.pot ? state.pot : null,
     playerOrder: [...state.playerOrder],
     activePlayerId: state.activePlayerId,
     turnPhase: phase,

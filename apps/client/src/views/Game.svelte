@@ -12,6 +12,7 @@
   import GameOver from "../components/GameOver.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import PlayerLegend from "../components/PlayerLegend.svelte";
+  import PotDisplay from "../components/PotDisplay.svelte";
   import PropertyPanel from "../components/PropertyPanel.svelte";
   import StatusBar from "../components/StatusBar.svelte";
   import TradeDialog from "../components/TradeDialog.svelte";
@@ -47,6 +48,7 @@
         <HostMenu {view} {conn} playerId={id} />
       {/snippet}
     </PlayerLegend>
+    <PotDisplay pot={game.pot} />
     {#if board}
       <PropertyPanel {board} {game} me={view.you.playerId} onaction={(action) => conn.sendAction(action)} />
     {/if}

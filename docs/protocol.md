@@ -89,9 +89,10 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   schließt der Server mit Code 4001.
 - `start`: nur Host, nur in der Lobby, ab 2 Spielern (`NOT_HOST`, `NOT_IN_LOBBY`, `NOT_ENOUGH_PLAYERS`,
   `START_FAILED`).
-- `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Solange es keine Spielvariante gibt,
-  hat `lobbySettingsSchema` keine Felder, und jede `settings`-Nachricht ist `BAD_MESSAGE`. Das erste Feld kommt
-  mit der ersten Variante.
+- `settings`: nur Host, nur in der Lobby, mindestens ein Einstellungsfeld. Die Felder stehen direkt in
+  der Nachricht (`{ "type": "settings", "pot": true }`); aktuell gibt es `pot` (Boolean, Variante „Topf“, Standard
+  `false`). Eine `settings`-Nachricht ohne Feld oder mit unbekanntem Feld ist `BAD_MESSAGE`. Der Server kopiert die
+  Wahl beim Start in `rules` des Spiels.
 - `action`: `rollDice` (würfeln und ziehen), `buyProperty` und `declineProperty` (Angebot für das Feld, auf dem
   man steht, annehmen oder ablehnen; nur in Phase `buy`), `payJailFee` (Gefängnisgebühr vor dem Wurf zahlen; nur
   im Gefängnis in Phase `roll`) und `endTurn` (Zug beenden, nur in Phase `end`). `reqId` ist optional
@@ -135,7 +136,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       { "id": "6f1c…", "name": "Anna", "seat": 0, "isHost": true, "connected": true, "removed": false },
       { "id": "9a2e…", "name": "Ben", "seat": 1, "isHost": false, "connected": false, "removed": false }
     ],
-    "settings": {},
+    "settings": { "pot": false },
     "gameNo": 1,
     "publicUrl": null,
     "endReason": null,
@@ -145,6 +146,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
       "activePlayerId": "6f1c…",
       "turnPhase": "buy",
       "turn": 3,
+      "pot": null,
       "positions": { "6f1c…": 8, "9a2e…": 10 },
       "lastRoll": { "seq": 5, "playerId": "6f1c…", "dice": [3, 5], "total": 8, "from": 0, "to": 8 },
       "winnerIds": [],
@@ -223,6 +225,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Client rechnet nicht nach.
 - Anleger und Werke: `buyProperty` und `declineProperty` gelten auch für sie; `build` und `sellBuilding` darauf
   liefern `UNKNOWN_SQUARE`. Steuerfelder ziehen einen festen Betrag ein (Ereignis `taxPaid`).
+- Topf (Variante, `settings.pot`): `game.pot` ist der Topfbetrag in K$, ohne Variante `null`. Mit Variante tragen
+  `taxPaid`, `jailFeePaid` und `debtPaid` das Feld `toPot` (Boolean: ging der Bankanteil in den Topf); `potWon`
+  (`playerId`, `square`, `amount`) meldet die Auszahlung beim Landen auf einem Ruhefeld. Details: `docs/rules.md` §5.1.
 - Schulden: `game.debts` ist die Schuldenwarteschlange, `[0]` ist die aktuelle Schuld; nicht leer nur in Phase
   `debt`. Eine Schuld hat `debtorId`, `reason` (`rent`, `jailFee`, `card`, `tax`) und `creditors` (Liste aus `playerId`
   und `amount`; `playerId: null` ist die Bank).
@@ -256,7 +261,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   Ereignisse sind öffentlich; die deutschen Texte schreibt der Client. Der Ereignistyp steht in `event.type`
   (u. a. `bankrupt` mit `creditorIds`, `money`, `buildingSale`, `toBank`; `buildingBought`, `buildingSold` (mit `from` = Stufe vorher 1–5 und `level` = Stufe nachher 0–4;
   `from` 5 und `level` 0 ist der Ganzverkauf eines Hotels in der Schuldenphase), `mortgageTaken`, `mortgageRedeemed`, `mortgageInterestPaid`, `mortgageInterestDeferred`, `rentWaived`,
-  `debtStarted`, `debtPaid`; `taxPaid`, `ferryRent` (mit `owned`, `baseRent`, `multiplier`, `amount`),
+  `debtStarted`, `debtPaid`; `taxPaid`, `potWon`, `ferryRent` (mit `owned`, `baseRent`, `multiplier`, `amount`),
   `utilityRent` (mit `total`, `multiplier`, `amount`), `utilityDiceRolled` (Würfe für die Werkmiete nach einer Karte); Karten: `cardDrawn`, `deckShuffled`, `cardReceived`, `cardPaid`, `jailCardKept`,
   `jailCardUsed`; Handel: `tradeProposed`, `tradeAccepted` (je mit `tradeId`, `playerId`, `partnerId`, `offer`,
   `request`; `playerId` ist bei `tradeProposed` der Anbieter, bei `tradeAccepted` der Empfänger), `tradeDeclined`

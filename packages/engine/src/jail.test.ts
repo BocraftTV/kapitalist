@@ -22,7 +22,7 @@ describe("payJailFee", () => {
     expect(r.state.jail).toEqual({});
     expect(r.state.turnPhase).toBe("roll");
     expect(r.events).toEqual([
-      { type: "jailFeePaid", playerId: "p1", amount: JAIL_FEE, forced: false },
+      { type: "jailFeePaid", playerId: "p1", amount: JAIL_FEE, forced: false, toPot: false },
     ]);
     const next = ok(roll(r.state, [2, 2]));
     expect(next.state.positions.p1).toBe(8);
@@ -96,6 +96,7 @@ describe("rolling in jail", () => {
       playerId: "p1",
       amount: JAIL_FEE,
       forced: true,
+      toPot: false,
     });
   });
   it("the third failure without 50 is bankruptcy to the bank", () => {

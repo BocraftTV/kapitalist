@@ -68,7 +68,7 @@ describe("hello and snapshots", () => {
       status: "lobby",
       version: 0,
       game: null,
-      settings: {},
+      settings: { pot: false },
       endReason: null,
       you: { playerId: host.playerId, isHost: true },
     });

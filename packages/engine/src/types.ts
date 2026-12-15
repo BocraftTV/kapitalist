@@ -16,10 +16,12 @@ export interface Rng {
 /**
  * RuleConfig pattern: every rule variant is one typed field here with a default in
  * `rules/defaults.ts`. The lobby choice is stored in the room settings and copied into
- * `GameState.rules` at game start. There is no variant yet; the first field comes with the first
- * decided rule.
+ * `GameState.rules` at game start. Fields so far: `pot`.
  */
-export interface RuleConfig {}
+export interface RuleConfig {
+  /** Variant "Topf" (rules.md 5.1): taxes and the jail fee go into a pot paid out on a blank square. */
+  pot: boolean;
+}
 
 /**
  * `roll`: the active player has to roll (or pay the jail fee); `buy`: a purchase offer is open;
@@ -105,6 +107,8 @@ export interface SecretState {
 export interface GameState {
   boardId: BoardId;
   rules: RuleConfig;
+  /** K$ in the pot (variant "Topf"); always 0 without the variant. */
+  pot: number;
   /** Seat order; turns follow this order. */
   playerOrder: PlayerId[];
   activePlayerId: PlayerId;
@@ -234,7 +238,7 @@ export type GameEvent =
       amount: number;
     }
   | { type: "sentToJail"; playerId: PlayerId; reason: "square" | "doubles" | "card" }
-  | { type: "jailFeePaid"; playerId: PlayerId; amount: number; forced: boolean }
+  | { type: "jailFeePaid"; playerId: PlayerId; amount: number; forced: boolean; toPot: boolean }
   | { type: "jailEscaped"; playerId: PlayerId }
   | { type: "jailRollFailed"; playerId: PlayerId; attempts: number }
   | {
@@ -269,7 +273,8 @@ export type GameEvent =
   | { type: "mortgageRedeemed"; playerId: PlayerId; square: SquareIndex; amount: number }
   | { type: "mortgageInterestPaid"; playerId: PlayerId; square: SquareIndex; amount: number }
   | { type: "mortgageInterestDeferred"; playerId: PlayerId; square: SquareIndex }
-  | { type: "taxPaid"; playerId: PlayerId; square: SquareIndex; amount: number }
+  | { type: "taxPaid"; playerId: PlayerId; square: SquareIndex; amount: number; toPot: boolean }
+  | { type: "potWon"; playerId: PlayerId; square: SquareIndex; amount: number }
   | {
       type: "ferryRent";
       playerId: PlayerId;
@@ -292,7 +297,7 @@ export type GameEvent =
   | { type: "utilityDiceRolled"; playerId: PlayerId; dice: [number, number]; total: number }
   | { type: "rentWaived"; playerId: PlayerId; ownerId: PlayerId; square: SquareIndex }
   | { type: "debtStarted"; playerId: PlayerId; creditors: Creditor[]; reason: DebtReason }
-  | { type: "debtPaid"; playerId: PlayerId; creditors: Creditor[] }
+  | { type: "debtPaid"; playerId: PlayerId; creditors: Creditor[]; toPot: boolean }
   | {
       type: "cardDrawn";
       playerId: PlayerId;
@@ -351,6 +356,8 @@ export type SetupResult =
 /** What one player may see. Built by `viewFor`; contains no secret state. */
 export interface GameView {
   boardId: BoardId;
+  /** K$ in the pot; null without the variant. */
+  pot: number | null;
   playerOrder: PlayerId[];
   activePlayerId: PlayerId;
   turnPhase: TurnPhase;

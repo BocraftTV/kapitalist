@@ -2,6 +2,7 @@
   import { formatRoomId } from "@kapitalist/shared";
   import type { RoomView } from "@kapitalist/shared";
   import type { GameConnection } from "../lib/connection.svelte.js";
+  import LobbyOptions from "../components/LobbyOptions.svelte";
   import HostMenu from "../components/HostMenu.svelte";
   import QrCode from "../components/QrCode.svelte";
   import { seatColor } from "../lib/colors.js";
@@ -61,7 +62,7 @@
 
   <section aria-label="Spieloptionen">
     <h2>Spieloptionen</h2>
-    <p class="muted">Noch keine Spieloptionen.</p>
+    <LobbyOptions {view} {conn} />
   </section>
 
   <h2>Spieler ({view.players.length}/6)</h2>

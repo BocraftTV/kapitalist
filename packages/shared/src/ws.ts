@@ -62,7 +62,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
     reqId: z.string().max(64).optional(),
     action: actionSchema,
   }),
-  /** Host only, lobby only: at least one setting. Without any setting field every message is rejected. */
+  /** Host only, lobby only: at least one setting field (`pot`); a bare settings message is rejected. */
   z
     .strictObject({ type: z.literal("settings"), ...lobbySettingsSchema.partial().shape })
     .refine(

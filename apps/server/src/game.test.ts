@@ -18,7 +18,7 @@ function row(id: string, seat: number): PlayerRow {
 
 function started(): GameState {
   const players = [row("p1", 0), row("p2", 1), row("p3", 2)];
-  const result = kapitalistGame.start(players, {}, createSeededRng(11));
+  const result = kapitalistGame.start(players, { pot: false }, createSeededRng(11));
   if (!result.ok) throw new Error("start failed");
   return result.state;
 }

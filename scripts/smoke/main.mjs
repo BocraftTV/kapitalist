@@ -19,6 +19,7 @@ import { estateSection } from "./estate.mjs";
 import { auctionSection } from "./auction.mjs";
 import { tradeSection } from "./trade.mjs";
 import { hostSection } from "./host.mjs";
+import { potSection } from "./pot.mjs";
 import { httpSection } from "./http.mjs";
 import { publicUrlSection } from "./public-url.mjs";
 
@@ -46,6 +47,7 @@ async function main() {
   await auctionSection({ port, post });
   await tradeSection({ port, post });
   await hostSection({ port, post });
+  await potSection({ port, post });
   await publicUrlSection({ port, base, post });
 }
 

@@ -51,6 +51,7 @@ const game = {
   buildings: {},
   mortgaged: [],
   interestDue: [],
+  pot: null,
   supply: { houses: 32, hotels: 12 },
   debts: [],
   rents: { kranufer: 16 },
@@ -95,7 +96,7 @@ const room = {
     { id: "p1", name: "Anna", seat: 0, isHost: true, connected: true, removed: false },
     { id: "p2", name: "Ben", seat: 1, isHost: false, connected: false, removed: false },
   ],
-  settings: {},
+  settings: { pot: false },
   gameNo: 1,
   publicUrl: null,
   endReason: null,
@@ -246,7 +247,16 @@ describe("protocol", () => {
         cardId: "c3",
         effect: { type: "moveToNearest", kind: "ferry" },
       },
-      { type: "taxPaid", playerId: "p1", square: 3, amount: 100 },
+      { type: "taxPaid", playerId: "p1", square: 3, amount: 100, toPot: false },
+      { type: "taxPaid", playerId: "p1", square: 3, amount: 100, toPot: true },
+      { type: "jailFeePaid", playerId: "p1", amount: 50, forced: true, toPot: true },
+      {
+        type: "debtPaid",
+        playerId: "p1",
+        creditors: [{ playerId: null, amount: 100 }],
+        toPot: true,
+      },
+      { type: "potWon", playerId: "p1", square: 9, amount: 250 },
       {
         type: "ferryRent",
         playerId: "p1",
@@ -416,9 +426,27 @@ describe("protocol", () => {
       expect(clientMessageSchema.safeParse(m).success, JSON.stringify(m)).toBe(false);
   });
 
-  it("rejects every settings message while there is no setting", () => {
-    expect(clientMessageSchema.safeParse({ type: "settings" }).success).toBe(false);
-    expect(clientMessageSchema.safeParse({ type: "settings", foo: 1 }).success).toBe(false);
+  it("validates settings messages", () => {
+    for (const pot of [true, false])
+      expect(clientMessageSchema.safeParse({ type: "settings", pot }).success).toBe(true);
+    for (const m of [
+      { type: "settings" },
+      { type: "settings", pot: "ja" },
+      { type: "settings", foo: 1 },
+      { type: "settings", pot: true, foo: 1 },
+    ])
+      expect(clientMessageSchema.safeParse(m).success, JSON.stringify(m)).toBe(false);
+  });
+
+  it("handles the pot in views and rooms", () => {
+    expect(gameViewSchema.parse({ ...game, pot: 350 }).pot).toBe(350);
+    expect(gameViewSchema.safeParse({ ...game, pot: -1 }).success).toBe(false);
+    expect(gameViewSchema.safeParse({ ...game, pot: undefined }).success).toBe(false);
+    expect(roomViewSchema.safeParse({ ...room, settings: {} }).success).toBe(false);
+    const potEvent = { type: "taxPaid", playerId: "p1", square: 3, amount: 100 };
+    expect(gameViewSchema.safeParse({ ...game, log: [{ seq: 1, event: potEvent }] }).success).toBe(
+      false,
+    );
   });
 
   it("covers the engine error codes and the protocol codes", () => {

@@ -8,7 +8,7 @@ import {
   defaultRules,
   viewFor,
 } from "@kapitalist/engine";
-import type { Action, GameEvent, GameState, HostAction, Rng } from "@kapitalist/engine";
+import type { Action, GameEvent, GameState, HostAction, RuleConfig, Rng } from "@kapitalist/engine";
 import { createDiceRng, makeState, playRandomGame } from "@kapitalist/engine/testing";
 import type { StateSpec } from "@kapitalist/engine/testing";
 import { gameViewSchema } from "./view.js";
@@ -61,6 +61,7 @@ const EVENT_TYPES: Record<GameEvent["type"], true> = {
   turnSkipped: true,
   playerRemoved: true,
   gameEnded: true,
+  potWon: true,
 };
 
 const seen = new Set<string>();
@@ -78,8 +79,15 @@ function parseAll(state: GameState, context: string, events: GameEvent[]): void 
   }
 }
 
-function bots(boardId: string, players: number, seed: number, maxActions: number, hostRate = 0) {
-  const { steps } = playRandomGame({ seed, boardId, players, maxActions, hostRate });
+function bots(
+  boardId: string,
+  players: number,
+  seed: number,
+  maxActions: number,
+  hostRate = 0,
+  rules: Partial<RuleConfig> = {},
+) {
+  const { steps } = playRandomGame({ seed, boardId, players, maxActions, hostRate, rules });
   steps.forEach((step, i) => {
     const kind = step.host ? "host " : "";
     parseAll(
@@ -96,6 +104,8 @@ describe("wire schema over bot games", () => {
   it("3 players", () => void bots("lindenhafen", 3, 22, 2000));
   it("4 players with host actions", () => void bots("lindenhafen", 4, 33, 2000, 0.03));
   it("6 players", () => void bots("lindenhafen", 6, 44, 2000));
+  it("3 players with the pot variant", () =>
+    void bots("lindenhafen", 3, 66, 2000, 0, { pot: true }));
 });
 
 // Directed scenarios for events the bot games do not produce.
@@ -163,6 +173,23 @@ describe("wire schema over directed scenarios", () => {
       resume: { type: "phase", phase: "end" },
     });
     hostAct(s, "deferred interest", { type: "skipTurn", turn: 1 });
+  });
+
+  it("potWon: landing on a blank square pays out the pot", () => {
+    const s = makeState({ boardId: "testhafen", rules: { pot: true }, pot: 120 });
+    act(s, "pot payout", "p1", { type: "rollDice" }, createDiceRng([4, 5]));
+  });
+
+  it("debtPaid with toPot: paying a tax debt with the variant", () => {
+    const s = makeState({
+      boardId: "testhafen",
+      rules: { pot: true },
+      turnPhase: "debt",
+      money: { p1: 100 },
+      debts: [{ debtorId: "p1", creditors: [{ playerId: null, amount: 100 }], reason: "tax" }],
+      resume: { type: "phase", phase: "end" },
+    });
+    act(s, "tax debt", "p1", { type: "payDebt" });
   });
 
   it("deckShuffled: drawing from an empty pile reshuffles the discards", () => {

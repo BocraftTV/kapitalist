@@ -70,7 +70,7 @@ const snapshot = (version: number) => ({
     version,
     you: { playerId: "p1", isHost: true },
     players: [{ id: "p1", name: "A", seat: 0, isHost: true, connected: true, removed: false }],
-    settings: {},
+    settings: { pot: false },
     gameNo: 1,
     publicUrl: null,
     endReason: null,

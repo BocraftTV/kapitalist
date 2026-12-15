@@ -35,7 +35,7 @@ export interface PlayOptions {
   seed: number;
   boardId: string;
   players: number;
-  rules?: RuleConfig;
+  rules?: Partial<RuleConfig>;
   maxActions?: number;
   /** Stop once `state.turn` reaches this value (default: no limit). */
   maxTurns?: number;

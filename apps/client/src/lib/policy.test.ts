@@ -10,7 +10,7 @@ const view = (roomId: string, version: number): RoomView => ({
   version,
   you: { playerId: "p", isHost: true },
   players: [],
-  settings: {},
+  settings: { pot: false },
   gameNo: 1,
   publicUrl: null,
   endReason: null,
