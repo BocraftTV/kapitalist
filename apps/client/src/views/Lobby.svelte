@@ -71,7 +71,7 @@
       <li>
         <span class="swatch" style:background={seatColor(p.id, view.players)}></span>
         <span class="name">
-          {p.name}{p.id === view.you.playerId ? " (du)" : ""}
+          <bdi>{p.name}</bdi>{p.id === view.you.playerId ? " (du)" : ""}
           {#if p.isHost}<span class="tag">Host</span>{/if}
         </span>
         <span class="presence" class:online={p.connected}>

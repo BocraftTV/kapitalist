@@ -5,11 +5,18 @@ export const MAX_PLAYERS = 6;
 export const MAX_NAME_LENGTH = 16;
 
 const hasControlChars = (s: string) => /\p{Cc}/u.test(s);
+const hasInvisibleOrBidiControls = (s: string) =>
+  /[\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]/u.test(s);
 
-/** 1-16 code points after trimming, no control characters. */
+/** 1-16 NFC-normalized code points after trimming, no control characters. */
 export const playerNameSchema = z
   .string()
+  .refine(
+    (s) => !hasInvisibleOrBidiControls(s),
+    "name must not contain invisible or bidi control characters",
+  )
   .trim()
+  .transform((s) => s.normalize("NFC"))
   .refine(
     (s) => [...s].length >= 1 && [...s].length <= MAX_NAME_LENGTH,
     "name must be 1-16 characters",

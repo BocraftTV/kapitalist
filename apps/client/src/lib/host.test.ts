@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clientMessageSchema } from "@kapitalist/shared";
 import type { RoomView } from "@kapitalist/shared";
+import { isolatePlayerName } from "./player-name.js";
 import {
   backToLobbyMessage,
   canBackToLobby,
@@ -193,15 +194,15 @@ describe("playerStatus", () => {
 
 describe("dialog texts", () => {
   it("name the player", () => {
-    expect(confirmSkipText("Anna")).toBe("Annas Zug beenden?");
-    expect(confirmSkipText("Max")).toBe("Max' Zug beenden?");
+    expect(confirmSkipText("Anna")).toBe(`${isolatePlayerName("Annas")} Zug beenden?`);
+    expect(confirmSkipText("Max")).toBe(`${isolatePlayerName("Max'")} Zug beenden?`);
     expect(confirmRemoveText("Ben", "playing")).toBe(
-      "Ben entfernen? Ben scheidet aus der Partie aus. Das lässt sich nicht rückgängig machen.",
+      `${isolatePlayerName("Ben")} entfernen? ${isolatePlayerName("Ben")} scheidet aus der Partie aus. Das lässt sich nicht rückgängig machen.`,
     );
     expect(confirmRemoveText("Ben", "lobby")).toBe(
-      "Ben entfernen? Der Platz wird frei, Ben kann neu beitreten.",
+      `${isolatePlayerName("Ben")} entfernen? Der Platz wird frei, ${isolatePlayerName("Ben")} kann neu beitreten.`,
     );
-    expect(confirmTransferText("Cleo")).toContain("Cleo zum Host machen?");
+    expect(confirmTransferText("Cleo")).toContain(`${isolatePlayerName("Cleo")} zum Host machen?`);
     expect(genitive("Moritz")).toBe("Moritz'");
     expect(genitive("Ben")).toBe("Bens");
     expect(nameWithMark("Ben", true)).toBe("Ben (entfernt)");

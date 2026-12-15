@@ -3,6 +3,7 @@
   import type { RoomView } from "@kapitalist/shared";
   import type { AnimationPlan, MoveSegment } from "../lib/anim-plan.js";
   import { motionMs, prefersReducedMotion, walkStepMs } from "../lib/motion.js";
+  import { isolatePlayerName } from "../lib/player-name.js";
   import { tokenSlot, type RingCell } from "../lib/ring.js";
 
   type Game = NonNullable<RoomView["game"]>;
@@ -133,7 +134,9 @@
       style:--sy={t.sy}
       style:background={colorOf(t.p.id)}
       role="img"
-      aria-label={inJail(t.p.id) ? `${t.p.name} (im Gefängnis)` : t.p.name}
+      aria-label={inJail(t.p.id)
+        ? `${isolatePlayerName(t.p.name)} (im Gefängnis)`
+        : isolatePlayerName(t.p.name)}
     ></span>
   {/each}
 </div>

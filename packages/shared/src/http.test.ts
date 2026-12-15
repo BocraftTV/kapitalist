@@ -24,6 +24,27 @@ describe("playerNameSchema", () => {
     expect(playerNameSchema.safeParse("An\u0000na").success).toBe(false);
     expect(playerNameSchema.safeParse("An\nna").success).toBe(false);
   });
+  it("normalizes to NFC and rejects invisible and bidi controls", () => {
+    expect(playerNameSchema.parse("Jo\u0308rg")).toBe("Jörg");
+    for (const control of [
+      "\u200B",
+      "\u2060",
+      "\uFEFF",
+      "\u202A",
+      "\u202B",
+      "\u202C",
+      "\u202D",
+      "\u202E",
+      "\u2066",
+      "\u2067",
+      "\u2068",
+      "\u2069",
+    ]) {
+      expect(playerNameSchema.safeParse(`An${control}na`).success).toBe(false);
+    }
+    expect(playerNameSchema.safeParse("\uFEFFAnna").success).toBe(false);
+    expect(playerNameSchema.safeParse("👨‍👩‍👧‍👦").success).toBe(true);
+  });
 });
 
 describe("requests", () => {
