@@ -1,6 +1,6 @@
 # Regelwerk
 
-Stand: Phase 4 (Handel, Hotelverkauf in der Schuldenphase) beschrieben; davor umgesetzt: Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll, Brett mit 40 Feldern, Fähranleger, Werke, Steuerfelder. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
+Stand: Phase 5b (Variante „Topf“) umgesetzt; davor beschrieben: Phase 4 (Handel, Hotelverkauf in der Schuldenphase); davor umgesetzt: Gebäude, Hypotheken, Schulden, Bankrott, Karten, Auktionen, Ereignisprotokoll, Brett mit 40 Feldern, Fähranleger, Werke, Steuerfelder. Dieses Dokument ist die maßgebliche Regelquelle für die Engine. Entschiedene Fragen
 stehen in den Kapiteln; was noch offen ist, steht nummeriert in Abschnitt 15.
 
 Kennzeichnung: **[umgesetzt]** ist gebaut. **[vorläufig]** ist eine Annahme, die gebaut ist, aber noch auf eine
@@ -167,7 +167,7 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - **Ruhefeld** (Stadtpark): keine Wirkung; mit der Variante „Topf“ zahlt es den Topf aus (Abschnitt 5.1).
 - **Kartenfelder:** der Spieler zieht eine Karte, ihre Wirkung tritt sofort ein (Abschnitt 7).
 
-### 5.1 Variante „Topf“ [Phase 5b]
+### 5.1 Variante „Topf“ [umgesetzt]
 
 Lobby-Wahl des Hosts, Standard **aus** (`rules.pot`, Fragen 45 bis 48).
 
@@ -182,8 +182,15 @@ Lobby-Wahl des Hosts, Standard **aus** (`rules.pot`, Fragen 45 bis 48).
   passiert nichts und es gibt kein Ereignis.
 - **Bankrott und Entfernen** (Frage 48): Geld, das dabei an die Bank geht, geht nie in den Topf, auch nicht bei einer
   Steuer- oder Gefängnisgebühr-Schuld. Der Topf bleibt unberührt.
-- **Sichtbarkeit:** Der Topfbetrag steht im View aller Spieler (ohne Variante nicht vorhanden).
+- **Sichtbarkeit:** Der Topfbetrag steht im View aller Spieler (`pot`, ohne Variante `null`).
 - Ohne Variante ändert sich nichts.
+- **Ereignisse:** `taxPaid`, `jailFeePaid` und `debtPaid` tragen `toPot` (true, wenn der Bankanteil in den Topf
+  ging); `potWon` (`playerId`, `square`, `amount`) meldet die Auszahlung.
+- **Tests** (`pot.test.ts`): Steuer geht mit Variante in den Topf, ohne an die Bank; Auszahlung des ganzen Topfs auf
+  dem Ruhefeld (Wurf und Karte), nicht beim Passieren, bei leerem Topf kein Ereignis; freiwillige und erzwungene
+  Gefängnisgebühr zahlen ein; Steuerschuld in der Schuldenphase zahlt ein, Mietschuld nicht; Bankrott und
+  `removePlayer` lassen den Topf unberührt; Kartenzahlungen speisen ihn nicht; `viewFor` zeigt `pot` nur mit
+  Variante.
 
 ## 6. Gefängnis [umgesetzt]
 
@@ -554,6 +561,8 @@ Seiten leer), `STALE_TRADE` (`tradeId` passt nicht zum offenen Angebot). `NOT_EN
   (`invalid`) ohne Bewegung; Handel in der Schuldenphase kehrt in `debt` zurück; Host `skipTurn` (Frage 42) und
   `removePlayer` (Angebot verfällt oder bleibt offen); Spielende leert `trade`; `viewFor` zeigt `trade` mit Zinsen,
   `tradeable` und `allowed` je Betrachter, nie `secret`.
+- Variante „Topf“ (Fragen 45 bis 48, Abschnitt 5.1): Einzahlung durch Steuer und Gefängnisgebühr, Auszahlung auf dem
+  Ruhefeld, Bankrott und Entfernen lassen den Topf unberührt, Sichtbarkeit im View.
 - Hotelverkauf in der Schuldenphase (Frage 26, 41): bei weniger als 4 Häusern im Vorrat geht das Hotel ganz an die
   Bank (5 · 50 % der Baukosten, keine Häuser zurück, Hotel zurück in den Vorrat); ab 4 Häusern normaler Rückbau;
   außerhalb der Schuldenphase `NO_SUPPLY`; gleichmäßiges Verkaufen gilt; Liquidationswert und tatsächlich Verkaufbares
@@ -561,11 +570,13 @@ Seiten leer), `STALE_TRADE` (`tradeId` passt nicht zum offenen Angebot). `NOT_EN
 
 ## 12. Gespeicherte Spielstände [umgesetzt]
 
-Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 5). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
+Jeder Spielstand trägt `stateVersion` (aktuell `STATE_VERSION` 6). Passt sie nicht zu `STATE_VERSION` der laufenden Version, wird der Stand
 nicht geladen, der Raum wird beendet (`STATE_UNSUPPORTED`) und im UI erscheint ein Hinweis. Es gibt keine
 Migration; die Datenbank darf zurückgesetzt werden.
 
 ## 13. Sichtbarkeit [umgesetzt]
+
+Neu in Phase 5b: der Topfbetrag (`pot`) ist für alle öffentlich (ohne Variante `null`).
 
 Neu in Phase 4: `trade` (das offene Angebot samt Zinsen) und `tradeable` (Abschnitt 9) sind für alle öffentlich.
 
@@ -585,7 +596,7 @@ Faktoren 4 / 10 und `utilityFactors` den aktuellen Faktor je Werk (0 bei Hypothe
 ## 14. Raum, Lobby, Aufräumen [umgesetzt]
 
 Ein Raum hat einen Code, einen Host und 2–6 Plätze. Beitritt per Code oder Link, auch per QR-Code. Die Lobby
-zeigt die Spieler und lässt den Host starten (ab 2 Spielern). Spieloptionen gibt es noch nicht. Räume ohne
+zeigt die Spieler und lässt den Host starten (ab 2 Spielern). Der Host kann die Option „Topf“ (Abschnitt 5.1) ein- oder ausschalten; Standard ist aus. Räume ohne
 Aktivität werden nach 48 Stunden gelöscht, außer es ist noch jemand verbunden.
 
 ## 15. Offene Fragen
