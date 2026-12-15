@@ -18,7 +18,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "smoke": "node scripts/smoke/main.mjs",
-    "layout": "node scripts/layout/main.mjs"
+    "layout": "node scripts/layout/main.mjs",
+    "sea": "node scripts/sea/build.mjs",
+    "sea:smoke": "node scripts/sea/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.4",

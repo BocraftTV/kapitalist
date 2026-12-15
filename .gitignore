@@ -12,3 +12,4 @@ apps/server/.test-tmp/
 .render-tmp/
 .work/
 deploy/k8s/local.env
+.sea/

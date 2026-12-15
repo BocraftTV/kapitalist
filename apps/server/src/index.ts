@@ -1,7 +1,8 @@
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { ConfigError, loadConfig } from "./config.js";
 import type { Config } from "./config.js";
 import { buildApp, productionLogger } from "./app.js";
+import { extractClientAssets } from "./client-assets.js";
 import { seaRuntime } from "./sea.js";
 import { defaultRandomCode, prepareSeaEnv, seaConfigDefaults } from "./sea-env.js";
 
@@ -51,7 +52,18 @@ async function main(): Promise<void> {
   }
 
   const logger = sea ? { ...productionLogger, level: "warn" as const } : productionLogger;
-  const { app } = await buildApp({ config, logger });
+  const clientDist = sea
+    ? extractClientAssets(
+        config.dbPath === ":memory:" ? join(exeDir, "data") : dirname(config.dbPath),
+        sea.getAssetKeys(),
+        (key) => sea.getAsset(key),
+      )
+    : undefined;
+  const { app } = await buildApp({
+    config,
+    logger,
+    ...(clientDist !== undefined ? { clientDist } : {}),
+  });
   await app.listen({ port: config.port, host: "0.0.0.0" });
   if (sea) {
     console.log(

@@ -246,7 +246,9 @@ async function registerClient(app: FastifyInstance, clientDist: string | null): 
       setHeaders: (reply, path) => {
         reply.header(
           "Cache-Control",
-          path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+          path.replaceAll("\\", "/").includes("/assets/")
+            ? "public, max-age=31536000, immutable"
+            : "no-cache",
         );
       },
     });

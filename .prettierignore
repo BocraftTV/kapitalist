@@ -6,3 +6,4 @@ package-lock.json
 *.svelte
 .smoke-tmp
 .work
+.sea
