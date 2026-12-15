@@ -175,6 +175,14 @@ function registerHttpRoutes(
 
   app.addHook("onRequest", async (req, reply) => {
     reply.header("X-Robots-Tag", "noindex");
+    const wsOrigins = webSocketOrigins(req);
+    reply.header(
+      "Content-Security-Policy",
+      `default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'${wsOrigins}; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'`,
+    );
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("Referrer-Policy", "no-referrer");
     if (req.url.startsWith("/api/")) reply.header("Cache-Control", "no-store");
   });
 
@@ -233,6 +241,28 @@ function registerHttpRoutes(
     hub.broadcast(roomId);
     return reply.send({ playerId, playerToken: token } satisfies JoinResponse);
   });
+}
+
+function webSocketOrigins(req: FastifyRequest): string {
+  const host = req.headers.host;
+  if (!host || !/^(?:[A-Za-z0-9.-]+(?::\d{1,5})?|\[[0-9A-Fa-f:.]+\](?::\d{1,5})?)$/.test(host)) {
+    return "";
+  }
+  try {
+    const url = new URL(`http://${host}`);
+    if (
+      url.username !== "" ||
+      url.password !== "" ||
+      url.pathname !== "/" ||
+      url.search ||
+      url.hash
+    ) {
+      return "";
+    }
+    return ` ws://${url.host} wss://${url.host}`;
+  } catch {
+    return "";
+  }
 }
 
 /**

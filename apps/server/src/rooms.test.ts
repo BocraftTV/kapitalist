@@ -167,9 +167,29 @@ describe("static client", () => {
     expect(spa.status).toBe(200);
     expect(spa.headers.get("content-type")).toContain("text/html");
     expect(spa.headers.get("cache-control")).toBe("no-cache");
+    const host = new URL(srv.base).host;
+    expect(spa.headers.get("content-security-policy")).toBe(
+      `default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://${host} wss://${host}; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'`,
+    );
+    expect(spa.headers.get("x-frame-options")).toBe("DENY");
+    expect(spa.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(spa.headers.get("referrer-policy")).toBe("no-referrer");
     expect(await spa.text()).toContain('id="app"');
     expect((await fetch(`${srv.base}/api/nope`)).status).toBe(404);
     expect((await fetch(`${srv.base}/missing.js`)).status).toBe(404);
+  });
+
+  it("does not add CSP directives from a malicious Host header", async () => {
+    const res = await srv.app.inject({
+      method: "GET",
+      url: "/r/ABC123",
+      headers: { host: "x;script-src *" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-security-policy"]).toBe(
+      "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+    );
+    expect(res.headers["content-security-policy"]).not.toContain("script-src");
   });
 
   it("sends no-store on API answers", async () => {
