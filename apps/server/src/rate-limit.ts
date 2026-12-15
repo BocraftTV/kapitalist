@@ -30,3 +30,28 @@ export class FailureLimiter {
     for (const key of [...this.failures.keys()]) this.recent(key);
   }
 }
+
+/** Token bucket for bounding the rate of messages on one connection. */
+export class TokenBucketLimiter {
+  private tokens: number;
+  private lastRefill: number;
+
+  constructor(
+    private readonly capacity: number,
+    private readonly refillPerSecond: number,
+    private readonly now: () => number = Date.now,
+  ) {
+    this.tokens = capacity;
+    this.lastRefill = now();
+  }
+
+  take(): boolean {
+    const current = this.now();
+    const elapsed = Math.max(0, current - this.lastRefill);
+    this.tokens = Math.min(this.capacity, this.tokens + (elapsed * this.refillPerSecond) / 1000);
+    this.lastRefill = Math.max(this.lastRefill, current);
+    if (this.tokens < 1) return false;
+    this.tokens -= 1;
+    return true;
+  }
+}

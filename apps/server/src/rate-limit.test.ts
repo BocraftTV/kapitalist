@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FailureLimiter } from "./rate-limit.js";
+import { FailureLimiter, TokenBucketLimiter } from "./rate-limit.js";
 import {
   CREATE_CODE,
   TestClient,
@@ -24,6 +24,21 @@ describe("FailureLimiter", () => {
     expect(l.isBlocked("other")).toBe(false);
     t = 1001;
     expect(l.isBlocked("ip")).toBe(false);
+  });
+});
+
+describe("TokenBucketLimiter", () => {
+  it("limits a burst and refills over time", () => {
+    let t = 0;
+    const limiter = new TokenBucketLimiter(2, 2, () => t);
+    expect(limiter.take()).toBe(true);
+    expect(limiter.take()).toBe(true);
+    expect(limiter.take()).toBe(false);
+    t = 500;
+    expect(limiter.take()).toBe(true);
+    expect(limiter.take()).toBe(false);
+    t = 1500;
+    expect(limiter.take()).toBe(true);
   });
 });
 

@@ -1,10 +1,11 @@
 import type { WebSocket } from "ws";
 import { serverMessageSchema, WS_CLOSE_REPLACED } from "@kapitalist/shared";
 import type { RoomView, ServerMessage } from "@kapitalist/shared";
+import type { GameState } from "@kapitalist/engine";
 import type { GameHook } from "./game.js";
 import { loadState } from "./state.js";
 import type { StateLog } from "./state.js";
-import type { Store } from "./store.js";
+import type { PlayerRow, RoomRow, Store } from "./store.js";
 
 export interface Conn {
   socket: WebSocket;
@@ -94,21 +95,16 @@ export class Hub {
     return this.rooms.get(roomId)?.has(playerId) ?? false;
   }
 
-  /** The only way room data leaves the server: state is filtered through viewFor. */
-  buildView(roomId: string, playerId: string): RoomView | undefined {
-    let room = this.store.getRoom(roomId);
-    if (!room) return undefined;
-    const players = this.store.getPlayers(roomId);
+  private createView(
+    roomId: string,
+    playerId: string,
+    room: RoomRow,
+    players: PlayerRow[],
+    state: GameState | null,
+  ): RoomView | undefined {
     const me = players.find((p) => p.id === playerId);
     // A removed player gets nothing (their token is worthless, this is the second lock)
     if (!me || me.removed) return undefined;
-    const loaded = loadState(this.store, room, this.now(), this.log);
-    // An unsupported state ended the room just now: read the row again (status, version, no state)
-    if (loaded.ended) {
-      room = this.store.getRoom(roomId);
-      if (!room) return undefined;
-    }
-    const state = loaded.state;
     return {
       roomId,
       status: room.status,
@@ -132,6 +128,22 @@ export class Hub {
     };
   }
 
+  /** The only way room data leaves the server: state is filtered through viewFor. */
+  buildView(roomId: string, playerId: string): RoomView | undefined {
+    let room = this.store.getRoom(roomId);
+    if (!room) return undefined;
+    const players = this.store.getPlayers(roomId);
+    const me = players.find((p) => p.id === playerId);
+    if (!me || me.removed) return undefined;
+    const loaded = loadState(this.store, room, this.now(), this.log);
+    // An unsupported state ended the room just now: read the row again (status, version, no state)
+    if (loaded.ended) {
+      room = this.store.getRoom(roomId);
+      if (!room) return undefined;
+    }
+    return this.createView(roomId, playerId, room, players, loaded.state);
+  }
+
   sendSnapshot(conn: Conn): void {
     if (this.closed) return;
     const view = this.buildView(conn.roomId, conn.playerId);
@@ -141,9 +153,42 @@ export class Hub {
   /** Sends every connected player of the room their own snapshot. */
   broadcast(roomId: string): void {
     if (this.closed) return;
-    for (const conn of this.rooms.get(roomId)?.values() ?? []) {
+    const roomConns = this.rooms.get(roomId);
+    if (!roomConns?.size) return;
+    const conns = [...roomConns.values()];
+    let room: RoomRow;
+    let players: PlayerRow[];
+    let state: GameState | null;
+    try {
+      const foundRoom = this.store.getRoom(roomId);
+      if (!foundRoom) return;
+      room = foundRoom;
+      players = this.store.getPlayers(roomId);
+      if (
+        !conns.some((conn) =>
+          players.some((player) => player.id === conn.playerId && !player.removed),
+        )
+      )
+        return;
+      const loaded = loadState(this.store, room, this.now(), this.log);
+      if (loaded.ended) {
+        // An unsupported state ended the room just now: read the row again (status, version, no state)
+        const endedRoom = this.store.getRoom(roomId);
+        if (!endedRoom) return;
+        room = endedRoom;
+      }
+      state = loaded.state;
+    } catch (error) {
+      this.log?.warn(
+        { name: error instanceof Error ? error.name : typeof error },
+        "snapshot failed",
+      );
+      return;
+    }
+    for (const conn of conns) {
       try {
-        this.sendSnapshot(conn);
+        const view = this.createView(roomId, conn.playerId, room, players, state);
+        if (view) send(conn.socket, { type: "snapshot", view });
       } catch (error) {
         this.log?.warn(
           { name: error instanceof Error ? error.name : typeof error },

@@ -185,6 +185,15 @@ describe("hello and snapshots", () => {
     ).toBe(true);
     expect(c.closeCode).toBeUndefined();
   });
+
+  it("closes an authenticated connection after its message burst exceeds the limit", async () => {
+    const host = await createRoom(srv);
+    const c = await connect(host);
+    await c.latestView();
+    for (let i = 0; i < 21; i++) c.send({ type: "nope" });
+    expect(await c.closed()).toBe(4003);
+    expect(c.messages).toContainEqual({ type: "error", code: "RATE_LIMITED" });
+  });
 });
 
 describe("start and actions", () => {

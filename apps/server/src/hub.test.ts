@@ -6,26 +6,54 @@ import type { Conn } from "./hub.js";
 import type { Store } from "./store.js";
 
 describe("Hub.broadcast", () => {
-  it("keeps sending to the other players when one snapshot fails", () => {
+  it("loads room data once and keeps sending when one snapshot fails", () => {
     const warn = vi.fn();
-    const hub = new Hub({} as Store, kapitalistGame, () => 0, { warn });
-    const conn = (playerId: string): Conn => ({
-      socket: {} as WebSocket,
+    const room = {
+      id: "R",
+      status: "lobby",
+      settingsJson: "{}",
+      gameNo: 1,
+      stateJson: null,
+      version: 0,
+      createdAt: 0,
+      updatedAt: 0,
+      lastActivityAt: 0,
+    } as const;
+    const players = ["p1", "p2"].map((id, seat) => ({
+      id,
+      roomId: "R",
+      name: id,
+      tokenHash: "",
+      seat,
+      isHost: seat === 0,
+      removed: false,
+    }));
+    const store = {
+      getRoom: vi.fn(() => room),
+      getPlayers: vi.fn(() => players),
+    } as unknown as Store;
+    const hub = new Hub(store, kapitalistGame, () => 0, { warn });
+    const conn = (playerId: string, throwOnSend = false): Conn => ({
+      socket: {
+        readyState: 1,
+        OPEN: 1,
+        send: vi.fn(() => {
+          if (throwOnSend) throw new Error("socket send failed");
+        }),
+      } as unknown as WebSocket,
       roomId: "R",
       playerId,
       missedPongs: 0,
     });
-    const first = conn("p1");
+    const first = conn("p1", true);
     const second = conn("p2");
     hub.register(first);
     hub.register(second);
-    const sent: string[] = [];
-    vi.spyOn(hub, "sendSnapshot").mockImplementation((c) => {
-      if (c === first) throw new Error("schema mismatch");
-      sent.push(c.playerId);
-    });
+
     expect(() => hub.broadcast("R")).not.toThrow();
-    expect(sent).toEqual(["p2"]);
+    expect(store.getRoom).toHaveBeenCalledOnce();
+    expect(store.getPlayers).toHaveBeenCalledOnce();
+    expect(second.socket.send as ReturnType<typeof vi.fn>).toHaveBeenCalledOnce();
     expect(warn).toHaveBeenCalledExactlyOnceWith({ name: "Error" }, "snapshot failed");
   });
 });
