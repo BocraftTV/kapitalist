@@ -1,3 +1,4 @@
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "./config.js";
 
@@ -28,6 +29,27 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ KAPITALIST_CREATE_CODE: "12345678", PORT: "abc" })).toThrow(
       ConfigError,
     );
+  });
+
+  describe("SEA options", () => {
+    const env = { KAPITALIST_CREATE_CODE: "12345678" };
+    const base = resolve("/opt/kap");
+    it("uses the default db path and keeps absolute paths", () => {
+      const defaultDbPath = join(base, "data", "kapitalist.db");
+      expect(loadConfig(env, { defaultDbPath, baseDir: base }).dbPath).toBe(defaultDbPath);
+      const abs = resolve("/var/x.db");
+      expect(loadConfig({ ...env, KAPITALIST_DB_PATH: abs }, { baseDir: base }).dbPath).toBe(abs);
+    });
+    it("resolves a relative env path against baseDir", () => {
+      const c = loadConfig({ ...env, KAPITALIST_DB_PATH: "d/x.db" }, { baseDir: base });
+      expect(c.dbPath).toBe(join(base, "d", "x.db"));
+    });
+    it("keeps :memory: and the old default without options", () => {
+      expect(loadConfig({ ...env, KAPITALIST_DB_PATH: ":memory:" }, { baseDir: base }).dbPath).toBe(
+        ":memory:",
+      );
+      expect(loadConfig(env).dbPath).toBe("./data/kapitalist.db");
+    });
   });
 
   describe("KAPITALIST_PUBLIC_URL", () => {

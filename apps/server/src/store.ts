@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { MAX_PLAYERS } from "@kapitalist/shared";
 import type { RoomStatus } from "@kapitalist/shared";
 
@@ -88,23 +88,44 @@ function playerFromRow(r: Record<string, unknown>): PlayerRow {
 }
 
 export class Store {
-  private readonly db: Database.Database;
+  private readonly db: DatabaseSync;
 
   constructor(path: string) {
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    this.db = new Database(path);
-    this.db.pragma("journal_mode = WAL");
-    this.db.pragma("foreign_keys = ON");
-    this.db.pragma("busy_timeout = 5000");
-    const userVersion = this.db.pragma("user_version", { simple: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA foreign_keys = ON");
+    this.db.exec("PRAGMA busy_timeout = 5000");
+    const row = this.db.prepare("PRAGMA user_version").get() as unknown as {
+      user_version: number | bigint;
+    };
+    const userVersion = Number(row.user_version);
     if (userVersion === 0) {
-      this.db.transaction(() => {
+      this.tx(() => {
         this.db.exec(SCHEMA);
-        this.db.pragma(`user_version = ${SCHEMA_VERSION}`);
-      })();
+        this.db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+      });
     } else if (userVersion !== SCHEMA_VERSION) {
       this.db.close();
       throw new Error("unsupported database schema; reset the database file");
+    }
+  }
+
+  /** Runs `fn` in one transaction; inside an open transaction it joins the outer one. */
+  private tx<T>(fn: () => T): T {
+    if (this.db.isTransaction) return fn();
+    this.db.exec("BEGIN");
+    try {
+      const result = fn();
+      this.db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      try {
+        this.db.exec("ROLLBACK");
+      } catch {
+        // rollback failed; report the original error
+      }
+      throw err;
     }
   }
 
@@ -117,7 +138,7 @@ export class Store {
   }
 
   getRoom(id: string): RoomRow | undefined {
-    const r = this.db.prepare("SELECT * FROM rooms WHERE id = ?").get(id) as
+    const r = this.db.prepare("SELECT * FROM rooms WHERE id = ?").get(id) as unknown as
       Record<string, unknown> | undefined;
     return r ? roomFromRow(r) : undefined;
   }
@@ -125,7 +146,7 @@ export class Store {
   getPlayers(roomId: string): PlayerRow[] {
     const rows = this.db
       .prepare("SELECT * FROM players WHERE room_id = ? ORDER BY seat")
-      .all(roomId) as Record<string, unknown>[];
+      .all(roomId) as unknown as Record<string, unknown>[];
     return rows.map(playerFromRow);
   }
 
@@ -143,7 +164,7 @@ export class Store {
     host: Omit<PlayerRow, "roomId" | "seat" | "isHost" | "removed">,
     now: number,
   ): void {
-    this.db.transaction(() => {
+    this.tx(() => {
       this.db
         .prepare(
           "INSERT INTO rooms (id, status, state_json, version, created_at, updated_at, last_activity_at) VALUES (?, 'lobby', NULL, 0, ?, ?, ?)",
@@ -154,7 +175,7 @@ export class Store {
           "INSERT INTO players (id, room_id, name, token_hash, seat, is_host) VALUES (?, ?, ?, ?, 0, 1)",
         )
         .run(host.id, roomId, host.name, host.tokenHash);
-    })();
+    });
   }
 
   /** Adds a non-host player to a lobby and bumps the room version, atomically. */
@@ -163,7 +184,7 @@ export class Store {
     player: Omit<PlayerRow, "roomId" | "seat" | "isHost" | "removed">,
     now: number,
   ): AddPlayerResult {
-    return this.db.transaction((): AddPlayerResult => {
+    return this.tx((): AddPlayerResult => {
       const room = this.getRoom(roomId);
       if (!room) return { ok: false, code: "ROOM_NOT_FOUND" };
       if (room.status !== "lobby") return { ok: false, code: "ROOM_NOT_JOINABLE" };
@@ -182,7 +203,7 @@ export class Store {
         .run(player.id, roomId, player.name, player.tokenHash, seat);
       this.bumpVersion(roomId, now);
       return { ok: true };
-    })();
+    });
   }
 
   /** Persists the game state and bumps the version; also counts as activity. */
@@ -199,10 +220,12 @@ export class Store {
    * players first and then the room, in one transaction. Returns the number of deleted rooms.
    */
   deleteIdleRooms(cutoff: number, keepRoomIds: string[]): number {
-    return this.db.transaction((): number => {
+    return this.tx((): number => {
       const keep = new Set(keepRoomIds);
       const ids = (
-        this.db.prepare("SELECT id FROM rooms WHERE last_activity_at < ?").all(cutoff) as {
+        this.db
+          .prepare("SELECT id FROM rooms WHERE last_activity_at < ?")
+          .all(cutoff) as unknown as {
           id: string;
         }[]
       )
@@ -213,7 +236,7 @@ export class Store {
         this.db.prepare("DELETE FROM rooms WHERE id = ?").run(id);
       }
       return ids.length;
-    })();
+    });
   }
 
   /**
@@ -227,24 +250,22 @@ export class Store {
     toId: string,
     now: number,
   ): "OK" | "NOT_HOST" | "UNKNOWN_PLAYER" | "PLAYER_REMOVED" | "ALREADY_HOST" {
-    return this.db.transaction(
-      (): "OK" | "NOT_HOST" | "UNKNOWN_PLAYER" | "PLAYER_REMOVED" | "ALREADY_HOST" => {
-        const players = this.getPlayers(roomId);
-        if (!players.find((p) => p.id === fromId)?.isHost) return "NOT_HOST";
-        const target = players.find((p) => p.id === toId);
-        if (!target) return "UNKNOWN_PLAYER";
-        if (target.removed) return "PLAYER_REMOVED";
-        if (target.isHost) return "ALREADY_HOST";
-        this.db
-          .prepare("UPDATE players SET is_host = 0 WHERE id = ? AND room_id = ?")
-          .run(fromId, roomId);
-        this.db
-          .prepare("UPDATE players SET is_host = 1 WHERE id = ? AND room_id = ?")
-          .run(toId, roomId);
-        this.bumpVersion(roomId, now);
-        return "OK";
-      },
-    )();
+    return this.tx((): "OK" | "NOT_HOST" | "UNKNOWN_PLAYER" | "PLAYER_REMOVED" | "ALREADY_HOST" => {
+      const players = this.getPlayers(roomId);
+      if (!players.find((p) => p.id === fromId)?.isHost) return "NOT_HOST";
+      const target = players.find((p) => p.id === toId);
+      if (!target) return "UNKNOWN_PLAYER";
+      if (target.removed) return "PLAYER_REMOVED";
+      if (target.isHost) return "ALREADY_HOST";
+      this.db
+        .prepare("UPDATE players SET is_host = 0 WHERE id = ? AND room_id = ?")
+        .run(fromId, roomId);
+      this.db
+        .prepare("UPDATE players SET is_host = 1 WHERE id = ? AND room_id = ?")
+        .run(toId, roomId);
+      this.bumpVersion(roomId, now);
+      return "OK";
+    });
   }
 
   /** Records activity (a connection opened or ended) without touching the version. */
@@ -254,14 +275,14 @@ export class Store {
 
   /** Lobby only: replaces the stored lobby settings. Returns false unless the room is in the lobby. */
   setSettings(roomId: string, settings: object, now: number): boolean {
-    return this.db.transaction((): boolean => {
+    return this.tx((): boolean => {
       if (this.getRoom(roomId)?.status !== "lobby") return false;
       this.db
         .prepare("UPDATE rooms SET settings_json = ? WHERE id = ?")
         .run(JSON.stringify(settings), roomId);
       this.bumpVersion(roomId, now);
       return true;
-    })();
+    });
   }
 
   /** Ends a game whose stored state cannot be used: status `finished`, state deleted, version bumped. */
@@ -275,15 +296,15 @@ export class Store {
 
   /** Lobby only: deletes the player's row (seat and name become free) and bumps the version. */
   removeLobbyPlayer(roomId: string, playerId: string, now: number): boolean {
-    return this.db.transaction((): boolean => {
+    return this.tx((): boolean => {
       if (this.getRoom(roomId)?.status !== "lobby") return false;
       const gone = this.db
         .prepare("DELETE FROM players WHERE id = ? AND room_id = ?")
         .run(playerId, roomId);
-      if (gone.changes === 0) return false;
+      if (Number(gone.changes) === 0) return false;
       this.bumpVersion(roomId, now);
       return true;
-    })();
+    });
   }
 
   /**
@@ -297,12 +318,12 @@ export class Store {
     state: object,
     now: number,
   ): void {
-    this.db.transaction(() => {
+    this.tx(() => {
       this.saveGame(roomId, status, state, now);
       this.db
         .prepare("UPDATE players SET removed = 1, token_hash = '' WHERE id = ? AND room_id = ?")
         .run(playerId, roomId);
-    })();
+    });
   }
 
   /**
@@ -311,7 +332,7 @@ export class Store {
    * Returns false unless the room is `finished`.
    */
   resetToLobby(roomId: string, now: number): boolean {
-    return this.db.transaction((): boolean => {
+    return this.tx((): boolean => {
       if (this.getRoom(roomId)?.status !== "finished") return false;
       this.db.prepare("DELETE FROM players WHERE room_id = ? AND removed = 1").run(roomId);
       this.db
@@ -320,6 +341,6 @@ export class Store {
         )
         .run(now, now, roomId);
       return true;
-    })();
+    });
   }
 }

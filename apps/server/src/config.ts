@@ -1,3 +1,5 @@
+import { isAbsolute, resolve } from "node:path";
+
 export interface Config {
   port: number;
   createCode: string;
@@ -28,7 +30,10 @@ function parsePublicUrl(raw: string): string | undefined {
 }
 
 /** Reads configuration from environment variables. Error messages never contain values. */
-export function loadConfig(env: NodeJS.ProcessEnv): Config {
+export function loadConfig(
+  env: NodeJS.ProcessEnv,
+  options: { defaultDbPath?: string; baseDir?: string } = {},
+): Config {
   const createCode = env["KAPITALIST_CREATE_CODE"];
   if (createCode === undefined || createCode.length < 8) {
     throw new ConfigError("KAPITALIST_CREATE_CODE must be set and at least 8 characters long");
@@ -48,10 +53,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       );
     }
   }
+  let dbPath = env["KAPITALIST_DB_PATH"] || options.defaultDbPath || "./data/kapitalist.db";
+  if (options.baseDir !== undefined && dbPath !== ":memory:" && !isAbsolute(dbPath)) {
+    dbPath = resolve(options.baseDir, dbPath);
+  }
   return {
     port,
     createCode,
-    dbPath: env["KAPITALIST_DB_PATH"] || "./data/kapitalist.db",
+    dbPath,
     trustProxyHeader: env["TRUST_PROXY_HEADER"]?.trim().toLowerCase() || undefined,
     publicUrl,
   };

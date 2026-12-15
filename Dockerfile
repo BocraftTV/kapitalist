@@ -10,8 +10,7 @@ COPY packages/engine/package.json packages/engine/
 COPY packages/shared/package.json packages/shared/
 COPY apps/server/package.json apps/server/
 COPY apps/client/package.json apps/client/
-# --ignore-scripts: better-sqlite3 ships binding.gyp without an install script, so npm would run node-gyp (no
-# compiler in this image); the prebuilt binary from the package is verified in the runtime stage instead.
+# --ignore-scripts: no package needs an install script, so none runs (no compiler in this image).
 RUN npm ci --ignore-scripts
 COPY tsconfig.base.json ./
 COPY packages packages
@@ -38,9 +37,7 @@ COPY --from=build /app/packages/shared/dist packages/shared/dist
 COPY --from=build /app/apps/server/package.json apps/server/package.json
 COPY --from=build /app/apps/server/dist apps/server/dist
 COPY --from=build /app/apps/client/dist apps/client/dist
-# Fails the build if the prebuilt better-sqlite3 binary does not load here; no compiler fallback.
-RUN node -e "const D=require('better-sqlite3'); const d=new D(':memory:'); console.log('sqlite', d.prepare('select sqlite_version() v').get().v); d.close()" \
-    && mkdir /data && chown node:node /data
+RUN mkdir /data && chown node:node /data
 USER node
 EXPOSE 3000
 CMD ["node", "apps/server/dist/index.js"]
