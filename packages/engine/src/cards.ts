@@ -185,7 +185,7 @@ function applyEffect(
 }
 
 /**
- * Draws the top card of a deck and carries out its effect (R27-R32). An empty draw pile is rebuilt
+ * Draws the top card of a deck and carries out its effect (§7). An empty draw pile is rebuilt
  * from the discard pile with `rng` (event `deckShuffled`). A Freibrief stays with the player, every other card goes to the discard pile.
  */
 export function drawCard(

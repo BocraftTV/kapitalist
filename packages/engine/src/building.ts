@@ -85,7 +85,7 @@ function setLevel(state: GameState, squareId: string, level: number): Record<str
   return buildings;
 }
 
-/** Builds one level on a square (R5, R6). Only the active player in phases `roll` and `end`. */
+/** Builds one level on a square (§8.1). Only the active player in phases `roll` and `end`. */
 export function build(state: GameState, playerId: PlayerId, squareId: string): ActionResult {
   if (!buildPhaseOk(state)) return { ok: false, code: "WRONG_PHASE" };
   const f = find(state, squareId);
@@ -109,7 +109,7 @@ export function build(state: GameState, playerId: PlayerId, squareId: string): A
   };
 }
 
-/** Sells one level back to the bank (R7). Active player in `roll`/`end`, current debtor in `debt`. */
+/** Sells one level back to the bank (§8.1). Active player in `roll`/`end`, current debtor in `debt`. */
 export function sellBuilding(state: GameState, playerId: PlayerId, squareId: string): ActionResult {
   if (!buildPhaseOk(state) && state.turnPhase !== "debt") return { ok: false, code: "WRONG_PHASE" };
   const f = find(state, squareId);

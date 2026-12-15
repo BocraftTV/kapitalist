@@ -65,7 +65,7 @@ function pay(state: GameState, debt: Debt): GameState {
 }
 
 /**
- * Charges debts (R14-R16). A debt the debtor can pay in cash is paid now; `paidEvent` gives its
+ * Charges debts (§10.1). A debt the debtor can pay in cash is paid now; `paidEvent` gives its
  * payment event (none if omitted). The rest wait in the queue behind the current ones. Then the
  * flow is settled: the current debt is checked for instant bankruptcy or the phase becomes
  * `debt`; with no open debt `resume` is applied.
