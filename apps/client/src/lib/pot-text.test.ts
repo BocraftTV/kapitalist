@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { getBoard } from "@kapitalist/engine/board-data";
 import { POT_OPTIONS, potDisplayText, potHint, potSettingText } from "./pot-text.js";
 
 describe("pot-text", () => {
   it("offers off and on", () => {
     expect(POT_OPTIONS.map((o) => o.value)).toEqual([false, true]);
     expect(POT_OPTIONS.map((o) => o.label)).toEqual(["Aus", "An"]);
-    expect(potHint).toContain("Topf");
+  });
+  it("uses the blank-square names from the selected board", () => {
+    expect(potHint(getBoard("lindenhafen"))).toContain("Ruhefeld (Stadtpark)");
+    expect(potHint(getBoard("testbrett"))).toContain("Ruhefeld (Feld 6, Feld 8 und Feld 14)");
+    expect(potHint(getBoard("testbrett"))).not.toContain("Stadtpark");
   });
   it("texts the setting", () => {
     expect(potSettingText(true)).toBe("Topf: An");
