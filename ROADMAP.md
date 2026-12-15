@@ -8,7 +8,7 @@
 | 3b    | Brett mit 40 Feldern: Fähranleger, Werke, Steuerfelder, Nächstes-Feld-Karten, Lindenhafen mit 40 Feldern                     | gemergt (PR #4); „erledigt“ erst nach iPad-Prüfung          |
 | 4     | Handeln (Angebote mit Geld, Feldern, Freibriefen; auch in der Schuldenphase), Hotelverkauf in der Schuldenphase              | gemergt (PR #5); „erledigt“ erst nach iPad-Prüfung          |
 | 5a    | Feinschliff: Schema-Test aller Events, Layout für Handy und iPad (zoombarer Ring, Aktionsleiste, Bottom-Sheets), Animationen | PR offen; „erledigt“ erst nach Prüfung am iPad UND am Handy |
-| 5b    | Spielmodi (Rundenlimit, Topf)                                                                                                | offen                                                       |
+| 5b    | Spielmodi (Rundenlimit, Topf)                                                                                                | Topf gebaut (PR offen); Rundenlimit offen                   |
 
 ## Offene Punkte
 
@@ -35,6 +35,10 @@
   [docs/betrieb.md](docs/betrieb.md).
 - Spieler-Farbkontrast: Die farbenblind-sicheren Spielerfarben erreichen auf hellen Feldern nicht alle 3:1; Figuren haben
   deshalb eine dunkle Kontur (`--token-outline`). Am iPad prüfen.
+
+- Variante „Topf“ (Phase 5b): Lobby-Wahl, Topfanzeige und Topf-Ereignisse an iPad und Handy prüfen. Bei einer
+  Steuer- oder Gefängnisgebühr-Schuld zeigt das Protokoll beim Eintritt noch „schuldet der Bank“, erst die Zahlung
+  nennt den Topf.
 
 ## Bekannte Probleme
 
