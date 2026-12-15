@@ -89,8 +89,9 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - `.github/workflows/release.yml`: Einzelprogramme (Node SEA) für Linux/macOS (amd64, arm64) und Windows (amd64), auf
   nativen Runnern gebaut, in Pull Requests getestet, bei `v*`-Releases als Archive angehängt.
 - `.github/dependabot.yml`: monatliche Update-PRs für npm und Actions (Minor/Patch gebündelt, Majors einzeln)
-  sowie Docker-Image-Digests; Node-Version (`.node-version`, Dockerfile-Basis-Image-Tags) und `@types/node`-Majors
-  von Hand. Merge nur mit OK des Projektinhabers.
+  sowie Docker-Image-Digests; Dependabot erneuert nur den Digest. Änderungen der Node-Version und Dockerfile-Tags
+  erfolgen von Hand gemeinsam mit `.node-version`; `@types/node`-Majors ebenfalls von Hand. Merge nur mit OK des
+  Projektinhabers.
 - Paket-`exports`: Bedingung `kapitalist-source` → `src`, `default` → `dist`.
 
 ## Befehle (Root)
