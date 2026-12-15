@@ -77,11 +77,8 @@ export const kapitalistGame: GameHook = {
   isRemoved: (state, playerId) => state.removedPlayerIds.includes(playerId),
   statusOf: (state) => (state.winnerIds.length > 0 ? "finished" : "playing"),
   settings(room, state) {
-    if (state) {
-      return lobbySettingsSchema
-        .catch(DEFAULT_SETTINGS)
-        .parse({ ...DEFAULT_SETTINGS, ...state.rules });
-    }
+    // Pick the lobby keys explicitly: rules may hold fields that are no lobby setting.
+    if (state) return lobbySettingsSchema.catch(DEFAULT_SETTINGS).parse({ pot: state.rules.pot });
     return storedSettings(room);
   },
 };
