@@ -115,7 +115,7 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   (die ganze Schuld zahlen) und `declareBankruptcy` haben kein Feld. Alle anderen Actions sind strikt ohne
   Zusatzfelder.
   Auktion und Karten: `bid` trägt `amount` (ganzzahlig 1–1.000.000; die Engine prüft Mindesthöhe `minBid`, sonst
-  `BID_TOO_LOW`, und das eigene Geld, sonst `NOT_ENOUGH_MONEY`; jeder ganzzahlige Betrag dazwischen ist gültig), `passAuction` (aussteigen) und `useJailCard` (Freikarte einsetzen, sonst `NO_JAIL_CARD`) haben
+  `BID_TOO_LOW`, und das eigene Geld, sonst `NOT_ENOUGH_MONEY`; jeder ganzzahlige Betrag dazwischen ist gültig), `passAuction` (aussteigen) und `useJailCard` (Freibrief einsetzen, sonst `NO_JAIL_CARD`) haben
   kein weiteres Feld.
   Handel: `proposeTrade` trägt `partnerId` (1–64 Zeichen) sowie `offer` (was der Anbieter gibt) und `request` (was er
   vom Partner möchte). Jede Seite ist strikt `{ money, squares, jailCards }`: `money` ganzzahlig 0–1.000.000,
@@ -250,8 +250,8 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   `highBidderId`, `bidderId`, `passedIds` und `minBid` (kleinstes erlaubtes Gebot, vom Server berechnet).
   `game.auctionQueue` sind die Feldindizes weiterer Auktionen (nach einem Bankrott), in Reihenfolge; sonst `null`
   bzw. leer. `allowed.bid` und `allowed.passAuction` gelten nur für den Bieter.
-- Karten: `game.jailCards` zählt die behaltenen Freikarten je Spieler (nur Anzahl, keine Karten-IDs).
-  `allowed.useJailCard` ist `true`, wenn der Empfänger im Gefängnis ist, eine Freikarte hat und die Action jetzt
+- Karten: `game.jailCards` zählt die behaltenen Freibriefe je Spieler (nur Anzahl, keine Karten-IDs).
+  `allowed.useJailCard` ist `true`, wenn der Empfänger im Gefängnis ist, einen Freibrief hat und die Action jetzt
   erlaubt ist. Kartentexte stehen nicht im Snapshot: Ereignis `cardDrawn` trägt `deckId`, `cardId` und `effect`
   (`moveTo`, `moveBy` mit auch negativen `steps`, `receive`, `pay`, `payPerBuilding`, `goToJail`, `jailFree`,
   `payEachPlayer`, `collectFromEachPlayer`, `moveToNearest` mit `kind` `ferry` oder `utility`); den deutschen Text liefert der Client aus den Brettdaten. Die

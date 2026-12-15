@@ -63,10 +63,10 @@ export function tradeOfferLines(
   }
   const who = (id: string) => (id === me ? "Du zahlst" : `${playerName(id)} zahlt`);
   if (trade.interest.from > 0) {
-    lines.push(`${who(trade.fromId)} ${formatMoney(trade.interest.from)} Hypothekszinsen.`);
+    lines.push(`${who(trade.fromId)} ${formatMoney(trade.interest.from)} Hypothekenzinsen.`);
   }
   if (trade.interest.to > 0) {
-    lines.push(`${who(trade.toId)} ${formatMoney(trade.interest.to)} Hypothekszinsen.`);
+    lines.push(`${who(trade.toId)} ${formatMoney(trade.interest.to)} Hypothekenzinsen.`);
   }
   return lines;
 }
