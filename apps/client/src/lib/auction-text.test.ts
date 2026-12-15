@@ -8,6 +8,7 @@ import {
   minBidLabel,
   parseBid,
   queuedText,
+  quickBids,
 } from "./auction-text.js";
 
 describe("auction text", () => {
@@ -33,6 +34,16 @@ describe("auction text", () => {
     expect(minBidLabel(10)).toBe("Mindestgebot 10 K$");
     expect(jailCardText(1)).toBe("1 Freibrief");
     expect(jailCardText(2)).toBe("2 Freibriefe");
+  });
+
+  it("marks quick bids the bidder cannot afford", () => {
+    expect(quickBids(10, 1500)).toEqual([
+      { step: 50, amount: 60, affordable: true },
+      { step: 100, amount: 110, affordable: true },
+    ]);
+    expect(quickBids(10, 80).map((q) => q.affordable)).toEqual([true, false]);
+    expect(quickBids(10, 110).map((q) => q.affordable)).toEqual([true, true]);
+    expect(quickBids(10, 59).map((q) => q.affordable)).toEqual([false, false]);
   });
 
   it("parses bids", () => {
