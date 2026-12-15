@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { Store } from "./store.js";
 
@@ -197,12 +197,48 @@ describe("file database", () => {
     const dir = mkdtempSync(join(tmpdir(), "kapitalist-store-"));
     try {
       const file = join(dir, "old.db");
-      const raw = new Database(file);
-      raw.pragma("user_version = 7");
+      const raw = new DatabaseSync(file);
+      raw.exec("PRAGMA user_version = 7");
       raw.close();
       expect(() => new Store(file)).toThrow("unsupported database schema; reset the database file");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("keeps WAL mode when reopening a file", () => {
+    const dir = mkdtempSync(join(tmpdir(), "kapitalist-store-"));
+    try {
+      const file = join(dir, "wal.db");
+      new Store(file).close();
+      const b = new Store(file);
+      stores.push(b);
+      const raw = new DatabaseSync(file);
+      try {
+        const row = raw.prepare("PRAGMA journal_mode").get() as unknown as {
+          journal_mode: string;
+        };
+        expect(row.journal_mode).toBe("wal");
+      } finally {
+        raw.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("transactions", () => {
+  it("rolls back a failing statement and keeps working", () => {
+    const s = mem();
+    s.createRoom("R1", p("a"), 1);
+    const version = s.getRoom("R1")?.version;
+    const players = s.getPlayers("R1");
+    expect(() => s.createRoom("R2", p("a"), 2)).toThrow();
+    expect(s.roomExists("R2")).toBe(false);
+    expect(s.getRoom("R1")?.version).toBe(version);
+    expect(s.getPlayers("R1")).toEqual(players);
+    s.createRoom("R3", p("z"), 3);
+    expect(s.roomExists("R3")).toBe(true);
   });
 });

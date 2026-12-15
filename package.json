@@ -18,11 +18,15 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "smoke": "node scripts/smoke/main.mjs",
-    "layout": "node scripts/layout/main.mjs"
+    "layout": "node scripts/layout/main.mjs",
+    "sea": "node scripts/sea/build.mjs",
+    "sea:smoke": "node scripts/sea/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "26.6.4",
+    "esbuild": "0.28.2",
     "playwright": "1.63.0",
+    "postject": "1.0.0-alpha.6",
     "prettier": "3.9.9",
     "tsx": "4.23.15",
     "typescript": "7.0.2",

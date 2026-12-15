@@ -30,7 +30,7 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      # --ignore-scripts as in the Dockerfile: better-sqlite3 loads its prebuilt binary.
+      # --ignore-scripts as in the Dockerfile: no package needs an install script.
       - run: npm ci --ignore-scripts
       - run: npm run build
       - run: npm run typecheck

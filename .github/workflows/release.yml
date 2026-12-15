@@ -1,0 +1,89 @@
+# Standalone server programs (Node SEA) per OS/architecture on native runners; v* tags publish them as release assets.
+# Each leg builds, smoke-tests and uploads its archive; the release job adds SHA256SUMS.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  # Pull requests build and smoke-test every platform so a tag never meets a broken build; they never publish.
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "scripts/sea/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".node-version"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            archive: kapitalist-linux-amd64.tar.gz
+            test: true
+          - runner: ubuntu-24.04-arm
+            archive: kapitalist-linux-arm64.tar.gz
+          - runner: macos-15
+            archive: kapitalist-macos-arm64.tar.gz
+          - runner: macos-15-intel
+            archive: kapitalist-macos-amd64.tar.gz
+          - runner: windows-latest
+            archive: kapitalist-windows-amd64.zip
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm test
+        if: matrix.test
+      - run: npm run sea
+      - run: npm run sea:smoke
+      - name: Check archive exists
+        env:
+          ARCHIVE: ${{ matrix.archive }}
+        run: node -e "const f = require('node:path').join('.sea', 'dist', process.env.ARCHIVE); if (!require('node:fs').existsSync(f)) { console.error('missing ' + f); process.exit(1); }"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.archive }}
+          path: .sea/dist/${{ matrix.archive }}
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd out && sha256sum kapitalist-* > SHA256SUMS && cat SHA256SUMS)
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "Server-Programme ohne Container; siehe docs/betrieb.md, Abschnitt „Ohne Container“."
+          gh release upload "$TAG" out/* --clobber

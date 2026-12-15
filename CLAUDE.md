@@ -81,10 +81,12 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 
 - `packages/engine` (`@kapitalist/engine`): Spiellogik, Bretter und Karten als Daten, `viewFor`.
 - `packages/shared` (`@kapitalist/shared`): zod-Schemas und Typen für HTTP und WebSocket.
-- `apps/server` (`@kapitalist/server`): Fastify 5, `@fastify/websocket`, `@fastify/static`, better-sqlite3.
+- `apps/server` (`@kapitalist/server`): Fastify 5, `@fastify/websocket`, `@fastify/static`, `node:sqlite` (`DatabaseSync`).
 - `apps/client` (`@kapitalist/client`): Svelte 5 (nur Runes) + Vite, reine SPA, kein SvelteKit.
 - `docs/`: `rules.md` (Regelwerk, offene Fragen), `protocol.md` (Schnittstellen).
 - `deploy/k8s/`: kustomize-Manifest (Namespace `kapitalist`); `.github/workflows/image.yml`: Prüfung und Images.
+- `.github/workflows/release.yml`: Einzelprogramme (Node SEA) für Linux/macOS (amd64, arm64) und Windows (amd64), auf
+  nativen Runnern gebaut, in Pull Requests getestet, bei `v*`-Releases als Archive angehängt.
 - Paket-`exports`: Bedingung `kapitalist-source` → `src`, `default` → `dist`.
 
 ## Befehle (Root)
@@ -94,12 +96,13 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - `npm run typecheck`: `tsc --noEmit` pro Paket, im Client `svelte-check`.
 - `npm run build`: engine → shared → server (`tsc`), client (`vite build`).
 - `npm start`: `node apps/server/dist/index.js` (kein tsx, kein Build zur Laufzeit).
+- `npm run sea`: Programm und Archiv für die aktuelle Plattform in `.sea/out`/`.sea/dist` (braucht vorher `npm run build`);
+  `npm run sea:smoke`: Rauchtest dafür.
 - `npm run format` / `format:check`: Prettier. `npm run smoke`: End-to-End-Rauchtest gegen den gebauten Server.
 - `npm run layout`: Layout-Prüfung mit Playwright/Chromium gegen den gebauten Server (Überlauf, Tippflächen, Dialoge,
   reduced motion) bei 375×667, 390×844, 667×375, 768×1024, 1024×768, 1366×1024. Braucht einmal
   `npx playwright install chromium`.
-- Installation: `npm ci --ignore-scripts` (better-sqlite3 bringt ein fertiges Binary mit; ohne den Schalter startet
-  node-gyp). In einem frischen Checkout vor den Client-Tests einmal `npm run build` (der Client löst
+- Installation: `npm ci --ignore-scripts` (kein Paket braucht Install-Skripte). In einem frischen Checkout vor den Client-Tests einmal `npm run build` (der Client löst
   `@kapitalist/shared` über `dist` auf).
 
 ## Konventionen
@@ -122,7 +125,10 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   nur Blenden übrig.
 - Konfiguration nur über Umgebungsvariablen (`.env.example`): `PORT`, `KAPITALIST_CREATE_CODE`,
   `KAPITALIST_DB_PATH`, `TRUST_PROXY_HEADER`, `KAPITALIST_PUBLIC_URL`. `.env`, `data/` und `deploy/k8s/local.env`
-  sind nicht im Repo.
+  sind nicht im Repo. Ausnahme: Das Einzelprogramm liest zusätzlich `kapitalist.env` neben sich (beim ersten Start mit
+  zufälligem Erstell-Code angelegt, der nie ausgegeben wird; die echte Umgebung hat Vorrang).
+- `node:sea` wird nur in `apps/server/src/sea.ts` angefasst; SEA-spezifischer Start nur in `index.ts`, `sea-env.ts`,
+  `client-assets.ts`, Container- und Dev-Verhalten bleiben unverändert.
 - Tokens, Erstell-Code und Geheimfelder nie in Logs, Fehlermeldungen oder URLs.
 - Jeder Arbeitsschritt: Tests, Typprüfung, Build, eigener Commit.
 - Commit-Nachrichten und PR-Beschreibungen ohne `Co-Authored-By`-, `Claude-Session`- oder „Generated with Claude Code“-Zeilen
@@ -135,7 +141,8 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 
 - Dev: Mac (arm64, macOS). Prod: Raspberry Pi 5 (Linux, arm64) in k3s mit weiteren Diensten, Ein-Prozess,
   eine Replika, sparsam mit Speicher. Image wird in GitHub Actions gebaut (`ghcr.io/bocrafttv/kapitalist`,
-  Tag `sha-<7>`), nicht auf dem Pi.
+  Tag `sha-<7>`), nicht auf dem Pi. Releases enthalten zusätzlich unsignierte Einzelprogramme (macOS ad-hoc signiert), gebaut auf
+  nativen GitHub-Runnern.
 - Nichts macOS-Spezifisches: keine absoluten Pfade, keine BSD-Shell-Eigenheiten, `node_modules` wird nie zwischen
   Systemen kopiert, Groß-/Kleinschreibung in Importen exakt (`forceConsistentCasingInFileNames`).
 
