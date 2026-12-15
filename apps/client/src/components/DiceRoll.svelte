@@ -33,22 +33,6 @@
     fill: var(--board-line);
   }
   .tumble {
-    animation: dice-tumble var(--motion-dice) var(--ease-out) both;
-  }
-  @keyframes dice-tumble {
-    0% {
-      transform: rotate(calc(var(--spin) * -540deg)) scale(0.5);
-    }
-    70% {
-      transform: rotate(calc(var(--spin) * 20deg)) scale(1.15);
-    }
-    100% {
-      transform: rotate(0deg) scale(1);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .tumble {
-      animation: none;
-    }
+    animation: k-tumble var(--motion-dice) var(--ease-out) both;
   }
 </style>
