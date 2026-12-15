@@ -164,6 +164,86 @@ describe("other money flows", () => {
   });
 });
 
+describe("pot stays untouched (R45-R48)", () => {
+  const taxDebt = (money = 10) =>
+    hafen({
+      turnPhase: "debt",
+      money: { p1: money },
+      pot: 40,
+      debts: [{ debtorId: "p1", creditors: [{ playerId: null, amount: 100 }], reason: "tax" }],
+      resume: { type: "phase", phase: "end" },
+    });
+  it("no card on testbrett lands on a blank square, so no card draw pays the pot", () => {
+    const board = getBoard("testbrett")!;
+    const kinds = (i: number) => board.squares[i]!.kind;
+    expect([kinds(5), kinds(15), kinds(13), kinds(7)]).not.toContain("blank");
+  });
+  it.each(["tax", "jailFee"] as const)("removePlayer of a %s debtor leaves the pot", (reason) => {
+    const s = hafen({
+      turnPhase: "debt",
+      money: { p1: 10 },
+      pot: 40,
+      debts: [{ debtorId: "p1", creditors: [{ playerId: null, amount: 100 }], reason }],
+      resume: { type: "phase", phase: "end" },
+    });
+    const r = applyHostAction(s, { type: "removePlayer", playerId: "p1" }, createDiceRng([]));
+    if (!r.ok) throw new Error(`rejected: ${r.code}`);
+    expect(r.state.pot).toBe(40);
+  });
+  it("immediate bankruptcy on an uncoverable tax leaves the pot", () => {
+    const r = roll(hafen({ money: { p1: 50 }, pot: 40 }), [1, 2]);
+    expect(r.state.bankruptPlayerIds).toContain("p1");
+    expect(r.state.pot).toBe(40);
+  });
+  it("bankruptcy on the forced jail fee leaves the pot", () => {
+    const r = roll(
+      hafen({ jail: { p1: 2 }, positions: { p1: 4 }, money: { p1: 10 }, pot: 40 }),
+      [2, 3],
+    );
+    expect(r.state.bankruptPlayerIds).toContain("p1");
+    expect(r.state.pot).toBe(40);
+  });
+  it("host skipTurn during a tax debt leaves the pot", () => {
+    const s = taxDebt();
+    const r = applyHostAction(s, { type: "skipTurn", turn: s.turn }, createDiceRng([]));
+    if (!r.ok) throw new Error(`rejected: ${r.code}`);
+    expect(r.state.pot).toBe(40);
+  });
+});
+
+describe("variant off", () => {
+  const off = (spec: StateSpec = {}) => hafen({ rules: { pot: false }, ...spec });
+  it("voluntary jail fee", () => {
+    const r = run(off({ jail: { p1: 1 }, positions: { p1: 4 } }), "p1", { type: "payJailFee" });
+    expect(r.state.pot).toBe(0);
+    expect(r.events).toEqual([
+      { type: "jailFeePaid", playerId: "p1", amount: JAIL_FEE, forced: false, toPot: false },
+    ]);
+  });
+  it("forced jail fee", () => {
+    const r = roll(off({ jail: { p1: 2 }, positions: { p1: 4 } }), [2, 3]);
+    expect(r.state.pot).toBe(0);
+    expect(r.events).toContainEqual({
+      type: "jailFeePaid",
+      playerId: "p1",
+      amount: JAIL_FEE,
+      forced: true,
+      toPot: false,
+    });
+  });
+  it("paid tax debt", () => {
+    const s = off({
+      turnPhase: "debt",
+      money: { p1: 150 },
+      debts: [{ debtorId: "p1", creditors: [{ playerId: null, amount: 100 }], reason: "tax" }],
+      resume: { type: "phase", phase: "end" },
+    });
+    const r = run(s, "p1", { type: "payDebt" });
+    expect(r.state.pot).toBe(0);
+    expect(r.events[0]).toMatchObject({ type: "debtPaid", toPot: false });
+  });
+});
+
 describe("view", () => {
   it("shows the pot only with the variant", () => {
     const on = hafen({ pot: 120 });
