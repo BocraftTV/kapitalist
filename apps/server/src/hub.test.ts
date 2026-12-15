@@ -7,7 +7,8 @@ import type { Store } from "./store.js";
 
 describe("Hub.broadcast", () => {
   it("keeps sending to the other players when one snapshot fails", () => {
-    const hub = new Hub({} as Store, kapitalistGame, () => 0);
+    const warn = vi.fn();
+    const hub = new Hub({} as Store, kapitalistGame, () => 0, { warn });
     const conn = (playerId: string): Conn => ({
       socket: {} as WebSocket,
       roomId: "R",
@@ -25,5 +26,6 @@ describe("Hub.broadcast", () => {
     });
     expect(() => hub.broadcast("R")).not.toThrow();
     expect(sent).toEqual(["p2"]);
+    expect(warn).toHaveBeenCalledExactlyOnceWith({ name: "Error" }, "snapshot failed");
   });
 });

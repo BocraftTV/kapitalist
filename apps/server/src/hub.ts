@@ -144,8 +144,11 @@ export class Hub {
     for (const conn of this.rooms.get(roomId)?.values() ?? []) {
       try {
         this.sendSnapshot(conn);
-      } catch {
-        // One recipient's failure (e.g. a snapshot that fails the wire schema) must not starve the others.
+      } catch (error) {
+        this.log?.warn(
+          { name: error instanceof Error ? error.name : typeof error },
+          "snapshot failed",
+        );
       }
     }
   }
