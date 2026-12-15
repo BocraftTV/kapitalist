@@ -156,15 +156,15 @@ noch jemand verbunden ist, bleibt immer.
 
 Im Repo-Root, nie im Watch-Modus:
 
-| Befehl                 | Zweck                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------- |
-| `npm test`             | `vitest run` in allen Paketen                                                               |
-| `npm run typecheck`    | `tsc --noEmit` pro Paket, im Client `svelte-check`                                          |
-| `npm run format:check` | Prettier (`npm run format` schreibt; `.svelte`-Dateien formatiert Prettier nicht)           |
-| `npm run smoke`        | End-to-End-Rauchtest gegen den gebauten Server (braucht vorher `npm run build`)             |
-| `npm run layout`       | Layout-Prüfung mit Playwright (braucht einmalig `npx playwright install chromium`)           |
-| `npm run sea`          | baut das Server-Programm und das Archiv unter `.sea/dist/` (nach `npm run build`)           |
-| `npm run sea:smoke`    | Rauchtest gegen das gebaute Server-Programm (nach `npm run sea`)                            |
+| Befehl                 | Zweck                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`             | `vitest run` in allen Paketen                                                                                              |
+| `npm run typecheck`    | `tsc --noEmit` pro Paket, im Client `svelte-check`                                                                         |
+| `npm run format:check` | Prettier (`npm run format` schreibt; `.svelte`-Dateien formatiert Prettier nicht)                                          |
+| `npm run smoke`        | End-to-End-Rauchtest gegen den gebauten Server (braucht vorher `npm run build`)                                            |
+| `npm run layout`       | Layout-Prüfung mit Playwright gegen den gebauten Server (nach `npm run build`; einmalig `npx playwright install chromium`) |
+| `npm run sea`          | baut das Server-Programm und das Archiv unter `.sea/dist/` (nach `npm run build`)                                          |
+| `npm run sea:smoke`    | Rauchtest gegen das gebaute Server-Programm (nach `npm run sea`)                                                           |
 
 Der Rauchtest startet einen Server mit temporärer Datenbank und beendet ihn wieder. Nach jedem Test darf kein gestarteter Prozess weiterlaufen.
 
