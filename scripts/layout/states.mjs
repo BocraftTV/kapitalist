@@ -32,7 +32,8 @@ function makeState(spec = {}) {
   }
   return {
     boardId: "lindenhafen",
-    rules: { ...E.defaultRules },
+    rules: { ...E.defaultRules, ...spec.rules },
+    pot: spec.pot ?? 0,
     playerOrder: [...ids],
     activePlayerId: spec.active ?? "p1",
     turnPhase: spec.turnPhase ?? "roll",
@@ -97,6 +98,8 @@ const midOwners = {
   "palais-am-teich": "p4",
 };
 const midSpec = {
+  rules: { pot: true },
+  pot: 350,
   owners: midOwners,
   buildings: {
     gerbergasse: 3,
@@ -127,7 +130,7 @@ function room(state, you, extra = {}) {
       connected: p.id !== "p3",
       removed: false,
     })),
-    settings: {},
+    settings: { pot: false },
     gameNo: 1,
     publicUrl: null,
     endReason: extra.endReason ?? null,

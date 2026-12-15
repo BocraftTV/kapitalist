@@ -122,7 +122,13 @@ describe("tax", () => {
   it("pays the bank at once", () => {
     const r = roll(hafen(), 1, 2);
     expect(r.state.money.p1).toBe(1400);
-    expect(r.events).toContainEqual({ type: "taxPaid", playerId: "p1", square: 3, amount: 100 });
+    expect(r.events).toContainEqual({
+      type: "taxPaid",
+      playerId: "p1",
+      square: 3,
+      amount: 100,
+      toPot: false,
+    });
   });
   it("after a double the phase is roll", () => {
     const r = roll(hafen({ positions: { p1: 1 } }), 1, 1);

@@ -1,6 +1,7 @@
 import { isOwnable, type BoardDefinition } from "./board/types.js";
 import { drawCard } from "./cards.js";
 import { charge, debtTotal } from "./debt.js";
+import { collectPot, paysIntoPot } from "./pot.js";
 import { ferryCount, rentFor, utilityFactor } from "./rent.js";
 import {
   CARD_FERRY_RENT_MULTIPLIER,
@@ -73,8 +74,17 @@ export function moveAndResolve(
       { type: "phase", phase: followUp },
       events,
       rng,
-      (debt) => ({ type: "taxPaid", playerId, square: to, amount: debtTotal(debt) }),
+      (debt) => ({
+        type: "taxPaid",
+        playerId,
+        square: to,
+        amount: debtTotal(debt),
+        toPot: paysIntoPot(s, "tax"),
+      }),
     );
+  }
+  if (square.kind === "blank") {
+    return { ...collectPot(s, playerId, to, events), turnPhase: followUp };
   }
   if (isOwnable(square)) {
     const owner = s.owners[square.id];

@@ -57,9 +57,30 @@ describe("createGame", () => {
         rng: createSeededRng(1),
       });
     expect(mk(defaultRules).ok).toBe(true);
-    for (const bad of [null, [], "x", 1, { foo: 1 }, Object.create({ a: 1 })]) {
+    expect(mk({ pot: true }).ok).toBe(true);
+    for (const bad of [
+      { pot: "yes" },
+      { pot: 1 },
+      null,
+      [],
+      "x",
+      1,
+      { foo: 1 },
+      Object.create({ a: 1 }),
+    ]) {
       expect(mk(bad)).toEqual({ ok: false, code: "INVALID_RULES" });
     }
+  });
+  it("merges rules over the defaults", () => {
+    const mk = (rules: object) =>
+      createGame({ board, rules, playerIds: ["a", "b"], rng: createSeededRng(1) });
+    const empty = mk({});
+    const on = mk({ pot: true });
+    if (!empty.ok || !on.ok) throw new Error("setup failed");
+    expect(empty.state.rules.pot).toBe(false);
+    expect(empty.state.pot).toBe(0);
+    expect(on.state.rules.pot).toBe(true);
+    expect(on.state.pot).toBe(0);
   });
   it("sets the initial fields", () => {
     const r = make(["a", "b", "c"]);
@@ -87,8 +108,10 @@ describe("createGame", () => {
       debts: [],
       resume: null,
       stateVersion: STATE_VERSION,
+      pot: 0,
+      rules: { pot: false },
     });
-    expect(s.stateVersion).toBe(5);
+    expect(s.stateVersion).toBe(6);
     expect(s.log.map((e) => e.event.type)).toEqual(["gameStarted", "turnStarted"]);
     expect(s.logSeq).toBe(2);
     expect([...s.playerOrder].sort()).toEqual(["a", "b", "c"]);

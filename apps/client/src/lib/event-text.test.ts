@@ -89,9 +89,14 @@ describe("eventText", () => {
         ],
       }),
     ).toBe("Cara schuldet Anna 20 K$ und der Bank 30 K$.");
-    expect(t({ type: "debtPaid", playerId: "c", creditors: [{ playerId: "a", amount: 20 }] })).toBe(
-      "Cara hat die Schulden bei Anna bezahlt.",
-    );
+    expect(
+      t({
+        type: "debtPaid",
+        playerId: "c",
+        creditors: [{ playerId: "a", amount: 20 }],
+        toPot: false,
+      }),
+    ).toBe("Cara hat die Schulden bei Anna bezahlt.");
   });
   it("texts bankruptcy", () => {
     const base = { type: "bankrupt", playerId: "b", money: 0, buildingSale: 0, toBank: 0 } as const;
@@ -155,8 +160,11 @@ describe("eventText", () => {
     );
   });
   it("texts tax and the ferry and utility rents", () => {
-    expect(t({ type: "taxPaid", playerId: "a", square: 1, amount: 100 })).toBe(
+    expect(t({ type: "taxPaid", playerId: "a", square: 1, amount: 100, toPot: false })).toBe(
       `Anna zahlt ${sq1}: 100 K$ an die Bank.`,
+    );
+    expect(t({ type: "taxPaid", playerId: "a", square: 1, amount: 100, toPot: true })).toBe(
+      `Anna zahlt ${sq1}: 100 K$ in den Topf.`,
     );
     const ferry = {
       type: "ferryRent",
@@ -228,5 +236,28 @@ describe("eventText", () => {
       expect(text).toContain("Anna");
       expect(text).toContain("Ben");
     }
+  });
+
+  it("texts the pot events", () => {
+    expect(t({ type: "potWon", playerId: "a", square: 1, amount: 250 })).toBe(
+      `Anna landet auf ${sq1} und gewinnt den Topf: 250 K$.`,
+    );
+    expect(t({ type: "jailFeePaid", playerId: "a", amount: 50, forced: true, toPot: true })).toBe(
+      "Anna zahlt 50 K$ in den Topf und kommt frei.",
+    );
+    expect(t({ type: "jailFeePaid", playerId: "a", amount: 50, forced: false, toPot: true })).toBe(
+      "Anna kauft sich für 50 K$ frei; das Geld geht in den Topf.",
+    );
+    expect(t({ type: "jailFeePaid", playerId: "a", amount: 50, forced: false, toPot: false })).toBe(
+      "Anna kauft sich für 50 K$ frei.",
+    );
+    expect(
+      t({
+        type: "debtPaid",
+        playerId: "a",
+        creditors: [{ playerId: null, amount: 5 }],
+        toPot: true,
+      }),
+    ).toBe("Anna hat die Schulden bezahlt; das Geld geht in den Topf.");
   });
 });

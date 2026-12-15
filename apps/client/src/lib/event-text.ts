@@ -86,7 +86,11 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
     case "rentPaid":
       return `${n(event.playerId)} zahlt ${n(event.ownerId)} ${formatMoney(event.amount)} Miete für ${sq(event.square)}.`;
     case "taxPaid":
-      return `${n(event.playerId)} zahlt ${sq(event.square)}: ${formatMoney(event.amount)} an die Bank.`;
+      return event.toPot
+        ? `${n(event.playerId)} zahlt ${sq(event.square)}: ${formatMoney(event.amount)} in den Topf.`
+        : `${n(event.playerId)} zahlt ${sq(event.square)}: ${formatMoney(event.amount)} an die Bank.`;
+    case "potWon":
+      return `${n(event.playerId)} landet auf ${sq(event.square)} und gewinnt den Topf: ${formatMoney(event.amount)}.`;
     case "ferryRent":
       return event.multiplier <= 1
         ? null
@@ -100,6 +104,11 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
     case "sentToJail":
       return `${n(event.playerId)} kommt ins Gefängnis.`;
     case "jailFeePaid":
+      if (event.toPot) {
+        return event.forced
+          ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} in den Topf und kommt frei.`
+          : `${n(event.playerId)} kauft sich für ${formatMoney(event.amount)} frei; das Geld geht in den Topf.`;
+      }
       return event.forced
         ? `${n(event.playerId)} zahlt ${formatMoney(event.amount)} und kommt frei.`
         : `${n(event.playerId)} kauft sich für ${formatMoney(event.amount)} frei.`;
@@ -137,6 +146,8 @@ export function eventText(event: GameEventMessage, ctx: EventTextContext): strin
     case "debtStarted":
       return `${n(event.playerId)} schuldet ${creditorsText(event.creditors, n)}.`;
     case "debtPaid":
+      if (event.toPot)
+        return `${n(event.playerId)} hat die Schulden bezahlt; das Geld geht in den Topf.`;
       return `${n(event.playerId)} hat die Schulden bei ${joinNames(event.creditors.map((c) => (c.playerId === null ? "der Bank" : n(c.playerId))))} bezahlt.`;
     case "cardDrawn":
       return `${n(event.playerId)} zieht eine Karte: ${cardEffectText(event.effect, ctx.board)}`;

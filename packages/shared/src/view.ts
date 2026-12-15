@@ -102,6 +102,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     playerId: playerIdSchema,
     square: squareIndexSchema,
     amount: moneySchema,
+    toPot: z.boolean(),
   }),
   z.object({
     type: z.literal("ferryRent"),
@@ -144,6 +145,7 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     playerId: playerIdSchema,
     amount: moneySchema,
     forced: z.boolean(),
+    toPot: z.boolean(),
   }),
   z.object({ type: z.literal("jailEscaped"), playerId: playerIdSchema }),
   z.object({
@@ -209,6 +211,13 @@ export const gameEventSchema = z.discriminatedUnion("type", [
     type: z.literal("debtPaid"),
     playerId: playerIdSchema,
     creditors: z.array(creditorSchema),
+    toPot: z.boolean(),
+  }),
+  z.object({
+    type: z.literal("potWon"),
+    playerId: playerIdSchema,
+    square: squareIndexSchema,
+    amount: moneySchema,
   }),
   z.object({
     type: z.literal("cardDrawn"),
@@ -342,6 +351,8 @@ export const gameViewSchema = z.object({
   mortgaged: z.array(z.string()),
   /** Mortgaged squares whose interest was left open after a takeover. */
   interestDue: z.array(z.string()),
+  /** K$ in the public pot; `null` when the variant "Topf" is off. */
+  pot: moneySchema.nullable(),
   /** Buildings left in the bank. */
   supply: z.object({
     houses: z.number().int().nonnegative(),
@@ -406,10 +417,10 @@ export const gameViewSchema = z.object({
 export type GameViewMessage = z.infer<typeof gameViewSchema>;
 
 /**
- * Lobby settings of a room. There is no variant yet; the first variant field goes here
- * (as a typed field with a default in the engine `RuleConfig`).
+ * Lobby settings of a room. Every field mirrors a typed field of the engine `RuleConfig`
+ * (with a default there); `pot` is the variant "Topf".
  */
-export const lobbySettingsSchema = z.strictObject({});
+export const lobbySettingsSchema = z.strictObject({ pot: z.boolean() });
 export type LobbySettings = z.infer<typeof lobbySettingsSchema>;
 
 /** Why a room was ended without a normal game end. */

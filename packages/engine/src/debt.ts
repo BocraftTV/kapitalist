@@ -2,6 +2,7 @@ import { getBoard } from "./boards/registry.js";
 import type { BoardDefinition } from "./board/types.js";
 import { alivePlayers } from "./economy.js";
 import { bankruptCurrentDebtor, settle } from "./flow.js";
+import { paysIntoPot } from "./pot.js";
 import { propertyTerms } from "./terms.js";
 import type {
   ActionResult,
@@ -50,13 +51,17 @@ export function liquidationValue(
   return value;
 }
 
-/** Moves the amounts of a debt from the debtor to its player creditors (the bank keeps its share). */
+/** Moves the amounts of a debt from the debtor to its player creditors (the bank keeps its share, or the pot gets it for tax and jail fee with the variant). */
 function pay(state: GameState, debt: Debt): GameState {
   const money = { ...state.money };
   money[debt.debtorId] = (money[debt.debtorId] ?? 0) - debtTotal(debt);
-  for (const c of debt.creditors)
+  let toPot = 0;
+  for (const c of debt.creditors) {
     if (c.playerId !== null) money[c.playerId] = (money[c.playerId] ?? 0) + c.amount;
-  return { ...state, money };
+    else toPot += c.amount;
+  }
+  if (!paysIntoPot(state, debt.reason)) return { ...state, money };
+  return { ...state, money, pot: state.pot + toPot };
 }
 
 /**
@@ -98,7 +103,9 @@ export function payDebt(state: GameState, playerId: PlayerId, rng: Rng): ActionR
   const paying = { ...debt, creditors };
   if ((state.money[playerId] ?? 0) < debtTotal(paying))
     return { ok: false, code: "NOT_ENOUGH_MONEY" };
-  const events: GameEvent[] = [{ type: "debtPaid", playerId, creditors }];
+  const events: GameEvent[] = [
+    { type: "debtPaid", playerId, creditors, toPot: paysIntoPot(state, debt.reason) },
+  ];
   const paid = pay({ ...state, debts: state.debts.slice(1) }, paying);
   return { ok: true, state: settle(paid, board, events, rng), events };
 }

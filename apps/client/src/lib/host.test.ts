@@ -44,6 +44,7 @@ function view(o: {
       ? null
       : {
           boardId: "testbrett",
+          pot: null,
           playerOrder: players.map((p) => p.id),
           activePlayerId: o.active ?? "b",
           turnPhase: "roll",
@@ -103,7 +104,7 @@ function view(o: {
     version: 1,
     you: { playerId: o.me, isHost: players.find((p) => p.id === o.me)?.isHost ?? false },
     players,
-    settings: {},
+    settings: { pot: false },
     gameNo: 1,
     publicUrl: null,
     endReason: null,

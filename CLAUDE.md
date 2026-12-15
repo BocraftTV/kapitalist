@@ -169,6 +169,6 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
 - Keine Secrets, echten Domains, privaten Adressen oder persönlichen Daten committen.
 - Keine weiteren Agents, Skills, Hooks oder Commands ohne OK des Projektinhabers (vorhanden: `planner`,
   `implementer`, `rules-reviewer`, `leak-auditor`; Skills `umsetzen`, `neue-variante`, `deploy`).
-- Nicht im Scope von Phase 5a: Varianten/Spielmodi (Rundenlimit, Topf; kommen in 5b), Zug-Timer, Accounts, Chat,
-  KI-Mitspieler, PWA-Offline. Animationen sind seit Phase 5a erlaubt (Regeln unter „Konventionen“).
+- Nicht im Scope: Zug-Timer, Accounts, Chat, KI-Mitspieler, PWA-Offline. Varianten nur nach dem RuleConfig-Muster
+  (vorhanden: `pot`, Variante „Topf“; Rundenlimit folgt in 5b).
 - Keine gestarteten Prozesse nach dem Test laufen lassen.
