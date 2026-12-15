@@ -149,9 +149,10 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
 - **Kauf:** Landet ein Spieler auf einem freien Grundstück, bekommt er ein Kaufangebot zum Kaufpreis. Er nimmt an
   (`buyProperty`, nur wenn sein Geld reicht) oder lehnt ab (`declineProperty`). Nach einer Ablehnung wird das
   Grundstück versteigert (Abschnitt 8.3).
-- **Grundmiete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Miete. Ohne
-  Gebäude ist das die Grundmiete; gehören dem Besitzer alle Grundstücke der Gruppe und ist keines davon mit einer
-  Hypothek belastet, verdoppelt sie sich (R4). Auf eigenen Grundstücken passiert nichts.
+- **Grundmiete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Miete. Auf einem
+  unbebauten Grundstück ist das die Grundmiete; gehören dem Besitzer alle Grundstücke der Gruppe und ist keines davon
+  mit einer Hypothek belastet, verdoppelt sie sich (R4). Das gilt auch, wenn andere Grundstücke der Gruppe bebaut sind.
+  Auf eigenen Grundstücken passiert nichts.
 - **Mit Gebäuden:** Die Miete steht auf der Mietleiter des Grundstücks, siehe Abschnitt 8.1.
 - **Hypothek:** Ein Grundstück mit Hypothek kassiert keine Miete (Ereignis `rentWaived`).
 - Wer im Gefängnis sitzt, kassiert weiter Miete.
@@ -613,7 +614,8 @@ Entschieden zu Phase 3 (Antworten des Projektinhabers, Frage 18 bis 25):
 
 - **18 Gebäude:** Stufen 1 bis 4 Häuser, Stufe 5 Hotel (kostet einen weiteren Baukostenbetrag und gibt 4 Häuser
   zurück). Baukosten nach Brettseite 50 / 100 / 150 / 200 K$ (8.1). Mietleiter `r · 5 / 15 / 45 / 62 / 75`,
-  gerundet auf 5 K$ (8.1). Eine ganze Gruppe ohne Gebäude und ohne Hypothek zahlt doppelte Grundmiete (5).
+  gerundet auf 5 K$ (8.1). Ein unbebautes Grundstück zahlt doppelte Grundmiete, wenn sein Besitzer die ganze Gruppe
+  besitzt und keines davon mit einer Hypothek belastet ist, auch wenn andere Grundstücke der Gruppe bebaut sind (5).
   Verkauf an die Bank zu 50 % der Baukosten; ein Hotel wird nur zu 4 Häusern zurückgebaut, wenn der Vorrat sie
   hat, sonst `NO_SUPPLY`. Gleichmäßiges Bauen und Verkaufen ist die Standard-Annahme.
 - **19 Hypotheken:** 50 % des Kaufpreises, Auslösen mit 10 % Zins, aufgerundet (8.2). Offene Zinsen nach einer
@@ -697,5 +699,11 @@ Entschieden zu Phase 5b (Variante „Topf“, Fragen 45 bis 48, Abschnitt 5.1):
 - **48 Bankrott und Entfernen:** Geld an die Bank bleibt bei der Bank, der Topf bleibt unberührt.
 
 Als Standard-Annahmen gelten: jedes Ruhefeld (`blank`) zahlt aus, bei leerem Topf kein Ereignis.
+
+Entschieden nach Phase 5b (Grundmiete, Frage 49):
+
+- **49 Doppelte Grundmiete:** Ein unbebautes Grundstück zahlt doppelte Grundmiete, wenn sein Besitzer die ganze Gruppe
+  besitzt und keines der Grundstücke dieser Gruppe mit einer Hypothek belastet ist. Gebäude auf anderen Grundstücken
+  derselben Gruppe ändern daran nichts (5).
 
 Offen: keine.

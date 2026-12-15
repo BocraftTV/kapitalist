@@ -21,6 +21,11 @@ describe("rentFor", () => {
     expect(rentFor(board, makeState({ owners: both }), 5)).toBe(prop(5).rent * 2);
   });
 
+  it("doubles an unbuilt square even when another square in the group has buildings", () => {
+    const s = makeState({ owners: both, buildings: { "feld-7": 1 } });
+    expect(rentFor(board, s, 5)).toBe(prop(5).rent * 2);
+  });
+
   it("does not double when a square of the group is mortgaged; the mortgaged square pays 0", () => {
     const s = makeState({ owners: both, mortgaged: ["feld-7"] });
     expect(rentFor(board, s, 5)).toBe(prop(5).rent);
