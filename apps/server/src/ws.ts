@@ -210,7 +210,7 @@ function handleBackToLobby(ctx: WsContext, conn: Conn): void {
   const host = hostContext(ctx, conn);
   if (!host) return;
   if (host.room.status !== "finished") return fail(conn.socket, "NOT_FINISHED");
-  // A state this server cannot read (newer version) is never thrown away
+  // An unsupported state is rejected and deleted by loadState, so the lobby reset is skipped.
   if (!loadGame(ctx, conn, host.room)) return;
   if (!ctx.store.resetToLobby(conn.roomId, ctx.now())) return fail(conn.socket, "NOT_FINISHED");
   ctx.hub.broadcast(conn.roomId);
