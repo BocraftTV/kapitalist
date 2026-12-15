@@ -223,7 +223,9 @@ export function eventText(
       return event.winnerIds.length === 0
         ? "Die Partie ist beendet."
         : `Die Partie ist beendet: ${joinNames(event.winnerIds.map(n))} gewinnt.`;
-    default:
+    default: {
+      const _exhaustive: never = event;
       return null;
+    }
   }
 }
