@@ -51,7 +51,7 @@ export const wsErrorText: Record<WsErrorCode, string> = {
   ALREADY_MORTGAGED: "Dieses Grundstück ist schon beliehen.",
   NOT_MORTGAGED: "Dieses Grundstück ist nicht beliehen.",
   BID_TOO_LOW: "Das Gebot ist zu niedrig.",
-  NO_JAIL_CARD: "Du hast keine Freikarte.",
+  NO_JAIL_CARD: "Du hast keinen Freibrief.",
   TRADE_PENDING: "Erst das offene Handelsangebot abschließen.",
   INVALID_PARTNER: "Mit diesem Spieler kannst du nicht handeln.",
   INVALID_TRADE: "Dieses Angebot ist ungültig.",

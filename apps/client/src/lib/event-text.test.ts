@@ -58,7 +58,7 @@ describe("eventText", () => {
       `Anna löst die Hypothek auf ${sq1} ein (55 K$).`,
     );
     expect(t({ type: "mortgageInterestPaid", playerId: "a", square: 1, amount: 5 })).toBe(
-      `Anna zahlt 5 K$ Hypothekszinsen für ${sq1}.`,
+      `Anna zahlt 5 K$ Hypothekenzinsen für ${sq1}.`,
     );
     expect(t({ type: "mortgageInterestDeferred", playerId: "a", square: 1 })).toBe(
       `Anna schiebt die Zinsen für ${sq1} auf.`,
@@ -152,10 +152,10 @@ describe("eventText", () => {
       "Anna zahlt Ben 50 K$.",
     );
     expect(t({ type: "jailCardKept", playerId: "a", cardId: "c" })).toBe(
-      "Anna behält die Freikarte fürs Gefängnis.",
+      "Anna behält den Freibrief fürs Gefängnis.",
     );
     expect(t({ type: "jailCardUsed", playerId: "a", cardId: "c" })).toBe(
-      "Anna setzt die Freikarte ein und kommt frei.",
+      "Anna setzt den Freibrief ein und kommt frei.",
     );
     expect(t({ type: "auctionStarted", square: 1, reason: "declined" })).toBe(
       `${sq1} wird versteigert.`,
@@ -233,7 +233,9 @@ describe("eventText", () => {
     expect(cardEffectText({ type: "moveToNearest", kind: "utility" })).toBe(
       "Rück vor zum nächsten Werk.",
     );
-    expect(cardEffectText({ type: "jailFree" })).toBe("Du erhältst eine Freikarte fürs Gefängnis.");
+    expect(cardEffectText({ type: "jailFree" })).toBe(
+      "Du erhältst einen Freibrief fürs Gefängnis.",
+    );
   });
   it("texts the trade events", () => {
     const offer = { money: 100, squares: [testbrett.squares[1]!.id], jailCards: 0 };

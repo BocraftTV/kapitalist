@@ -16,4 +16,8 @@ describe("messages", () => {
       "Dieser Spielstand passt nicht zu dieser Version. Die Partie wurde beendet.",
     );
   });
+
+  it("uses Freibrief for a missing jail card", () => {
+    expect(wsErrorText.NO_JAIL_CARD).toBe("Du hast keinen Freibrief.");
+  });
 });

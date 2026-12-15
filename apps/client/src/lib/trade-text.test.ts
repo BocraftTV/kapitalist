@@ -46,13 +46,13 @@ describe("tradeOfferLines", () => {
     expect(lines[0]).toBe("Dein Angebot an Ben");
     expect(lines[1]).toBe(`Du gibst: ${name1} und 100 K$`);
     expect(lines[2]).toBe("Du möchtest: nichts");
-    expect(lines[3]).toBe("Ben zahlt 5 K$ Hypothekszinsen.");
+    expect(lines[3]).toBe("Ben zahlt 5 K$ Hypothekenzinsen.");
     expect(lines).toHaveLength(4);
   });
   it("writes the lines for the recipient and onlookers", () => {
     const toMe = tradeOfferLines(trade, testbrett, name, "b");
     expect(toMe[0]).toBe("Anna macht dir ein Angebot");
-    expect(toMe[3]).toBe("Du zahlst 5 K$ Hypothekszinsen.");
+    expect(toMe[3]).toBe("Du zahlst 5 K$ Hypothekenzinsen.");
     const other = tradeOfferLines(trade, testbrett, name, "c");
     expect(other[0]).toBe("Anna bietet Ben einen Handel an");
   });
