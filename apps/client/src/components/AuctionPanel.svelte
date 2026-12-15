@@ -32,6 +32,23 @@
   const auction = $derived(game.auction);
   let input = $state("");
   const typed = $derived(parseBid(input));
+  let lastAuctionId: string | null = null;
+
+  $effect(() => {
+    const latestAuctionStart = game.log.findLast((entry) => entry.event.type === "auctionStarted");
+    const auctionId = auction
+      ? `${auction.square}:${latestAuctionStart?.seq ?? "missing"}`
+      : null;
+    if (auctionId !== lastAuctionId) {
+      input = "";
+      lastAuctionId = auctionId;
+    }
+  });
+
+  function submitBid(amount: number) {
+    input = "";
+    onbid(amount);
+  }
 </script>
 
 {#if auction}
@@ -47,17 +64,17 @@
     </p>
     {#if game.allowed.bid || game.allowed.passAuction}
       <div class="quick">
-        <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid)}>
+        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid)}>
           {minBidLabel(auction.minBid)}
         </button>
-        <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid + 50)}>+50</button>
-        <button disabled={!game.allowed.bid} onclick={() => onbid(auction.minBid + 100)}>+100</button>
+        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid + 50)}>+50</button>
+        <button disabled={!game.allowed.bid} onclick={() => submitBid(auction.minBid + 100)}>+100</button>
       </div>
       <form
         class="bidrow"
         onsubmit={(e) => {
           e.preventDefault();
-          if (typed !== null) onbid(typed);
+          if (typed !== null) submitBid(typed);
         }}
       >
         <input
