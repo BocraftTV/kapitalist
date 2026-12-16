@@ -20,9 +20,9 @@ export function omit<V>(record: Record<string, V>, key: string): Record<string, 
 
 /**
  * Settles the assets of a bankrupt player and marks him bankrupt; does not change the turn.
- * One player creditor and no bank share (R19): buildings are sold to the bank, cash plus sale
+ * One player creditor and no bank share (§10.2): buildings are sold to the bank, cash plus sale
  * money and all squares go to him, and he pays the takeover interest of each mortgage in board order as far as his cash
- * allows (the rest becomes `interestDue`). Otherwise (R20/R21; also one player plus a bank share,
+ * allows (the rest becomes `interestDue`). Otherwise (§10.2; also one player plus a bank share,
  * e.g. after a removal) cash is split equally among the
  * player creditors (rounded down, the remainder goes to the bank), buildings return to the supply
  * without payment, and mortgages and marks are cleared; the squares become free. Ends the game
@@ -147,7 +147,7 @@ export function transferBankruptcy(
     };
   }
   if (heir !== null) return next;
-  // The freed squares are auctioned one after another in board order (R20/R21).
+  // The freed squares are auctioned one after another in board order (§10.2, §8.3).
   const freed = board.squares.flatMap((q, index) =>
     isOwnable(q) && owned.has(q.id) ? [index] : [],
   );

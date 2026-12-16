@@ -29,7 +29,7 @@ export function utilityFactor(
 /**
  * Rent for the square on `squareIndex` with its current owner. 0 for free squares, mortgaged
  * squares and other kinds. Properties: with buildings the ladder applies; without, the base rent,
- * doubled if the owner holds the whole group and no square of it is mortgaged (R4). Ferries: by
+ * doubled if the owner holds the whole group and no square of it is mortgaged (§5). Ferries: by
  * the number of ferries owned. Utilities: `diceTotal` times the utility factor.
  */
 export function rentFor(

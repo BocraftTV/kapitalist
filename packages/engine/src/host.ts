@@ -117,7 +117,7 @@ function applyHostActionInner(state: GameState, action: HostAction, rng: Rng): A
       const board = getBoard(base.boardId);
       if (!board) return fail("UNKNOWN_BOARD");
       let s = removed;
-      // R38: the high bidder leaving cancels the auction; any other bidder counts as passed.
+      // §8.3, §11: the high bidder leaving cancels the auction; any other bidder counts as passed.
       const auction = s.auction;
       if (auction) {
         if (auction.highBidderId === id) {

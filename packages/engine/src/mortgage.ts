@@ -31,7 +31,7 @@ function check(
   return { board, index };
 }
 
-/** Takes a mortgage on a square (phases `roll`/`end` for the active player, `debt` for the debtor): the bank pays out the mortgage value (R11, R13). */
+/** Takes a mortgage on a square (phases `roll`/`end` for the active player, `debt` for the debtor): the bank pays out the mortgage value (§8.2). */
 export function mortgage(state: GameState, playerId: PlayerId, squareId: string): ActionResult {
   if (!["roll", "end", "debt"].includes(state.turnPhase)) return fail("WRONG_PHASE");
   const c = check(state, playerId, squareId);
@@ -50,7 +50,7 @@ export function mortgage(state: GameState, playerId: PlayerId, squareId: string)
   };
 }
 
-/** Redeems a mortgaged square (phases `roll`/`end` only); open takeover interest is cleared and paid (R12). */
+/** Redeems a mortgaged square (phases `roll`/`end` only); open takeover interest is cleared and paid (§8.2). */
 export function redeem(state: GameState, playerId: PlayerId, squareId: string): ActionResult {
   if (state.turnPhase !== "roll" && state.turnPhase !== "end") return fail("WRONG_PHASE");
   const c = check(state, playerId, squareId);

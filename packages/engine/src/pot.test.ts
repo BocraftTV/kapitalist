@@ -164,7 +164,7 @@ describe("other money flows", () => {
   });
 });
 
-describe("pot stays untouched (R45-R48)", () => {
+describe("pot stays untouched (§5.1)", () => {
   const taxDebt = (money = 10) =>
     hafen({
       turnPhase: "debt",

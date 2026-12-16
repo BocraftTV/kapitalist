@@ -151,7 +151,7 @@ Phasen des Zuges (`turnPhase`): `roll` (würfeln, im Gefängnis auch zahlen), `b
   Grundstück versteigert (Abschnitt 8.3).
 - **Grundmiete:** Landet ein Spieler auf dem Grundstück eines anderen, zahlt er dem Besitzer die Miete. Auf einem
   unbebauten Grundstück ist das die Grundmiete; gehören dem Besitzer alle Grundstücke der Gruppe und ist keines davon
-  mit einer Hypothek belastet, verdoppelt sie sich (R4). Das gilt auch, wenn andere Grundstücke der Gruppe bebaut sind.
+  mit einer Hypothek belastet, verdoppelt sie sich. Das gilt auch, wenn andere Grundstücke der Gruppe bebaut sind.
   Auf eigenen Grundstücken passiert nichts.
 - **Mit Gebäuden:** Die Miete steht auf der Mietleiter des Grundstücks, siehe Abschnitt 8.1.
 - **Hypothek:** Ein Grundstück mit Hypothek kassiert keine Miete (Ereignis `rentWaived`).

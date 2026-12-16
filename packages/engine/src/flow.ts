@@ -8,7 +8,7 @@ import type { GameEvent, GameState, PlayerId, Rng } from "./types.js";
 
 /**
  * The current debtor (`debts[0]`) goes bankrupt to the players among his creditors. His other
- * debts disappear. If he was the active player the next turn begins (R25); debts of other players
+ * debts disappear. If he was the active player the next turn begins (§10.2); debts of other players
  * that are still open stay in the queue and the next player rolls afterwards. Does nothing if
  * there is no debt.
  */
@@ -38,8 +38,8 @@ export function bankruptCurrentDebtor(
 
 /**
  * Moves a debt flow forward. With open debts, the current one either bankrupts its debtor at once
- * (cash plus liquidation value is too low, R16) or puts the game into phase `debt`. Without
- * debts the queued auctions run one after another (R39); a running auction is left alone. After
+ * (cash plus liquidation value is too low, §10.1) or puts the game into phase `debt`. Without
+ * debts the queued auctions run one after another (§8.3); a running auction is left alone. After
  * them the stored `resume` is applied once and cleared.
  */
 export function settle(
