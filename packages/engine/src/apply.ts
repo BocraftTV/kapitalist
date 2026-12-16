@@ -82,7 +82,7 @@ function applyActionInner(
       const moves = inJail
         ? isDouble || (lastAttempt && money + liquidationValue(state, board, playerId) >= JAIL_FEE)
         : !tripleDouble;
-      const to = moves ? target : from;
+      const to = moves && (!lastAttempt || money >= JAIL_FEE) ? target : from;
       const seq = state.rollSeq + 1;
       const events: GameEvent[] = [
         { type: "diceRolled", playerId, dice: [d1, d2], total, from, to },

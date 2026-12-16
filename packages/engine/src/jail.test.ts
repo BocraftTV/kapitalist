@@ -143,7 +143,9 @@ describe("rolling in jail", () => {
     expect(r.state.turnPhase).toBe("debt");
     expect(r.state.money.p1).toBe(JAIL_FEE - 1);
     expect(r.state.resume).toEqual({ type: "move", steps: 3 });
+    expect(r.state.lastRoll).toMatchObject({ seq: 1, from: 4, to: 4 });
     expect(r.events.map((e) => e.type)).toEqual(["diceRolled", "jailRollFailed", "debtStarted"]);
+    expect(r.events[0]).toMatchObject({ type: "diceRolled", from: 4, to: 4 });
     const m = ok(
       applyAction(r.state, "p1", { type: "mortgage", squareId: "feld-1" }, createDiceRng([])),
     );
@@ -151,6 +153,17 @@ describe("rolling in jail", () => {
     expect(p.state.jail).toEqual({});
     expect(p.state.positions.p1).toBe(7);
     expect(p.state.turnPhase).toBe("buy");
+    expect(p.state.lastRoll).toMatchObject({ seq: 1, from: 4, to: 7 });
     expect(p.events.map((e) => e.type)).toEqual(["debtPaid", "propertyOffered"]);
+  });
+  it("keeps the roll at the jail square if the player goes bankrupt before paying", () => {
+    const s = jailed(2, { money: { p1: JAIL_FEE - 1 }, owners: { "feld-1": "p1" } });
+    const r = ok(roll(s, [1, 2]));
+    const bankrupt = ok(
+      applyAction(r.state, "p1", { type: "declareBankruptcy" }, createDiceRng([])),
+    );
+    expect(bankrupt.state.bankruptPlayerIds).toContain("p1");
+    expect(bankrupt.state.lastRoll).toMatchObject({ seq: 1, from: 4, to: 4 });
+    expect(bankrupt.events.some((event) => event.type === "diceRolled")).toBe(false);
   });
 });

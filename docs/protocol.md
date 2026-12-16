@@ -289,6 +289,9 @@ JSON-Nachrichten, höchstens 16 KB. Das Token steht nie in der URL.
   (Betrag in K$) sind öffentlich. Bankrotte Spieler bleiben verbunden und schauen zu; sie sind nicht
   `removed` (das bleibt dem Host-Entfernen vorbehalten).
 - `game.lastRoll` bleibt über den Zugwechsel erhalten; `seq` zählt ohne Reset.
+  Nach dem dritten Fehlwurf im Gefängnis bleiben `lastRoll.to` und `diceRolled.to` auf dem Gefängnisfeld,
+  solange die Gebühr offen ist. Wird die Schuld bezahlt und die Figur zieht, setzt der Server `lastRoll.to`
+  auf das Ziel; `seq` bleibt gleich (kein neuer Wurf). Bei Bankrott bleibt `to` auf dem Gefängnisfeld.
 - `game.deckCounts`: nur die Größe der Kartenstapel. Die Reihenfolge (`secret.decks`) verlässt den Server nie.
 - `endReason`: `null` im Normalfall. `"stateUnsupported"`: Der gespeicherte Spielstand hat eine andere
   `stateVersion` und wurde nicht geladen. Der Raum ist dann `finished`, `game` ist `null`; der Host kann mit
