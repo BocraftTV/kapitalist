@@ -1,0 +1,29 @@
+# Nix flake check next to test.yml: the same build, typecheck, tests, format check and smoke test, but with
+# Node and all dependencies pinned through flake.lock and package-lock.json inside the Nix sandbox.
+# The Playwright layout test stays in test.yml.
+name: nix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  flake-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - run: nix fmt -- --check flake.nix
+      - run: nix flake check -L

@@ -92,6 +92,11 @@ Weitere Skills: `neue-variante` (Variante nach dem RuleConfig-Muster), `deploy` 
   sowie Docker-Image-Digests; Dependabot erneuert nur den Digest. Änderungen der Node-Version und Dockerfile-Tags
   erfolgen von Hand gemeinsam mit `.node-version`; `@types/node`-Majors ebenfalls von Hand. Merge nur mit OK des
   Projektinhabers.
+- `flake.nix`/`flake.lock` mit `.github/workflows/nix.yml`: zusätzliche Prüfung mit Nix (eigener Lauf wie `test.yml`):
+  `nix flake check` baut und führt Typprüfung, Tests, Format-Check und Smoke-Test in der Nix-Sandbox aus (Node 24 aus
+  nixpkgs, Abhängigkeiten per `importNpmLock` direkt aus `package-lock.json`, also ohne Hash-Pflege); ohne
+  Layout-Prüfung. `nix develop` liefert Node und npm, `nix build` den Server (`result/bin/kapitalist`). `flake.lock`
+  (nixpkgs-Zweig) wird von Hand mit `nix flake update` erneuert.
 - Paket-`exports`: Bedingung `kapitalist-source` → `src`, `default` → `dist`.
 
 ## Befehle (Root)
