@@ -156,21 +156,22 @@ noch jemand verbunden ist, bleibt immer.
 
 Im Repo-Root, nie im Watch-Modus:
 
-| Befehl                 | Zweck                                                                             |
-| ---------------------- | --------------------------------------------------------------------------------- |
-| `npm test`             | `vitest run` in allen Paketen                                                     |
-| `npm run typecheck`    | `tsc --noEmit` pro Paket, im Client `svelte-check`                                |
-| `npm run format:check` | Prettier (`npm run format` schreibt; `.svelte`-Dateien formatiert Prettier nicht) |
-| `npm run smoke`        | End-to-End-Rauchtest gegen den gebauten Server (braucht vorher `npm run build`)   |
-| `npm run sea`          | baut das Server-Programm und das Archiv unter `.sea/dist/` (nach `npm run build`) |
-| `npm run sea:smoke`    | Rauchtest gegen das gebaute Server-Programm (nach `npm run sea`)                  |
+| Befehl                 | Zweck                                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `npm test`             | `vitest run` in allen Paketen                                                                                              |
+| `npm run typecheck`    | `tsc --noEmit` pro Paket, im Client `svelte-check`                                                                         |
+| `npm run format:check` | Prettier (`npm run format` schreibt; `.svelte`-Dateien formatiert Prettier nicht)                                          |
+| `npm run smoke`        | End-to-End-Rauchtest gegen den gebauten Server (braucht vorher `npm run build`)                                            |
+| `npm run layout`       | Layout-Prüfung mit Playwright gegen den gebauten Server (nach `npm run build`; einmalig `npx playwright install chromium`) |
+| `npm run sea`          | baut das Server-Programm und das Archiv unter `.sea/dist/` (nach `npm run build`)                                          |
+| `npm run sea:smoke`    | Rauchtest gegen das gebaute Server-Programm (nach `npm run sea`)                                                           |
 
 Der Rauchtest startet einen Server mit temporärer Datenbank und beendet ihn wieder. Nach jedem Test darf kein gestarteter Prozess weiterlaufen.
 
 ## Image und Deployment auf k3s
 
 Das Image baut GitHub Actions (`.github/workflows/image.yml`): erst die Prüfung aus `.github/workflows/test.yml` (Build, Typprüfung, Tests,
-Formatprüfung, Rauch- und Layouttest), dann je ein Image für
+Formatprüfung, Rauchtest und Layout-Prüfung), dann je ein Image für
 `linux/amd64` und `linux/arm64` auf nativen Runnern und ein Multi-Arch-Index unter `ghcr.io/bocrafttv/kapitalist`. Das Image wird nie auf dem Pi gebaut. Bei Pull Requests auf `main` läuft `test.yml` als eigener,
 sichtbarer Workflow und `image.yml` baut die Images nur zur Probe, ohne die Prüfung zu wiederholen.
 
