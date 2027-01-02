@@ -13,3 +13,5 @@ apps/server/.test-tmp/
 .work/
 deploy/k8s/local.env
 .sea/
+result
+result-*

@@ -37,6 +37,8 @@
 - Einzelprogramme (5c): erster Tag- bzw. PR-Lauf auf allen fünf Runnern prüfen (macOS-`codesign`; Windows nur in CI
   getestet). Gatekeeper/SmartScreen sind nur von Hand testbar. Fallback, falls GitHub `macos-15-intel` abschaltet: den
   plattformunabhängigen Blob in ein heruntergeladenes darwin-x64-Node auf einem arm64-Runner injizieren und dort signieren.
+- Nix-Prüfung (`nix.yml`): ersten Lauf in GitHub Actions prüfen. nixpkgs liefert die neueste Node-24-Version, nicht
+  exakt `.node-version`; `flake.lock` wird nicht von Dependabot erneuert.
 - Spieler-Farbkontrast: Die farbenblind-sicheren Spielerfarben erreichen auf hellen Feldern nicht alle 3:1; Figuren haben
   deshalb eine dunkle Kontur (`--token-outline`). Am iPad prüfen.
 
